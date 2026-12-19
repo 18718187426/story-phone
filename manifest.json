@@ -1,0 +1,9 @@
+{
+  "name": "剧情助手与联动手机",
+  "short_name": "联动手机",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0c10",
+  "theme_color": "#fff5f8",
+  "orientation": "portrait"
+}
