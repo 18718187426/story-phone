@@ -13,7 +13,7 @@ body.light-ui{--surf:#fdfaf6;--bg-card:rgba(255,255,255,.88);--glass-card:rgba(2
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{width:100%;height:100%;overflow:hidden;background:var(--app-bg);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);font-size:14px}
 .story-shell{position:relative;width:100%;height:100%;max-width:680px;margin:0 auto;background:var(--st-bg);background-size:cover;background-position:center;display:flex;flex-direction:column;overflow:hidden}
-.story-head{position:absolute;top:0;left:0;right:0;padding:calc(8px + env(safe-area-inset-top)) 7px 16px;background:var(--st-bar-fade);border-bottom:none;display:flex;align-items:center;justify-content:space-between;gap:4px;z-index:20;color:var(--st-bar-txt);pointer-events:auto}
+.story-head{min-height:54px;padding:calc(8px + env(safe-area-inset-top)) 7px 11px;background:var(--st-bar-fade);border-bottom:none;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-shrink:0;z-index:20;color:var(--st-bar-txt)}
 .story-left{display:flex;align-items:center;gap:4px;min-width:0;flex:1}
 .quick-model-sel{max-width:104px;background:rgba(255,255,255,.66);border:1px solid rgba(180,145,70,.42);border-radius:8px;padding:4px 3px;color:var(--st-bar-txt);font-size:11px;font-weight:600;outline:none;cursor:pointer}
 .map-btn-wrap{display:inline-flex;align-items:center;gap:3px;max-width:118px;background:rgba(255,255,255,.66);border:1px solid rgba(180,145,70,.42);border-radius:8px;padding:4.5px 6px;color:var(--st-bar-txt);font-size:11.5px;font-weight:600;cursor:pointer;overflow:hidden}
@@ -21,7 +21,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--app-bg);font-f
 .map-loc-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;max-width:78px}
 .story-hbtns{display:flex;gap:3px;align-items:center;flex-shrink:0}
 .story-head .bmini{background:rgba(255,255,255,.66);border:1px solid rgba(180,145,70,.42);color:var(--st-bar-txt);padding:4.5px 6px;font-size:12px}
-.search-bar{position:absolute;top:calc(52px + env(safe-area-inset-top));left:0;right:0;display:none;padding:7px 10px;background:var(--st-bar-grad);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.25);align-items:center;gap:6px;z-index:19;color:var(--st-bar-txt)}
+.search-bar{display:none;padding:7px 10px;background:var(--st-bar-grad);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.25);align-items:center;gap:6px;flex-shrink:0;z-index:19;color:var(--st-bar-txt)}
 .search-bar.show{display:flex}
 .search-bar input{flex:1;background:rgba(255,255,255,.78);border:1px solid rgba(180,145,70,.45);border-radius:8px;padding:6px 10px;color:#2c2420;font-size:12px;outline:none}
 .search-bar .s-cnt{font-size:11px;font-weight:600;white-space:nowrap}
@@ -45,7 +45,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--app-bg);font-f
 .ctx-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--b-light);font-size:12.5px}
 .ctx-row:last-child{border-bottom:none}
 
-.story-feed{flex:1;overflow-y:auto;padding:calc(58px + env(safe-area-inset-top)) 12px 24px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+.story-feed{flex:1;overflow-y:auto;padding:10px 12px 24px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
 .s-msg{display:flex;flex-direction:column;gap:6px;max-width:100%}
 .s-msg.user{align-items:flex-end}
 .s-msg.assistant{align-items:flex-start}
@@ -102,7 +102,6 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--app-bg);font-f
 .map-place-ds{font-size:11px;color:var(--sub);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .map-foot{padding:10px 14px;border-top:1px solid var(--b-light);background:var(--glass-sub);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--gold)}
 
-/* Galgame 全屏剧场模式：保持原悬浮卡片位置大小，替换为从下往上渐隐半透明黑色毛玻璃 */
 .gal-mask{position:fixed;inset:0;z-index:2650;background:#07080d;display:none;flex-direction:column;overflow:hidden;user-select:none}
 .gal-mask.show{display:flex}
 .gal-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;pointer-events:none}
@@ -407,7 +406,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--app-bg);font-f
   </div>
 </div>
 
-<!-- 全屏 Galgame 剧场模式弹窗（悬浮原位 + 从下往上渐隐黑色毛玻璃） -->
+<!-- 全屏 Galgame 剧场模式弹窗 -->
 <div class="gal-mask" id="galMask">
   <img class="gal-bg" id="galBgImg" src="" alt="" style="display:none;">
   <video class="gal-bg" id="galBgVid" autoplay loop muted playsinline webkit-playsinline x5-playsinline disablePictureInPicture controlsList="nodownload nofullscreen noremoteplayback" style="display:none;"></video>
