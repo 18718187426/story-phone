@@ -1,4 +1,4 @@
-/* === 小手机官方扩展插件 · 极简线条版 (plugin.js) === */
+/* === 小手机官方扩展插件 · 极简线条增强版 (plugin.js) === */
 (function () {
   function initPlugin(API) {
     if (window.__SP_PLUGIN_LOADED__) return;
@@ -7,11 +7,11 @@
     const {
       S, saveState, getCurSess, getPhoneSess, callPhoneLLM, extractJson,
       toast, alertBox, openFormModal, openEditModal, pickImage, escHtml,
-      openImgView, getWcCtx
+      openImgView
     } = API;
     const $ = id => document.getElementById(id);
 
-    // 极简线条 SVG 图标库
+    // 极简线条 SVG 图标
     const ICO = {
       mem: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
       search: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
@@ -24,7 +24,6 @@
     if (!Array.isArray(S.hotSearch)) S.hotSearch = [];
     if (!Array.isArray(S.wikiHist)) S.wikiHist = [];
     if (!Array.isArray(S.memes)) S.memes = [];
-    // 清理旧版残留的纯 emoji 表情包，只保留图片表情包
     S.memes = S.memes.filter(m => m && m.img);
 
     /* =========================================================
@@ -82,14 +81,10 @@
         bk.name = `[窗口长期记忆] ${sess.title}`;
       }
       bk.entries = activeList.map((m, idx) => ({
-        uid: idx,
-        id: 'ltm_' + m.id,
-        comment: m.title || `长期记忆 #${idx + 1}`,
-        key: [], keysecondary: [],
-        content: m.text.trim(),
-        constant: true, selective: false,
-        order: 999 - idx, position: 0, disable: false,
-        probability: 100, useProbability: true, depth: 4
+        uid: idx, id: 'ltm_' + m.id, comment: m.title || `长期记忆 #${idx + 1}`,
+        key: [], keysecondary: [], content: m.text.trim(),
+        constant: true, selective: false, order: 999 - idx,
+        position: 0, disable: false, probability: 100, useProbability: true, depth: 4
       }));
       if (!Array.isArray(sess.boundWbIds)) sess.boundWbIds = [];
       if (!sess.boundWbIds.includes(wbId)) sess.boundWbIds.push(wbId);
@@ -126,8 +121,7 @@
         const cur = getCurSess();
         if (!Array.isArray(cur.longMemories)) cur.longMemories = [];
         $('spLtmTitle').textContent = `长期记忆 · ${cur.title}`;
-        const bd = $('spLtmBody');
-        const list = cur.longMemories;
+        const bd = $('spLtmBody'), list = cur.longMemories;
 
         bd.innerHTML = `
           <div style="font-size:11.5px;color:var(--sub);margin:0 2px 10px;line-height:1.5;">
@@ -176,9 +170,7 @@
           cur.longMemories.unshift({
             id: Date.now() + '_' + Math.floor(Math.random() * 999),
             title: (d.title || '').trim() || `剧情记忆 (${new Date().toLocaleDateString()})`,
-            text: d.text.trim(),
-            enabled: true,
-            time: new Date().toLocaleString()
+            text: d.text.trim(), enabled: true, time: new Date().toLocaleString()
           });
           syncSessLongMem(cur); draw(); toast('已存入窗口长期记忆');
         }, '保存');
@@ -197,23 +189,18 @@
           try {
             const sum = await callPhoneLLM(
               '你是剧情长期记忆整理助手。请将以下互动剧情浓缩成 150~280 字的客观摘要，保留关键事件、人物关系变化、重要约定与伏笔。直接输出正文，不要标题或多余前缀。',
-              [{ role: 'user', content: slice }],
-              '剧情总结'
+              [{ role: 'user', content: slice }], '剧情总结'
             );
             openEditModal('确认并存入窗口长期记忆', sum.trim(), finalTxt => {
               if (!finalTxt.trim()) return;
               cur.longMemories.unshift({
                 id: Date.now() + '_' + Math.floor(Math.random() * 999),
                 title: (d.title || '').trim() || `阶段总结 (${new Date().toLocaleDateString()})`,
-                text: finalTxt.trim(),
-                enabled: true,
-                time: new Date().toLocaleString()
+                text: finalTxt.trim(), enabled: true, time: new Date().toLocaleString()
               });
               syncSessLongMem(cur); draw(); toast('已存入当前窗口长期记忆');
             });
-          } catch (err) {
-            alertBox('总结失败', err.message);
-          }
+          } catch (err) { alertBox('总结失败', err.message); }
         }, '开始总结');
       };
 
@@ -287,8 +274,7 @@
           try {
             const ans = await callPhoneLLM(
               '你是世界百科与新闻搜索引擎。请结合当前剧情和世界观，以客观的百科词条或新闻快讯口吻，用 120~250 字介绍用户搜索的关键词。',
-              [{ role: 'user', content: `${getCtx()}\n\n请检索关键词：${kw}` }],
-              kw
+              [{ role: 'user', content: `${getCtx()}\n\n请检索关键词：${kw}` }], kw
             );
             S.wikiHist.unshift({ q: kw, a: ans.trim(), time: new Date().toTimeString().slice(0, 5) });
             S.wikiHist = S.wikiHist.slice(0, 20);
@@ -309,8 +295,7 @@
           try {
             const raw = await callPhoneLLM(
               '你是世界热搜榜引擎。请紧贴当前剧情背景，生成 5 条生动有趣的校园八卦、城市新闻或热点话题。只输出 JSON 数组：[{"title":"热搜标题","tag":"热/爆/新","desc":"20~40字简短导语"}]',
-              [{ role: 'user', content: getCtx() }],
-              '热搜'
+              [{ role: 'user', content: getCtx() }], '热搜'
             );
             const arr = extractJson(raw);
             if (!Array.isArray(arr) || !arr.length) throw new Error('未返回有效热搜');
@@ -326,22 +311,65 @@
     }
 
     /* =========================================================
-       4. 微信「双向斗图」表情包（支持用户发送 + AI 主动发图渲染）
+       4. 微信模式强隔离（文字/语音/通话不串台）+ 粤语 + 双向表情包
        ========================================================= */
-    // 拦截微信 API 请求，自动把情绪标签列表注入系统提示词，让 AI 也能主动发表情包
+    const VOICE_LANG_RULES = {
+      ja: '【最高优先级·日文语音铁律】：必须只用自然日语口语说话，并把中文翻译放在全角中文括号（）内，括号外严禁出现任何中文！',
+      en: '【最高优先级·英文语音铁律】：必须只用自然英文口语说话，并把中文翻译放在全角中文括号（）内，括号外严禁出现任何中文！',
+      zh: '【最高优先级·中文语音铁律】：必须直接用自然普通话中文口语说话，不需要任何括号翻译，严禁夹杂日语或英语！',
+      yue: '【最高优先级·粤语语音铁律】：必须直接用自然地道的粤语口语说话（如：唔该、咁样、好挂住你、做咩呀等纯正粤语表达），不需要普通话括号翻译，严禁使用日语或英语！'
+    };
+
     const origFetch = window.fetch.bind(window);
     window.fetch = function (url, opts) {
       try {
-        if (S.memes.length && opts && typeof opts.body === 'string' && String(url || '').includes('/chat/completions')) {
+        const uStr = String(url || '');
+
+        // A. 拦截 MiniMax 语音请求：如果当前选了粤语，自动切换为 Chinese,Yue
+        if (uStr.includes('t2a_v2') && opts && typeof opts.body === 'string' && S.wcSet?.voiceLang === 'yue') {
+          const b = JSON.parse(opts.body);
+          b.language_boost = 'Chinese,Yue';
+          opts = { ...opts, body: JSON.stringify(b) };
+        }
+
+        // B. 拦截微信对话请求：强隔离三种模式 + 注入表情包协议
+        if (opts && typeof opts.body === 'string' && uStr.includes('/chat/completions')) {
           const bodyObj = JSON.parse(opts.body);
           if (Array.isArray(bodyObj.messages) && bodyObj.messages[0]?.role === 'system') {
-            const sys = String(bodyObj.messages[0].content || '');
-            if ((sys.includes('普通微信文字聊天') || sys.includes('微信群聊')) && !sys.includes('【表情包斗图协议】')) {
+            let sys = String(bodyObj.messages[0].content || '');
+            let modified = false;
+
+            const isWxText = sys.includes('普通微信文字聊天');
+            const isWxVoice = sys.includes('发微信【语音消息】');
+            const isWxCall = sys.includes('微信语音电话') || sys.includes('微信语音通话');
+            const isWxGroup = sys.includes('微信群聊');
+
+            if (isWxText) {
+              sys += '\n\n【最高优先级·纯文字模式铁律】：当前已切换为纯中文文字聊天！请彻底忽略历史记录中此前的语音、通话、外语、粤语、括号翻译或(chuckle)拟声标签！必须严格只用自然日常中文回复，连续发 1~3 条短消息并用 ||| 分隔，严禁出现外语或（）括号翻译！';
+              modified = true;
+            } else if (isWxVoice) {
+              const lang = S.wcSet?.voiceLang || 'ja';
+              sys = sys.replace(/可以连续发1~2条短语音，用 \|\|\| 分隔，不要序号。/g, '只能回复 1 条语音消息，严禁使用 ||| 分隔！');
+              sys += `\n\n${VOICE_LANG_RULES[lang] || VOICE_LANG_RULES.ja}\n【条数铁律】：当前为单条语音回复模式，只允许回复 1 条完整语音，严禁使用 ||| 拆分成多条！`;
+              modified = true;
+            } else if (isWxCall) {
+              const lang = S.wcSet?.voiceLang || 'ja';
+              sys += `\n\n${VOICE_LANG_RULES[lang] || VOICE_LANG_RULES.ja}\n【通话铁律】：只说 1 句自然连贯的通话台词，严禁使用 ||| 拆分！`;
+              modified = true;
+            }
+
+            // 仅在微信文字聊天/群聊中注入表情包斗图协议
+            if ((isWxText || isWxGroup) && S.memes.length && !sys.includes('【表情包斗图协议】')) {
               const tags = S.memes.map(m => m.t).filter(Boolean);
               if (tags.length) {
-                bodyObj.messages[0].content += `\n\n【表情包斗图协议】：你可使用以下表情包情绪标签：[${tags.join('、')}]。聊天气氛合适时，可在回复中穿插 [表情:标签名]（例如 [表情:${tags[0]}]），前端会自动渲染为对应图片，严禁编造名单外标签。`;
-                opts = { ...opts, body: JSON.stringify(bodyObj) };
+                sys += `\n\n【表情包斗图协议】：你可使用以下表情包情绪标签：[${tags.join('、')}]。聊天气氛合适时，可在回复中穿插 [表情:标签名]（例如 [表情:${tags[0]}]），前端会自动渲染为对应图片，严禁编造名单外标签。`;
+                modified = true;
               }
+            }
+
+            if (modified) {
+              bodyObj.messages[0].content = sys;
+              opts = { ...opts, body: JSON.stringify(bodyObj) };
             }
           }
         }
@@ -349,15 +377,16 @@
       return origFetch(url, opts);
     };
 
-    // 自动把 AI 回复里的 [表情:标签] 渲染成对应的表情包图片
-    function renderAiMemesInChat() {
+    // 永久将聊天框内所有 [表情:标签] 与 [发送了表情包：标签] 渲染为图片
+    function renderMemesInChat() {
       const box = $('rMsgs');
       if (!box || !S.memes.length) return;
       box.querySelectorAll('.bb:not([data-meme-done])').forEach(bb => {
         bb.setAttribute('data-meme-done', '1');
-        if (!/\[表情[：:]/.test(bb.textContent || '')) return;
+        const txt = bb.textContent || '';
+        if (!/\[(?:表情|发送了表情包)[：:]/.test(txt)) return;
         let html = bb.innerHTML;
-        html = html.replace(/\[表情[：:]\s*([^\]]+?)\]/g, (full, tag) => {
+        html = html.replace(/\[(?:表情|发送了表情包)[：:]\s*([^\]]+?)\]/g, (full, tag) => {
           const t = tag.trim();
           const m = S.memes.find(x => x.t === t) || S.memes.find(x => x.t.includes(t) || t.includes(x.t));
           if (!m || !m.img) return full;
@@ -430,26 +459,15 @@
           mask.classList.remove('show');
           const rInp = $('rInp'), rSend = $('rSend');
           if (!rInp || !rSend) return;
-          rInp.value = `[发送了表情包：${m.t}]`;
+          rInp.value = `[表情:${m.t}]`;
           rSend.click();
-          const ctx = getWcCtx();
-          const aid = ctx?.getActiveId?.();
-          if (aid && S.chats[aid] && S.chats[aid].length) {
-            const last = S.chats[aid][S.chats[aid].length - 1];
-            if (last && last.from === 'me') {
-              last.img = m.img;
-              last.text = '';
-              saveState(true);
-              ctx.renderMessages();
-            }
-          }
         });
       }
       drawMemes();
       mask.classList.add('show');
     }
 
-    // 监听小手机窗口变化，自动注入「浏览器热搜」「微信表情包」及渲染 AI 表情包图片
+    // 监听小手机界面变化：注入浏览器、表情包按钮、粤语选项，并实时渲染表情包图片
     const wBody = $('wBody');
     if (wBody) {
       new MutationObserver(() => {
@@ -465,7 +483,16 @@
           item.onclick = () => { plus.classList.remove('show'); openMemePicker(); };
           plus.appendChild(item);
         }
-        renderAiMemesInChat();
+        // 自动给微信设置的语音语言下拉框补上「粤语」选项
+        const vlSel = $('wsVL');
+        if (vlSel && !vlSel.querySelector('option[value="yue"]')) {
+          const opt = document.createElement('option');
+          opt.value = 'yue';
+          opt.textContent = '粤语';
+          vlSel.appendChild(opt);
+          vlSel.value = S.wcSet?.voiceLang || 'ja';
+        }
+        renderMemesInChat();
       }).observe(wBody, { childList: true, subtree: true });
     }
   }
