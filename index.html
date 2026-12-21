@@ -11,8 +11,8 @@
 :root{--app-bg:#0b0c10;--bg-dark:#0b0c10;--surf:#12141c;--bg-card:rgba(22,24,30,.95);--glass-card:rgba(15,17,24,.48);--glass-sub:rgba(0,0,0,.32);--inp-bg:rgba(0,0,0,.46);--num-bg:rgba(0,0,0,.32);--num-txt:#ffffff;--call-bg:radial-gradient(circle at 50% 20%,#1e2230 0%,#07080c 100%);--call-txt:#ffffff;--call-box:rgba(0,0,0,.4);--call-me:rgba(255,255,255,.08);--call-th:rgba(212,175,55,.12);--device-gradient:radial-gradient(circle at 50% 12%,rgba(255,255,255,.08) 0%,rgba(0,0,0,.18) 100%);--gold:#d4af37;--gold-grad:linear-gradient(135deg,#f9e092 0%,#d4af37 50%,#aa820a 100%);--text:#f5f5f7;--sub:#8e92a4;--b-gold:rgba(212,175,55,.3);--b-light:rgba(255,255,255,.09);--danger:#ff4d4f;--ok:#52c41a;--blue:#40a9ff;--phone-txt:#fff;--phone-shadow:0 1px 5px rgba(0,0,0,.45);--st-bg:#0b0c10;--st-u-bg:rgba(212,175,55,.22);--st-u-blur:blur(8px);--st-u-bd:rgba(212,175,55,.28);--st-a-bg:rgba(20,22,30,.92);--st-a-blur:blur(8px);--st-a-bd:rgba(255,255,255,.08);--st-font:14px;--st-text:#eceef2;--st-top-fade:36px;--st-bar-grad:linear-gradient(135deg,rgba(28,30,38,.78),rgba(20,22,30,.82));--st-bar-txt:#f2f3f7;--wc-bg:#0d0e12;--wc-bar-bg:rgba(255,255,255,.56);--wc-bar-txt:#1c2028;--wc-me-bg:linear-gradient(135deg,rgba(235,248,255,.68),rgba(255,255,255,.55));--wc-me-blur:blur(16px) saturate(170%);--wc-me-txt:#1a1e26;--wc-th-bg:linear-gradient(135deg,rgba(255,255,255,.72),rgba(242,249,255,.55));--wc-th-blur:blur(16px) saturate(170%);--wc-th-txt:#1a1e26;--wc-font:13.5px;--wc-mom-inp-bg:rgba(255,255,255,.68);--wc-mom-inp-txt:#1a1e26;--wc-mom-btn-bg:rgba(255,255,255,.78);--wc-mom-btn-txt:#1c2028}
 body.light-ui{--surf:var(--app-bg);--bg-card:rgba(255,255,255,.78);--glass-card:rgba(255,255,255,.72);--glass-sub:rgba(220,214,208,.45);--inp-bg:rgba(255,255,255,.92);--num-bg:rgba(255,255,255,.82);--num-txt:#352a24;--call-bg:radial-gradient(circle at 50% 18%,#ffffff 0%,var(--app-bg) 100%);--call-txt:#352a24;--call-box:rgba(255,255,255,.72);--call-me:rgba(212,175,55,.16);--call-th:rgba(255,255,255,.92);--gold:#a67818;--text:#352a24;--sub:#7d6d63;--b-gold:rgba(176,134,36,.38);--b-light:rgba(120,95,75,.14);--device-gradient:radial-gradient(circle at 50% 12%,rgba(255,255,255,.55) 0%,rgba(215,195,185,.22) 100%)}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--app-bg);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);font-size:14px}
-.story-shell{position:fixed;inset:0;width:100%;height:100%;max-width:680px;margin:0 auto;background:var(--st-bg);background-size:cover;background-position:center;display:flex;flex-direction:column;overflow:hidden;border-left:1px solid var(--b-light);border-right:1px solid var(--b-light)}
+html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--st-bg);background-size:cover;background-position:center;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);font-size:14px}
+.story-shell{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;max-width:680px;margin:0 auto;background:var(--st-bg);background-size:cover;background-position:center;display:flex;flex-direction:column;overflow:hidden;border-left:1px solid var(--b-light);border-right:1px solid var(--b-light)}
 .story-head{min-height:50px;padding:calc(8px + env(safe-area-inset-top)) 8px 6px;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:none;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-shrink:0;z-index:20;color:var(--st-bar-txt)}
 .story-left{display:flex;align-items:center;gap:4px;min-width:0;flex:1}
 .quick-model-sel{max-width:96px;background:rgba(255,255,255,.66);border:1px solid rgba(180,145,70,.42);border-radius:8px;padding:4px 3px;color:var(--st-bar-txt);font-size:11px;font-weight:600;outline:none;cursor:pointer}
@@ -644,22 +644,10 @@ html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;overscro
 </div>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
-  /* === iOS 软键盘收起防底部留白 / 视口自动复位 === */
-  const fixIosViewport=()=>{
-    const sh=document.getElementById('storyShell');
-    if(window.visualViewport){
-      const vv=window.visualViewport;
-      if(sh){sh.style.height=vv.height+'px';sh.style.top=vv.offsetTop+'px';}
-    }
-    if(window.scrollY!==0||window.scrollX!==0)window.scrollTo(0,0);
-  };
-  if(window.visualViewport){
-    window.visualViewport.addEventListener('resize',fixIosViewport);
-    window.visualViewport.addEventListener('scroll',fixIosViewport);
-  }
+  /* === iOS 键盘收起后仅复位页面滚动，绝不篡改容器高度 === */
   document.addEventListener('focusout',()=>{
-    setTimeout(()=>{window.scrollTo(0,0);const sh=document.getElementById('storyShell');if(sh){sh.style.height='';sh.style.top='';}},80);
-    setTimeout(()=>{window.scrollTo(0,0);},260);
+    setTimeout(()=>window.scrollTo(0,0),60);
+    setTimeout(()=>window.scrollTo(0,0),260);
   });
 
   const DB_NAME='StoryPhoneCleanDB',STORE='kv',STATE_KEY='clean_state_v3',MAX_CTX=1000000;
@@ -2473,7 +2461,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     function leaveRoom(){plusPanel.classList.remove('show');room.classList.remove('active');wcRoot.classList.remove('in-room');$('win').classList.remove('hide-outer-head');cur=null;curGroup=null;drawChats();}
     function renderWDraft(){if(!wDraftImg){wDraftBar.classList.remove('show');wDraftBar.innerHTML='';return;}wDraftBar.classList.add('show');wDraftBar.innerHTML=`<div class="att-chip"><img src="${wDraftImg}" alt=""><span>待发图片</span><button class="att-rm" id="wDraftRm">×</button></div>`;wDraftBar.querySelector('#wDraftRm').onclick=()=>{wDraftImg='';renderWDraft();};}
 
-    /* === 微信聊天记录塞进角色卡记忆（双模式：直接存原话 / AI总结后存入） === */
     function openSaveWechatMem(){
       plusPanel.classList.remove('show');
       const cid=curGroup?curGroup.id:(cur?cur.id:null);if(!cid)return;
