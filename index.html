@@ -11,8 +11,9 @@
 :root{--app-bg:#0b0c10;--bg-dark:#0b0c10;--surf:#12141c;--bg-card:rgba(22,24,30,.95);--glass-card:rgba(15,17,24,.48);--glass-sub:rgba(0,0,0,.32);--inp-bg:rgba(0,0,0,.46);--num-bg:rgba(0,0,0,.32);--num-txt:#ffffff;--call-bg:radial-gradient(circle at 50% 20%,#1e2230 0%,#07080c 100%);--call-txt:#ffffff;--call-box:rgba(0,0,0,.4);--call-me:rgba(255,255,255,.08);--call-th:rgba(212,175,55,.12);--device-gradient:radial-gradient(circle at 50% 12%,rgba(255,255,255,.08) 0%,rgba(0,0,0,.18) 100%);--gold:#d4af37;--gold-grad:linear-gradient(135deg,#f9e092 0%,#d4af37 50%,#aa820a 100%);--text:#f5f5f7;--sub:#8e92a4;--b-gold:rgba(212,175,55,.3);--b-light:rgba(255,255,255,.09);--danger:#ff4d4f;--ok:#52c41a;--blue:#40a9ff;--phone-txt:#fff;--phone-shadow:0 1px 5px rgba(0,0,0,.45);--st-bg:#0b0c10;--st-u-bg:rgba(212,175,55,.22);--st-u-blur:blur(8px);--st-u-bd:rgba(212,175,55,.28);--st-a-bg:rgba(20,22,30,.92);--st-a-blur:blur(8px);--st-a-bd:rgba(255,255,255,.08);--st-font:14px;--st-text:#eceef2;--st-top-fade:36px;--st-bar-grad:linear-gradient(135deg,rgba(28,30,38,.78),rgba(20,22,30,.82));--st-bar-txt:#f2f3f7;--wc-bg:#0d0e12;--wc-bar-bg:rgba(255,255,255,.56);--wc-bar-txt:#1c2028;--wc-me-bg:linear-gradient(135deg,rgba(235,248,255,.68),rgba(255,255,255,.55));--wc-me-blur:blur(16px) saturate(170%);--wc-me-txt:#1a1e26;--wc-th-bg:linear-gradient(135deg,rgba(255,255,255,.72),rgba(242,249,255,.55));--wc-th-blur:blur(16px) saturate(170%);--wc-th-txt:#1a1e26;--wc-font:13.5px;--wc-mom-inp-bg:rgba(255,255,255,.68);--wc-mom-inp-txt:#1a1e26;--wc-mom-btn-bg:rgba(255,255,255,.78);--wc-mom-btn-txt:#1c2028}
 body.light-ui{--surf:var(--app-bg);--bg-card:rgba(255,255,255,.78);--glass-card:rgba(255,255,255,.72);--glass-sub:rgba(220,214,208,.45);--inp-bg:rgba(255,255,255,.92);--num-bg:rgba(255,255,255,.82);--num-txt:#352a24;--call-bg:radial-gradient(circle at 50% 18%,#ffffff 0%,var(--app-bg) 100%);--call-txt:#352a24;--call-box:rgba(255,255,255,.72);--call-me:rgba(212,175,55,.16);--call-th:rgba(255,255,255,.92);--gold:#a67818;--text:#352a24;--sub:#7d6d63;--b-gold:rgba(176,134,36,.38);--b-light:rgba(120,95,75,.14);--device-gradient:radial-gradient(circle at 50% 12%,rgba(255,255,255,.55) 0%,rgba(215,195,185,.22) 100%)}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--app-bg);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);font-size:14px}
-.story-shell{position:relative;width:100%;height:100%;max-width:680px;margin:0 auto;background:var(--st-bg);background-size:cover;background-position:center;display:flex;flex-direction:column;overflow:hidden;border-left:1px solid var(--b-light);border-right:1px solid var(--b-light)}
+html,body{width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none;background:var(--app-bg);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);font-size:14px}
+.st-bg-layer{position:fixed;top:0;left:0;width:100vw;height:100vh;height:100lvh;z-index:0;background:var(--st-bg);background-size:cover;background-position:center;pointer-events:none}
+.story-shell{position:relative;z-index:1;width:100%;height:100%;max-width:680px;margin:0 auto;background:transparent;display:flex;flex-direction:column;overflow:hidden;border-left:1px solid var(--b-light);border-right:1px solid var(--b-light)}
 .story-head{min-height:50px;padding:calc(8px + env(safe-area-inset-top)) 8px 6px;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:none;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-shrink:0;z-index:20;color:var(--st-bar-txt)}
 .story-left{display:flex;align-items:center;gap:4px;min-width:0;flex:1}
 .quick-model-sel{max-width:96px;background:rgba(255,255,255,.66);border:1px solid rgba(180,145,70,.42);border-radius:8px;padding:4px 3px;color:var(--st-bar-txt);font-size:11px;font-weight:600;outline:none;cursor:pointer}
@@ -90,9 +91,12 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--
 .status-pill-tag{font-size:10.5px;font-weight:700;color:#8c6a32;background:#efe5d1;border:1px solid #d9c49d;padding:3px 8px;border-radius:9px;flex-shrink:0}
 
 .story-choices-wrap{width:100%;display:flex;flex-direction:column;gap:7px;margin-top:2px}
-.story-opt-btn{width:100%;text-align:left;padding:10px 13px;border-radius:12px;background:var(--bg-card);border:1px solid var(--b-gold);color:var(--text);font-size:13px;line-height:1.48;cursor:pointer;display:flex;align-items:flex-start;gap:8px;transition:transform .12s,background .15s,border-color .15s;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.story-opt-row{display:flex;align-items:stretch;gap:6px;width:100%}
+.story-opt-btn{flex:1;min-width:0;text-align:left;padding:10px 12px;border-radius:12px;background:var(--bg-card);border:1px solid var(--b-gold);color:var(--text);font-size:13px;line-height:1.48;cursor:pointer;display:flex;align-items:flex-start;gap:8px;transition:transform .12s,background .15s,border-color .15s;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .story-opt-btn:active{transform:scale(.98);background:rgba(212,175,55,.22);border-color:var(--gold)}
 .story-opt-num{width:20px;height:20px;border-radius:6px;background:rgba(212,175,55,.2);color:var(--gold);font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.story-opt-cp{width:38px;border-radius:12px;background:var(--bg-card);border:1px solid var(--b-gold);color:var(--gold);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.12);transition:transform .12s,background .15s}
+.story-opt-cp:active{transform:scale(.92);background:rgba(212,175,55,.25)}
 
 .story-bar-wrap{padding:4px 10px calc(8px + env(safe-area-inset-bottom));flex-shrink:0;z-index:20}
 .story-bar-card{background:var(--st-bar-grad);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border:1px solid rgba(255,255,255,.22);border-radius:22px;padding:10px 12px 8px;box-shadow:0 6px 24px rgba(0,0,0,.22);display:flex;flex-direction:column;gap:6px}
@@ -407,6 +411,7 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--
 <style id="customWechatCss"></style>
 </head>
 <body>
+<div class="st-bg-layer" id="stBgLayer"></div>
 
 <div class="story-shell" id="storyShell">
   <div class="story-head">
@@ -641,6 +646,12 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--
 </div>
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
+  /* === iOS 键盘收起后复位页面滚动 === */
+  document.addEventListener('focusout',()=>{
+    setTimeout(()=>{window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;},60);
+    setTimeout(()=>{window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;},280);
+  });
+
   const DB_NAME='StoryPhoneCleanDB',STORE='kv',STATE_KEY='clean_state_v3',MAX_CTX=1000000;
   const MEDIA_DB='StoryPhoneMediaDB',MEDIA_STORE='videos';
   const getPR=()=>window.PolarisRoom||null;
@@ -986,7 +997,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     fs.forEach(f=>{
       const r=new FileReader();
       if((f.type||'').startsWith('image/')||/\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name)){r.onload=ev=>resizeDataUrl(ev.target.result,1024,d=>{storyDraftAtts.push({type:'image',name:f.name,size:f.size||0,data:d});renderStoryAttachBar();});r.readAsDataURL(f);}
-      else{r.onload=ev=>{const txt=String(ev.target.result||'').slice(0,50000);storyDraftAtts.push({type:'file',name:f.name,size:f.size||new Blob([txt]).size,text:txt});renderStoryAttachBar();};r.readAsText(f,'utf-8');}
+      else{r.onload=ev=>{const txt=String(ev.target.result||'').slice(0,2000000);storyDraftAtts.push({type:'file',name:f.name,size:f.size||new Blob([txt]).size,text:txt});renderStoryAttachBar();};r.readAsText(f,'utf-8');}
     });
   };
 
@@ -1014,7 +1025,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function getNameAv(name,fb){const k=findCardByName(name);if(k&&k.avImg)return{img:k.avImg,txt:fb||k.name.slice(0,1)};const ct=S.contacts.find(x=>x.name===name||x.name.includes(name)||name.includes(x.name.split(' ')[0]));if(ct){const a=getCtAv(ct);if(a.img)return a;}return{img:'',txt:fb||String(name||'?').slice(0,1)};}
   const avStyle=img=>img?`background-image:url(${img});`:'';
 
-  async function copyText(str){try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(String(str||''));toast('已复制全文');return;}}catch(_){}const ta=document.createElement('textarea');ta.value=String(str||'');ta.style.cssText='position:fixed;top:-9999px;opacity:0;';document.body.appendChild(ta);ta.focus();ta.select();try{document.execCommand('copy');toast('已复制全文');}catch(_){toast('复制失败');}document.body.removeChild(ta);}
+  async function copyText(str){try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(String(str||''));toast('已复制');return;}}catch(_){}const ta=document.createElement('textarea');ta.value=String(str||'');ta.style.cssText='position:fixed;top:-9999px;opacity:0;';document.body.appendChild(ta);ta.focus();ta.select();try{document.execCommand('copy');toast('已复制');}catch(_){toast('复制失败');}document.body.removeChild(ta);}
   function openHtmlPreview(code){curPreviewCode=String(code||'');$('htmlPrevFrame').srcdoc=curPreviewCode;$('htmlPrevMask').classList.add('show');}
   $('htmlPrevClose').onclick=()=>{$('htmlPrevMask').classList.remove('show');$('htmlPrevFrame').srcdoc='';};
   $('htmlPrevCopy').onclick=()=>copyText(curPreviewCode);
@@ -1363,7 +1374,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }catch(e){alertBox('动态化失败',e.message);}finally{cgAnimBusy=false;}
   }
 
-  /* === 全动态状态卡解析：自动兼容世界书里的任何自定义栏目 === */
   const STD_META_MAP={time:'时空节点',loc:'当前地点',location:'当前地点',profile:'角色档案',status:'当前状态',items:'随身物品',weather:'天气',money:'金钱',task:'当前目标',hp:'体力'};
   function normalizeStatusFields(sc){
     if(!sc)return [];
@@ -1892,7 +1902,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     b.querySelector('#uiSS').onclick=()=>{lv();saveState(true);renderStory(true);toast('已保存并应用');};
   }
 
-  /* === 当前窗口设置（新增 📋 状态卡独立开关） === */
+  /* === 当前窗口设置 === */
   $('btnStorySet').onclick=()=>{
     const cfg=S.story.api,sess=getCurSess(),b=$('storyDrawerBody'),curSp=getSessStoryProv(sess),curIp=getSessImgProv(sess);
     setDrawerHead(`⚙️ 当前窗口设置 · ${sess.title}`,null);
@@ -1992,10 +2002,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('btnCtxInfo').onclick=()=>{
     const sess=getCurSess(),st=calcStats(sess),b=$('storyDrawerBody');
     setDrawerHead(`📊 上下文容量 (1M) · ${sess.title}`,null);
-    b.innerHTML=`<div class="card" style="border-color:var(--gold);"><div style="display:flex;justify-content:space-between;align-items:baseline;"><b style="color:var(--gold);font-size:15px;">已用 ${fmtNum(st.tot)} / 1,000,000</b><span style="font-size:12px;color:var(--gold);font-weight:700;">${st.pct.toFixed(2)}%</span></div><div class="ctx-track"><div class="ctx-fill" style="width:${Math.max(st.tot>0?1:0,st.pct)}%;"></div></div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--sub);"><span>剩余：${st.rem.toLocaleString()} tk</span><span>当前对话：<b>${st.rounds} 轮</b>（${st.totalMsgs} 条）</span></div></div><div class="card"><div class="ctitle"><b style="color:var(--gold);">🔍 当前窗口上下文构成</b></div><div class="ctx-row"><span>📝 系统提示词</span><b>${st.sysTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>📚 本次触发世界书 (${st.wbTrCnt}条)</span><b>${st.wbTrTk.toLocaleString()} tk</b></div><div class="ctx-row"><span style="color:var(--sub);font-size:11.5px;">　↳ 本窗已勾选世界书 (${getActiveBooksForSess(sess).length}本/${st.wbAllCnt}条)</span><span style="color:var(--sub);font-size:11.5px;">${st.wbAllTk.toLocaleString()} tk</span></div><div class="ctx-row"><span>🪪 本次触发角色卡 (${st.trigCardCnt}/${st.boundCardCnt}张)</span><b>${st.cardTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>📱 小手机同步记忆 ${st.isPh?'<span style="color:var(--ok);font-size:10px;">(已绑定)</span>':'<span style="color:var(--sub);font-size:10px;">(未绑定)</span>'}</span><b>${st.phTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>💬 剧情对话 (携 ${st.sentCnt}/${st.totalMsgs} 条)</span><b>${st.hSentTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>📎 附件占用 (${st.attFiles}文件 / ${st.attImgs}图)</span><b>${st.attTk.toLocaleString()} tk</b></div></div><div style="font-size:11px;color:var(--sub);padding:0 4px;line-height:1.55;">说明：文本文件在携带条数内会随历史持续供模型参考；图片仅保留最近 6 条发送给模型。</div>`;
+    b.innerHTML=`<div class="card" style="border-color:var(--gold);"><div style="display:flex;justify-content:space-between;align-items:baseline;"><b style="color:var(--gold);font-size:15px;">已用 ${fmtNum(st.tot)} / 1,000,000</b><span style="font-size:12px;color:var(--gold);font-weight:700;">${st.pct.toFixed(2)}%</span></div><div class="ctx-track"><div class="ctx-fill" style="width:${Math.max(st.tot>0?1:0,st.pct)}%;"></div></div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--sub);"><span>剩余：${st.rem.toLocaleString()} tk</span><span>当前对话：<b>${st.rounds} 轮</b>（${st.totalMsgs} 条）</span></div></div><div class="card"><div class="ctitle"><b style="color:var(--gold);">🔍 当前窗口上下文构成</b></div><div class="ctx-row"><span>📝 系统提示词</span><b>${st.sysTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>📚 本次触发世界书 (${st.wbTrCnt}条)</span><b>${st.wbTrTk.toLocaleString()} tk</b></div><div class="ctx-row"><span style="color:var(--sub);font-size:11.5px;">　↳ 本窗已勾选世界书 (${getActiveBooksForSess(sess).length}本/${st.wbAllCnt}条)</span><span style="color:var(--sub);font-size:11.5px;">${st.wbAllTk.toLocaleString()} tk</span></div><div class="ctx-row"><span>🪪 本次触发角色卡 (${st.trigCardCnt}/${st.boundCardCnt}张)</span><b>${st.cardTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>📱 小手机同步记忆 ${st.isPh?'<span style="color:var(--ok);font-size:10px;">(已绑定)</span>':'<span style="color:var(--sub);font-size:10px;">(未绑定)</span>'}</span><b>${st.phTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>💬 剧情对话 (携 ${st.sentCnt}/${st.totalMsgs} 条)</span><b>${st.hSentTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>📎 附件占用 (${st.attFiles}文件 / ${st.attImgs}图)</span><b>${st.attTk.toLocaleString()} tk</b></div></div><div style="font-size:11px;color:var(--sub);padding:0 4px;line-height:1.55;">说明：文本文件已取消 5 万字截断（支持完整发送至 200 万字符）；图片仅保留最近 6 条发送给模型。</div>`;
   };
 
-  /* === 多窗口并发侧边栏：随时切换互不阻断 === */
+  /* === 多窗口并发侧边栏 === */
   function openSessSidebar(){
     const body=$('sessDrawerBody'),curS=getCurSess(),phS=getPhoneSess();
     body.innerHTML=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px;"><button class="btn" id="btnNewBlank" style="padding:9px 6px;font-size:12px;">＋ 新开空白窗口</button><button class="bmini" id="btnNewClone" style="padding:9px 6px;font-size:11.5px;">📋 复制配置新开</button></div><div class="card" style="border-color:rgba(82,196,26,.45);padding:10px 12px;margin-bottom:12px;"><div style="font-size:11px;color:#389e0d;font-weight:700;">📱 小手机记忆绑定源 · 支持多窗口同时生成</div><div style="font-size:12px;margin-top:3px;">当前锁定：<b>${escHtml(phS.title)}</b></div></div><div style="font-size:11.5px;color:var(--sub);margin:0 2px 8px;">全部窗口 (${S.sessions.length}个)</div>${S.sessions.map(ss=>{const isC=ss.id===curS.id,isP=ss.id===phS.id,isRun=isSessBusy(ss.id),st=calcStats(ss);return `<div class="sess-item ${isC?'active':''}" data-sid="${ss.id}"><div style="font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(ss.title)}${isC?'<span class="sess-badge cur">当前</span>':''}${isP?'<span class="sess-badge ph">📱手机源</span>':''}${isRun?'<span class="sess-badge run">⏳生成中</span>':''}</div><div style="font-size:11px;color:var(--sub);margin-top:5px;">${st.rounds} 轮 · ${ss.stream===false?'非流式':'流式'} · ${ss.statusCardEnabled===false?'无状态卡':'状态卡开'} · ${getActiveBooksForSess(ss).length}书</div><div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;">${!isP?`<button class="bmini s-bind-ph" data-sid="${ss.id}">📱 绑给手机</button>`:''}<button class="bmini s-ren" data-sid="${ss.id}">✎ 改名</button>${S.sessions.length>1?`<button class="bmini danger s-rm" data-sid="${ss.id}">删除</button>`:''}</div></div>`;}).join('')}`;
@@ -2063,7 +2073,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const isGenHere=curBusy&&job.aiIdx===i;
       const isInterrupted=ai&&!isGenHere&&!!curSw?.interrupted;
       const interruptHtml=isInterrupted?`<div class="interrupt-banner"><span>⚠️ 输出曾中断，已保留当前正文</span><button class="btn s-cont" data-idx="${i}" style="width:auto;padding:5px 12px;font-size:11.5px;">▶ 一键续写</button></div>`:'';
-      const choicesHtml=(ai&&i===lastIdx&&!curBusy&&!isInterrupted&&choices.length)?`<div class="story-choices-wrap">${choices.slice(0,3).map((ch,ci)=>`<button class="story-opt-btn s-opt-go" data-mi="${i}" data-ci="${ci}"><span class="story-opt-num">${ci+1}</span><span style="flex:1;">${escHtml(cleanOptTxt(ch))}</span></button>`).join('')}</div>`:'';
+      const choicesHtml=(ai&&i===lastIdx&&!curBusy&&!isInterrupted&&choices.length)?`<div class="story-choices-wrap">${choices.slice(0,3).map((ch,ci)=>`<div class="story-opt-row"><button class="story-opt-btn s-opt-go" data-mi="${i}" data-ci="${ci}"><span class="story-opt-num">${ci+1}</span><span style="flex:1;">${escHtml(cleanOptTxt(ch))}</span></button><button class="story-opt-cp s-opt-cp" data-mi="${i}" data-ci="${ci}" title="复制此选项">📋</button></div>`).join('')}</div>`:'';
 
       return `<div class="s-msg ${m.role}" data-idx="${i}"><div class="s-meta"><span>${ai?'剧情':'我'} · #${i+1}</span>${swH}</div><div class="s-bubble ${rich?'rendered':'plain'}" id="sb_${i}">${isGenHere&&!dispText?`⏳ [${escHtml(cm||'模型')}] 生成中...`:(rich?renderRichContent(dispText):escHtml(dispText))}${attHtml}</div>${interruptHtml}${genImgHtml}${statusCardHtml}${avStripHtml}${choicesHtml}<div class="s-actions"><button class="s-act s-copy" data-idx="${i}" title="复制">📋</button><button class="s-act s-edit" data-idx="${i}" title="编辑">✎</button><button class="s-act s-fork" data-idx="${i}" title="从此条往上复制创建新分支窗口">${FORK_SVG}</button>${hasHtml?`<button class="s-act eye s-eye" data-idx="${i}" title="预览HTML">👁️</button>`:''}${ai?`<button class="s-act imgb s-genimg" data-idx="${i}" title="生成竖屏CG">🖼️</button>`:''}${ai?`<button class="s-act gold s-roll" data-idx="${i}" title="原地重Roll此楼">🔄</button>`:''}${ai&&!isGenHere?`<button class="s-act s-cont" data-idx="${i}" title="从此处无缝续写">▶</button>`:''}${isGenHere?`<button class="s-act stop-on s-stop" title="暂停输出">⏸</button>`:''}${!ai?`<button class="s-act gold s-uroll" data-idx="${i}" title="修改并重Roll下方回复">🔄</button>`:''}${st>1?`<button class="s-act s-ds" data-idx="${i}" title="删此页">✕</button>`:''}<button class="s-act s-del" data-idx="${i}" title="删整楼">🗑</button></div></div>`;
     }).join('');
@@ -2071,6 +2081,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     feed.querySelectorAll('.zoom-img').forEach(img=>img.onclick=()=>openImgView(img.src));
     feed.querySelectorAll('.s-st-card').forEach(el=>el.onclick=()=>{const m=getCurSess().messages[Number(el.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],sc=sw?.statusCard||stripMetaAndChoices(m?.content||'').statusCard;if(sc)openStatusCreamCard(sc);});
     feed.querySelectorAll('.s-opt-go').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],chs=(Array.isArray(sw?.choices)&&sw.choices.length)?sw.choices:stripMetaAndChoices(m?.content||'').choices,txt=chs[Number(b.dataset.ci)];if(txt)sendChoiceDirect(txt);});
+    feed.querySelectorAll('.s-opt-cp').forEach(b=>b.onclick=e=>{e.stopPropagation();const m=getCurSess().messages[Number(b.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],chs=(Array.isArray(sw?.choices)&&sw.choices.length)?sw.choices:stripMetaAndChoices(m?.content||'').choices,txt=cleanOptTxt(chs[Number(b.dataset.ci)]||'');if(txt)copyText(txt);});
     feed.querySelectorAll('.g-gal').forEach(el=>el.onclick=()=>{const m=getCurSess().messages[Number(el.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],gi=sw?.genImgs?.[Number(el.dataset.gi)];if(gi)openGalTheater({src:gi.src,videoUrl:gi.videoUrl||'',videoId:gi.videoId||'',storyText:sw.text||m.content||'',choices:sw.choices||[],readOnly:false});});
     feed.querySelectorAll('.g-anim').forEach(b=>b.onclick=()=>animateCgImage(Number(b.dataset.mi),Number(b.dataset.gi)));
     feed.querySelectorAll('.g-col').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],gi=sw?.genImgs?.[Number(b.dataset.gi)];if(gi)saveToCollections(gi.src,gi.videoUrl||'',gi.videoId||'',sw.text||m.content||'');});
@@ -2451,7 +2462,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     function leaveRoom(){plusPanel.classList.remove('show');room.classList.remove('active');wcRoot.classList.remove('in-room');$('win').classList.remove('hide-outer-head');cur=null;curGroup=null;drawChats();}
     function renderWDraft(){if(!wDraftImg){wDraftBar.classList.remove('show');wDraftBar.innerHTML='';return;}wDraftBar.classList.add('show');wDraftBar.innerHTML=`<div class="att-chip"><img src="${wDraftImg}" alt=""><span>待发图片</span><button class="att-rm" id="wDraftRm">×</button></div>`;wDraftBar.querySelector('#wDraftRm').onclick=()=>{wDraftImg='';renderWDraft();};}
 
-    /* === 微信聊天记录塞进角色卡记忆（双模式：直接存原话 / AI总结后存入） === */
     function openSaveWechatMem(){
       plusPanel.classList.remove('show');
       const cid=curGroup?curGroup.id:(cur?cur.id:null);if(!cid)return;
