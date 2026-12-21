@@ -1,4 +1,4 @@
-/* === 小手机官方扩展插件 · 全线条极简重构版 (plugin.js) === */
+/* === 小手机官方扩展插件 · 彻底修复与全站去Emoji版 (plugin.js) === */
 (function () {
   function initPlugin(API) {
     if (window.__SP_PLUGIN_LOADED__) return;
@@ -11,7 +11,6 @@
     } = API;
     const $ = id => document.getElementById(id);
 
-    // 统一极简线条 SVG 图标库（全站零 Emoji）
     const svg = (paths, sz = 16, sw = 1.9) =>
       `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;">${paths}</svg>`;
 
@@ -31,7 +30,6 @@
       del: svg('<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>', 13),
       mic: svg('<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>', 16),
       meme: svg('<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>', 22),
-      // 手机桌面大图标 (24px)
       app_wechat: svg('<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>', 24, 1.7),
       app_forum: svg('<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>', 24, 1.7),
       app_collection: svg('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>', 24, 1.7),
@@ -51,7 +49,7 @@
     };
 
     /* =========================================================
-       0. 插件数据双保险（彻底修复导出/导入存档后表情包与热搜丢失）
+       0. 插件数据独立双保险（防导出/导入存档后丢失）
        ========================================================= */
     const PLUG_KEY = 'sp_plugin_store_v2';
     let plugBackup = {};
@@ -64,20 +62,32 @@
 
     function savePluginData() {
       try {
-        localStorage.setItem(PLUG_KEY, JSON.stringify({
-          memes: S.memes,
-          hotSearch: S.hotSearch,
-          wikiHist: S.wikiHist
-        }));
+        localStorage.setItem(PLUG_KEY, JSON.stringify({ memes: S.memes, hotSearch: S.hotSearch, wikiHist: S.wikiHist }));
       } catch (_) {}
       saveState(true);
     }
 
     /* =========================================================
-       1. 全局去 Emoji → 统一线条图标替换引擎
+       1. 全站彻底去 Emoji（图标换线条 + 界面文本自动清除 Emoji）
        ========================================================= */
+    const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu;
+
+    function cleanUiTextEmojis() {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      let node;
+      while ((node = walker.nextNode())) {
+        const val = node.nodeValue;
+        if (!val || !EMOJI_RE.test(val)) continue;
+        const p = node.parentElement;
+        if (!p) continue;
+        // 保护聊天正文、输入框、论坛正文、日记正文，只清理 UI 界面文字
+        if (p.closest('.s-bubble, .bb, .f-pbody, .f-cmts, .cmts, .cream-thought, textarea, input, pre, code')) continue;
+        const cleaned = val.replace(EMOJI_RE, '').replace(/^\s+/, '');
+        if (cleaned !== val) node.nodeValue = cleaned;
+      }
+    }
+
     function stripEmojisToLineIcons() {
-      // 主剧情顶栏
       const mapBtn = $('btnStoryMap');
       if (mapBtn && !mapBtn.dataset.icoDone) {
         mapBtn.dataset.icoDone = '1';
@@ -90,7 +100,6 @@
         if (el && !el.dataset.icoDone) { el.dataset.icoDone = '1'; el.innerHTML = icon; }
       });
 
-      // 主剧情消息操作栏
       const actMap = [
         ['.s-copy', ICO.copy], ['.s-edit', ICO.edit], ['.s-eye', ICO.eye],
         ['.s-genimg', ICO.img], ['.s-roll', ICO.refresh], ['.s-uroll', ICO.refresh],
@@ -103,7 +112,6 @@
         });
       });
 
-      // 小手机桌面 & Dock 图标
       document.querySelectorAll('.app[data-id]:not([data-custom="1"]):not([data-ico-done])').forEach(el => {
         const icon = ICO['app_' + el.dataset.id];
         if (icon) {
@@ -113,7 +121,6 @@
         }
       });
 
-      // 微信底部标签 & 语音输入按钮
       const tabMap = { tChat: ICO.tab_chat, tMom: ICO.tab_mom, tMe: ICO.tab_me };
       Object.entries(tabMap).forEach(([id, icon]) => {
         const el = $(id);
@@ -123,8 +130,14 @@
           if (sp) sp.innerHTML = icon;
         }
       });
+
       const rMic = $('rMic');
       if (rMic && !rMic.dataset.icoDone) { rMic.dataset.icoDone = '1'; rMic.innerHTML = ICO.mic; }
+
+      // 隐藏后台中心卡片上的大号 Emoji 图标
+      document.querySelectorAll('.hub-ic').forEach(el => { el.style.display = 'none'; });
+
+      cleanUiTextEmojis();
     }
 
     /* =========================================================
@@ -235,7 +248,7 @@
     }
 
     /* =========================================================
-       4. 浏览器升级：世界热搜 + 词条新闻 + 评论区（支持用户评论/角色网名评论/刷新）
+       4. 浏览器升级：世界热搜 + 词条新闻 + 评论区（3~5条评论/用户评论/刷新）
        ========================================================= */
     function renderHotBrowser(c) {
       let busy = false;
@@ -302,8 +315,7 @@
             const oldC = (w.cmts || []).slice(-8).map(x => `${x.author}: ${x.text}`).join('\n');
             const raw = await callPhoneLLM(
               '你是新闻评论区引擎。请根据新闻内容和剧情背景，生成 3~5 条自然生动的网友/角色评论。原著角色也可以潜伏评论，但必须根据性格爱好自取贴合人设的网名（不用真名，用语气体现身份）。只输出 JSON 数组：[{"author":"网名","text":"评论内容"}]',
-              [{ role: 'user', content: `${getCtx()}\n【新闻标题】：${w.q}\n【新闻正文】：${w.a}\n【已有评论】：\n${oldC || '无'}` }],
-              w.q
+              [{ role: 'user', content: `${getCtx()}\n【新闻标题】：${w.q}\n【新闻正文】：${w.a}\n【已有评论】：\n${oldC || '无'}` }], w.q
             );
             const arr = extractJson(raw);
             if (!Array.isArray(arr) || !arr.length) throw new Error('未返回有效评论');
@@ -369,12 +381,22 @@
     }
 
     /* =========================================================
-       5. 微信单角色独立语音/语言/主动发消息 + 全局设置去重 + 粤语 + 表情包
+       5. 微信单角色独立设置 vs 全局设置 + 语音/通话/文字彻底不串台
        ========================================================= */
     let activeContactId = null;
     function getActiveContact() {
-      return activeContactId ? S.contacts.find(x => x.id === activeContactId) : null;
+      if (activeContactId) {
+        const hit = S.contacts.find(x => x.id === activeContactId);
+        if (hit) return hit;
+      }
+      // 兜底：通过当前聊天室标题反查好友
+      const rTitle = $('rTitle')?.textContent?.trim();
+      if (rTitle && $('wRoom')?.classList.contains('active')) {
+        return S.contacts.find(x => x.name === rTitle) || null;
+      }
+      return null;
     }
+
     function syncContactVoiceToWcSet(ct) {
       if (!ct) return;
       if (ct.voiceReply === undefined) ct.voiceReply = false;
@@ -383,7 +405,6 @@
       S.wcSet.voiceLang = ct.voiceLang;
     }
 
-    // 追踪当前点开的是哪位微信好友
     document.addEventListener('click', e => {
       const row = e.target.closest?.('.wc-row[data-cid]');
       if (row) {
@@ -394,11 +415,12 @@
       }
     }, true);
 
+    const LANG_NAMES = { zh: '中文', yue: '粤语', en: '英文', ja: '日文' };
     const VOICE_LANG_RULES = {
-      ja: '【最高优先级·日文语音铁律】：必须只用自然日语口语说话，并把中文翻译放在全角中文括号（）内，括号外严禁出现任何中文！',
-      en: '【最高优先级·英文语音铁律】：必须只用自然英文口语说话，并把中文翻译放在全角中文括号（）内，括号外严禁出现任何中文！',
-      zh: '【最高优先级·中文语音铁律】：必须直接用自然普通话中文口语说话，不需要任何括号翻译，严禁夹杂日语或英语！',
-      yue: '【最高优先级·粤语语音铁律】：必须直接用自然地道的粤语口语说话（如：唔该、咁样、好挂住你、做咩呀等纯正粤语表达），不需要普通话括号翻译，严禁使用日语或英语！'
+      ja: '【唯一语言铁律·日文】：本轮必须 100% 只用自然日语口语说话，并把中文翻译放在全角中文括号（）内，括号外严禁出现任何中文或英文！',
+      en: '【唯一语言铁律·英文】：本轮必须 100% 只用自然英文口语说话，并把中文翻译放在全角中文括号（）内，括号外严禁出现任何中文或日语！',
+      zh: '【唯一语言铁律·中文】：本轮必须 100% 只用自然普通话中文口语说话，不需要任何括号翻译，严禁夹杂任何日语、英文或粤语！',
+      yue: '【唯一语言铁律·粤语】：本轮必须 100% 只用自然地道的粤语口语说话（例如：唔该、咁样、好挂住你、做咩呀），不需要普通话括号翻译，严禁夹杂任何日语或英文！'
     };
 
     const origFetch = window.fetch.bind(window);
@@ -408,17 +430,17 @@
         const ct = getActiveContact();
         const curLang = (ct && ct.voiceLang) || S.wcSet?.voiceLang || 'ja';
 
-        // A. MiniMax 语音请求：自动按当前角色语种修正 language_boost（含粤语）
+        // A. MiniMax 语音请求：严格按当前角色语种修正 language_boost
         if (uStr.includes('t2a_v2') && opts && typeof opts.body === 'string') {
           const b = JSON.parse(opts.body);
           if (curLang === 'yue') b.language_boost = 'Chinese,Yue';
           else if (curLang === 'zh') b.language_boost = 'Chinese';
           else if (curLang === 'en') b.language_boost = 'English';
-          else if (curLang === 'ja') b.language_boost = 'Japanese';
+          else b.language_boost = 'Japanese';
           opts = { ...opts, body: JSON.stringify(b) };
         }
 
-        // B. 微信对话请求：按当前角色配置强制隔离文字/语音/通话模式 + 表情包
+        // B. 微信对话请求：先清除原代码冲突指令，再注入唯一铁律
         if (opts && typeof opts.body === 'string' && uStr.includes('/chat/completions')) {
           const bodyObj = JSON.parse(opts.body);
           if (Array.isArray(bodyObj.messages) && bodyObj.messages[0]?.role === 'system') {
@@ -431,14 +453,19 @@
             const isWxGroup = sys.includes('微信群聊');
 
             if (isWxText) {
-              sys += '\n\n【最高优先级·纯文字模式铁律】：当前为纯中文文字聊天！请彻底忽略历史记录中此前的语音、通话、外语、粤语、括号翻译或(chuckle)拟声标签！必须严格只用自然日常中文回复，连续发 1~3 条短消息并用 ||| 分隔，严禁出现外语或（）括号翻译！';
+              sys += '\n\n【最高优先级·纯文字模式铁律】：当前为纯中文文字聊天！彻底忽略历史记录中此前的语音、通话、日语、英语、粤语或括号翻译！必须只用自然日常中文回复，连续发 1~3 条短消息并用 ||| 分隔！';
               modified = true;
-            } else if (isWxVoice) {
-              sys = sys.replace(/可以连续发1~2条短语音，用 \|\|\| 分隔，不要序号。/g, '只能回复 1 条语音消息，严禁使用 ||| 分隔！');
-              sys += `\n\n${VOICE_LANG_RULES[curLang] || VOICE_LANG_RULES.ja}\n【条数铁律】：当前为单条语音回复模式，只允许回复 1 条完整语音，严禁使用 ||| 拆分成多条！`;
-              modified = true;
-            } else if (isWxCall) {
-              sys += `\n\n${VOICE_LANG_RULES[curLang] || VOICE_LANG_RULES.ja}\n【通话铁律】：只说 1 句自然连贯的通话台词，严禁使用 ||| 拆分！`;
+            } else if (isWxVoice || isWxCall) {
+              // 彻底抹掉原代码注入的旧语言铁律，防止和插件打架
+              sys = sys.replace(/【语音(?:语言)?铁律】：[^\n]+/g, '');
+              sys = sys.replace(/可以连续发1~2条短语音，用 \|\|\| 分隔，不要序号。/g, '只能回复 1 条完整语音，严禁使用 ||| 分隔！');
+              sys += `\n\n${VOICE_LANG_RULES[curLang] || VOICE_LANG_RULES.ja}\n【条数铁律】：只允许回复 1 条连贯口语，严禁使用 ||| 拆分，彻底忽略历史记录中其他语言的干扰！`;
+
+              // 同步修正通话开场白里的提示语种
+              const lastMsg = bodyObj.messages[bodyObj.messages.length - 1];
+              if (lastMsg && lastMsg.role === 'user' && typeof lastMsg.content === 'string' && lastMsg.content.includes('拨通了语音电话')) {
+                lastMsg.content = `（${S.owner?.name || '我'}拨通了语音电话，请严格只用${LANG_NAMES[curLang] || '日文'}开口打招呼）`;
+              }
               modified = true;
             }
 
@@ -460,16 +487,19 @@
       return origFetch(url, opts);
     };
 
-    // 整理微信设置面板：彻底拆分「微信全局设置」与「单角色聊天设置」
+    // 彻底拆分「单角色设置」与「微信全局设置」（用内部标记确保每次打开都生效）
     function refineWechatSettingsPanel() {
       const sBody = $('sBody');
-      if (!sBody || sBody.dataset.spRefined === '1' || !sBody.children.length) return;
-      sBody.dataset.spRefined = '1';
+      if (!sBody || !sBody.children.length || sBody.querySelector('.sp-set-done')) return;
+
+      const marker = document.createElement('div');
+      marker.className = 'sp-set-done';
+      marker.style.display = 'none';
+      sBody.appendChild(marker);
 
       const inRoom = $('wRoom')?.classList.contains('active');
       const ct = inRoom ? getActiveContact() : null;
 
-      // 定位各原始卡片
       const cardOf = sel => sBody.querySelector(sel)?.closest('.card');
       const voiceCard = cardOf('#wsVR');
       const psCard = cardOf('#wPS');
@@ -480,7 +510,7 @@
       const apiBtn = sBody.querySelector('#wsGA');
 
       if (inRoom && ct) {
-        // === 单角色聊天设置：只留角色专属项，隐藏所有全局重复项 ===
+        // 单人聊天设置：隐藏所有全局重复项，只留该角色专属项
         [voiceCard, psCard, themeCard, proCard, multiCard, voiceInCard, apiBtn].forEach(el => { if (el) el.style.display = 'none'; });
 
         syncContactVoiceToWcSet(ct);
@@ -488,7 +518,7 @@
         charCard.className = 'card';
         charCard.style.borderColor = 'var(--gold)';
         charCard.innerHTML = `
-          <div class="ctitle"><b style="color:var(--gold);">角色独立语音与互动设置</b></div>
+          <div class="ctitle"><b style="color:var(--gold);">角色独立语音与互动</b></div>
           <label style="display:flex;justify-content:space-between;align-items:center;padding:5px 0 9px;border-bottom:1px solid var(--b-light);font-size:13px;">
             <span>允许该角色发语音回复（单条）</span>
             <input type="checkbox" id="spCharVR" ${ct.voiceReply ? 'checked' : ''} style="width:19px;height:19px;accent-color:var(--gold);">
@@ -521,21 +551,19 @@
           ct.voiceLang = e.target.value;
           syncContactVoiceToWcSet(ct);
           saveState(true);
-          const names = { zh: '中文', yue: '粤语', en: '英文', ja: '日文' };
-          toast(`该角色语音/通话语言已设为：${names[ct.voiceLang] || ct.voiceLang}`);
+          toast(`该角色语音/通话语言已设为：${LANG_NAMES[ct.voiceLang] || ct.voiceLang}`);
         };
         charCard.querySelector('#spCharPro').onchange = e => {
           ct.proactive = e.target.checked;
           saveState(true);
         };
       } else {
-        // === 微信全局设置：隐藏全局语音语言和主动发消息，避免与单角色打架 ===
+        // 微信全局设置：彻底隐藏语音语言和主动发消息，只保留全局美化、记忆源、API
         if (voiceCard) voiceCard.style.display = 'none';
         if (proCard) proCard.style.display = 'none';
       }
     }
 
-    // 永久将聊天框内的 [表情:标签] 渲染为图片
     function renderMemesInChat() {
       const box = $('rMsgs');
       if (!box || !S.memes.length) return;
@@ -591,7 +619,6 @@
       drawMemes(); mask.classList.add('show');
     }
 
-    // 统一监听页面变化：线条图标替换 + 浏览器热搜 + 表情包 + 微信设置拆分
     stripEmojisToLineIcons();
     new MutationObserver(() => {
       stripEmojisToLineIcons();
