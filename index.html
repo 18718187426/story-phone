@@ -2809,7 +2809,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   $('imgIn').onchange=e=>{const f=e.target.files[0];if(!f||!imgCb)return;const cb=imgCb,mx=imgResize;imgCb=null;imgResize=0;const r=new FileReader();r.onload=ev=>resizeDataUrl(ev.target.result,mx,cb);r.readAsDataURL(f);};
   $('jsonIn').onchange=e=>{const fs=Array.from(e.target.files||[]);if(!fs.length||!jsonCb)return;const cb=jsonCb;jsonCb=null;fs.forEach(f=>{const r=new FileReader();r.onload=ev=>{try{cb(JSON.parse(String(ev.target.result||'').replace(/^\uFEFF/,'').trim()),f.name.replace(/\.json$/i,''));}catch(er){alertBox(`解析失败:${f.name}`,er.message);}};r.readAsText(f,'utf-8');});};
+window.SP_API={S,saveState,getCurSess,getPhoneSess,callPhoneLLM,extractJson,toast,alertBox,openFormModal,openEditModal,pickImage,escHtml,renderStory,openImgView,getOrCreateCardForMemory,getWcCtx:()=>wcCtx};window.dispatchEvent(new Event('sp-ready'));
 });
 </script>
+<script src="plugin.js"></script>
 </body>
 </html>
