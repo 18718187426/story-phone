@@ -4,23 +4,25 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" id="metaThemeColor" content="#0b0c10">
 <meta name="mobile-web-app-capable" content="yes">
 <title>剧情助手与联动手机</title>
 <style>
-:root{--app-bg:#0b0c10;--bg-dark:#0b0c10;--surf:#12141c;--bg-card:rgba(22,24,30,.95);--glass-card:rgba(15,17,24,.48);--glass-sub:rgba(0,0,0,.32);--inp-bg:rgba(0,0,0,.46);--num-bg:rgba(0,0,0,.32);--num-txt:#ffffff;--call-bg:radial-gradient(circle at 50% 20%,#1e2230 0%,#07080c 100%);--call-txt:#ffffff;--call-box:rgba(0,0,0,.4);--call-me:rgba(255,255,255,.08);--call-th:rgba(212,175,55,.12);--device-gradient:radial-gradient(circle at 50% 12%,rgba(255,255,255,.08) 0%,rgba(0,0,0,.18) 100%);--gold:#d4af37;--gold-grad:linear-gradient(135deg,#f9e092 0%,#d4af37 50%,#aa820a 100%);--text:#f5f5f7;--sub:#8e92a4;--b-gold:rgba(212,175,55,.3);--b-light:rgba(255,255,255,.09);--danger:#ff4d4f;--ok:#52c41a;--blue:#40a9ff;--phone-txt:#fff;--phone-shadow:0 1px 5px rgba(0,0,0,.45);--st-bg:#0b0c10;--st-u-bg:rgba(212,175,55,.22);--st-u-blur:blur(8px);--st-u-bd:rgba(212,175,55,.28);--st-a-bg:rgba(20,22,30,.92);--st-a-blur:blur(8px);--st-a-bd:rgba(255,255,255,.08);--st-font:14px;--st-text:#eceef2;--st-top-fade:36px;--st-bar-grad:linear-gradient(135deg,rgba(28,30,38,.78),rgba(20,22,30,.82));--st-bar-txt:#f2f3f7;--wc-bg:#0d0e12;--wc-bar-bg:rgba(255,255,255,.56);--wc-bar-txt:#1c2028;--wc-me-bg:linear-gradient(135deg,rgba(235,248,255,.68),rgba(255,255,255,.55));--wc-me-blur:blur(16px) saturate(170%);--wc-me-txt:#1a1e26;--wc-th-bg:linear-gradient(135deg,rgba(255,255,255,.72),rgba(242,249,255,.55));--wc-th-blur:blur(16px) saturate(170%);--wc-th-txt:#1a1e26;--wc-font:13.5px;--wc-mom-inp-bg:rgba(255,255,255,.68);--wc-mom-inp-txt:#1a1e26;--wc-mom-btn-bg:rgba(255,255,255,.78);--wc-mom-btn-txt:#1c2028}
+:root{--app-bg:#0b0c10;--bg-dark:#0b0c10;--surf:#12141c;--bg-card:rgba(22,24,30,.95);--glass-card:rgba(15,17,24,.48);--glass-sub:rgba(0,0,0,.32);--inp-bg:rgba(0,0,0,.46);--num-bg:rgba(0,0,0,.32);--num-txt:#ffffff;--call-bg:radial-gradient(circle at 50% 20%,#1e2230 0%,#07080c 100%);--call-txt:#ffffff;--call-box:rgba(0,0,0,.4);--call-me:rgba(255,255,255,.08);--call-th:rgba(212,175,55,.12);--device-gradient:radial-gradient(circle at 50% 12%,rgba(255,255,255,.08) 0%,rgba(0,0,0,.18) 100%);--gold:#d4af37;--gold-grad:linear-gradient(135deg,#f9e092 0%,#d4af37 50%,#aa820a 100%);--text:#f5f5f7;--sub:#8e92a4;--b-gold:rgba(212,175,55,.3);--b-light:rgba(255,255,255,.09);--danger:#ff4d4f;--ok:#52c41a;--blue:#40a9ff;--phone-txt:#fff;--phone-shadow:0 1px 5px rgba(0,0,0,.45);--st-bg:#0b0c10;--st-u-bg:rgba(212,175,55,.22);--st-u-blur:blur(8px);--st-u-bd:rgba(212,175,55,.28);--st-a-bg:rgba(20,22,30,.92);--st-a-blur:blur(8px);--st-a-bd:rgba(255,255,255,.08);--st-font:14px;--st-text:#eceef2;--st-top-fade:36px;--st-top-pad:56px;--wx-top-pad:88px;--st-bar-grad:linear-gradient(135deg,rgba(28,30,38,.78),rgba(20,22,30,.82));--st-bar-txt:#f2f3f7;--wc-bg:#0d0e12;--wc-bar-bg:rgba(255,255,255,.72);--wc-bar-txt:#1c2028;--wc-me-bg:linear-gradient(135deg,rgba(235,248,255,.72),rgba(255,255,255,.6));--wc-me-blur:blur(14px) saturate(160%);--wc-me-txt:#1a1e26;--wc-th-bg:linear-gradient(135deg,rgba(255,255,255,.76),rgba(242,249,255,.6));--wc-th-blur:blur(14px) saturate(160%);--wc-th-txt:#1a1e26;--wc-font:13.5px;--wc-mom-inp-bg:rgba(255,255,255,.74);--wc-mom-inp-txt:#1a1e26;--wc-mom-btn-bg:rgba(255,255,255,.84);--wc-mom-btn-txt:#1c2028}
 body.light-ui{--surf:var(--app-bg);--bg-card:rgba(255,255,255,.78);--glass-card:rgba(255,255,255,.72);--glass-sub:rgba(220,214,208,.45);--inp-bg:rgba(255,255,255,.92);--num-bg:rgba(255,255,255,.82);--num-txt:#352a24;--call-bg:radial-gradient(circle at 50% 18%,#ffffff 0%,var(--app-bg) 100%);--call-txt:#352a24;--call-box:rgba(255,255,255,.72);--call-me:rgba(212,175,55,.16);--call-th:rgba(255,255,255,.92);--gold:#a67818;--text:#352a24;--sub:#7d6d63;--b-gold:rgba(176,134,36,.38);--b-light:rgba(120,95,75,.14);--device-gradient:radial-gradient(circle at 50% 12%,rgba(255,255,255,.55) 0%,rgba(215,195,185,.22) 100%)}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--app-bg);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--text);font-size:14px}
 .story-shell{position:relative;width:100%;height:100%;max-width:680px;margin:0 auto;background:var(--st-bg);background-size:cover;background-position:center;display:flex;flex-direction:column;overflow:hidden;border-left:1px solid var(--b-light);border-right:1px solid var(--b-light)}
-.story-head{min-height:50px;padding:calc(8px + env(safe-area-inset-top)) 8px 6px;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:none;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-shrink:0;z-index:20;color:var(--st-bar-txt)}
+/* 全局剧情顶栏：完全透明无毛玻璃渐变，顶部安全下移 */
+.story-head{min-height:46px;padding:max(var(--st-top-pad),calc(12px + env(safe-area-inset-top))) 8px 6px;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-bottom:none;display:flex;align-items:center;justify-content:space-between;gap:4px;flex-shrink:0;z-index:20;color:var(--st-bar-txt)}
 .story-left{display:flex;align-items:center;gap:4px;min-width:0;flex:1}
-.quick-model-sel{max-width:96px;background:rgba(255,255,255,.66);border:1px solid rgba(180,145,70,.42);border-radius:8px;padding:4px 3px;color:var(--st-bar-txt);font-size:11px;font-weight:600;outline:none;cursor:pointer}
-.map-btn-wrap{display:inline-flex;align-items:center;gap:3px;max-width:118px;background:rgba(255,255,255,.66);border:1px solid rgba(180,145,70,.42);border-radius:8px;padding:4.5px 6px;color:var(--st-bar-txt);font-size:11.5px;font-weight:600;cursor:pointer;overflow:hidden}
+.quick-model-sel{max-width:96px;background:rgba(255,255,255,.74);border:1px solid rgba(180,145,70,.42);border-radius:8px;padding:4px 3px;color:var(--st-bar-txt);font-size:11px;font-weight:600;outline:none;cursor:pointer}
+.map-btn-wrap{display:inline-flex;align-items:center;gap:3px;max-width:118px;background:rgba(255,255,255,.74);border:1px solid rgba(180,145,70,.42);border-radius:8px;padding:4.5px 6px;color:var(--st-bar-txt);font-size:11.5px;font-weight:600;cursor:pointer;overflow:hidden}
 .map-btn-wrap.loc-on{background:rgba(212,175,55,.32);border-color:#aa820a}
 .map-loc-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;max-width:78px}
 .story-hbtns{display:flex;gap:3px;align-items:center;flex-shrink:0}
-.story-head .bmini{background:rgba(255,255,255,.66);border:1px solid rgba(180,145,70,.42);color:var(--st-bar-txt);padding:4.5px 6px;font-size:12px}
+.story-head .bmini{background:rgba(255,255,255,.74);border:1px solid rgba(180,145,70,.42);color:var(--st-bar-txt);padding:4.5px 6px;font-size:12px}
 .search-bar{display:none;padding:7px 10px;background:var(--st-bar-grad);border-bottom:1px solid rgba(255,255,255,.25);align-items:center;gap:6px;flex-shrink:0;z-index:19;color:var(--st-bar-txt)}
 .search-bar.show{display:flex}
 .search-bar input{flex:1;background:rgba(255,255,255,.78);border:1px solid rgba(180,145,70,.45);border-radius:8px;padding:6px 10px;color:#2c2424;font-size:12px;outline:none}
@@ -51,6 +53,7 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--
 .ctx-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--b-light);font-size:12.5px}
 .ctx-row:last-child{border-bottom:none}
 
+/* 仅保留剧情页正文的顶部羽化渐隐 */
 .story-feed{flex:1;overflow-y:auto;padding:14px 12px 18px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
 .story-feed.has-fade{-webkit-mask-image:linear-gradient(to bottom,transparent 0px,#000 var(--st-top-fade),#000 100%);mask-image:linear-gradient(to bottom,transparent 0px,#000 var(--st-top-fade),#000 100%)}
 .s-msg{display:flex;flex-direction:column;gap:6px;max-width:100%}
@@ -184,7 +187,7 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--
 .img-view-mask img{max-width:96%;max-height:80vh;border-radius:12px;border:1px solid var(--b-gold);object-fit:contain}
 .wx-msg-img{max-width:170px;max-height:190px;border-radius:9px;display:block;cursor:pointer;margin-bottom:4px}
 .mom-img{max-width:210px;max-height:210px;border-radius:10px;margin:6px 0 8px;display:block;cursor:pointer;border:1px solid var(--b-light);object-fit:cover}
-.call-end-div{align-self:center;font-size:11px;color:#4a5260;background:rgba(255,255,255,.68);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.82);padding:3px 12px;border-radius:999px;margin:4px 0}
+.call-end-div{align-self:center;font-size:11px;color:#4a5260;background:rgba(255,255,255,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.85);padding:3px 12px;border-radius:999px;margin:4px 0}
 
 .wx-plus-panel{display:none;grid-template-columns:repeat(4,1fr);gap:12px 6px;padding:12px 12px 14px;background:rgba(255,255,255,.55);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border-top:1px solid rgba(255,255,255,.75);flex-shrink:0}
 .wx-plus-panel.show{display:grid}
@@ -255,11 +258,11 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--
 .phone-overlay.open{transform:translateY(0);pointer-events:auto}
 .device{position:relative;width:100%;height:100%;max-width:440px;max-height:960px;margin:0 auto;background:var(--app-bg);overflow:hidden;display:flex;flex-direction:column;user-select:none}
 .bg{position:absolute;inset:0;background-color:var(--app-bg);background-image:var(--device-gradient);background-size:cover;background-position:center;z-index:1;transition:background .35s}
-.sbar{position:relative;z-index:999;min-height:calc(34px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 14px 4px;display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;color:var(--phone-txt);text-shadow:var(--phone-shadow);flex-shrink:0;background:transparent}
-.device.app-open .sbar{background:var(--app-bg);color:var(--text);text-shadow:none}
+.sbar{position:relative;z-index:999;min-height:calc(34px + env(safe-area-inset-top));padding:max(48px,env(safe-area-inset-top)) 14px 4px;display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;color:var(--phone-txt);text-shadow:var(--phone-shadow);flex-shrink:0;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.device.app-open .sbar{background:var(--app-bg)!important;color:var(--text);text-shadow:none}
 .device.app-open .back-story-pill{background:var(--bg-card);border:1px solid var(--b-light);color:var(--text);text-shadow:none}
 .device.glass-full .sbar{display:none!important}
-.back-story-pill{background:rgba(255,255,255,.26);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.42);color:var(--phone-txt);padding:3px 11px;border-radius:12px;font-size:11px;font-weight:600;cursor:pointer;text-shadow:var(--phone-shadow)}
+.back-story-pill{background:rgba(255,255,255,.26);border:1px solid rgba(255,255,255,.42);color:var(--phone-txt);padding:3px 11px;border-radius:12px;font-size:11px;font-weight:600;cursor:pointer;text-shadow:var(--phone-shadow)}
 .lock-cover{position:absolute;inset:0;z-index:850;background-color:var(--app-bg);background-image:var(--device-gradient);background-size:cover;background-position:center;box-shadow:inset 0 0 0 2000px rgba(0,0,0,.12);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(80px + env(safe-area-inset-top)) 24px calc(54px + env(safe-area-inset-bottom));transition:transform .38s,opacity .35s}
 .lock-cover.swiped{transform:translateY(-100%);opacity:0;pointer-events:none}
 .cover-time{font-size:78px;font-weight:200;color:var(--phone-txt);text-shadow:var(--phone-shadow);line-height:1}
@@ -271,9 +274,9 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--
 .pin-dot{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--gold);background:rgba(128,128,128,.15)}
 .pin-dot.filled{background:var(--gold);box-shadow:0 0 10px var(--gold)}
 .numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:100%;max-width:270px}
-.num-key{aspect-ratio:1;max-width:64px;max-height:64px;margin:0 auto;width:100%;border-radius:50%;background:var(--num-bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--b-light);color:var(--num-txt);font-size:22px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.num-key{aspect-ratio:1;max-width:64px;max-height:64px;margin:0 auto;width:100%;border-radius:50%;background:var(--num-bg);border:1px solid var(--b-light);color:var(--num-txt);font-size:22px;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .num-key:active{background:rgba(212,175,55,.35);transform:scale(.92)}
-.home{position:absolute;inset:0;z-index:10;padding:calc(38px + env(safe-area-inset-top)) 0 6px;display:flex;flex-direction:column}
+.home{position:absolute;inset:0;z-index:10;padding:max(78px,calc(38px + env(safe-area-inset-top))) 0 6px;display:flex;flex-direction:column}
 .vp{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;padding:10px 18px 18px;display:flex;flex-direction:column}
 .wclock{padding:12px 8px 18px;flex-shrink:0}
 .wclock h1{font-size:42px;font-weight:200;color:var(--phone-txt);text-shadow:var(--phone-shadow)}
@@ -288,7 +291,7 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--
 .dock .aicon{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border:none;box-shadow:none;width:46px;height:46px}
 .dock .atitle{margin-top:0;font-size:10.5px}
 
-.win{position:absolute;top:calc(34px + env(safe-area-inset-top));left:0;right:0;bottom:0;z-index:50;background:var(--app-bg);color:var(--text);display:none;flex-direction:column;overflow:hidden}
+.win{position:absolute;top:max(80px,calc(34px + env(safe-area-inset-top)));left:0;right:0;bottom:0;z-index:50;background:var(--app-bg);color:var(--text);display:none;flex-direction:column;overflow:hidden}
 .win.open{display:flex}
 .win.is-glass{top:0;background:var(--wc-bg);background-size:cover;background-position:center}
 .win.hide-outer-head > .whead{display:none!important}
@@ -298,11 +301,12 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--
 .wbody{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;background:var(--app-bg);color:var(--text);padding-bottom:env(safe-area-inset-bottom)}
 .wbody.noscroll{overflow:hidden!important;padding-bottom:0}
 
-.win.is-glass > .whead,#wRoom .whead{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:none;padding:max(48px,calc(16px + env(safe-area-inset-top))) 12px 8px;height:auto;min-height:auto}
-.win.is-glass .wback,#wRoom .wback,#wRoom #rSet,.lg-ic-btn{background:var(--wc-bar-bg);backdrop-filter:blur(16px) saturate(170%);-webkit-backdrop-filter:blur(16px) saturate(170%);border:1px solid rgba(255,255,255,.82);box-shadow:0 4px 14px rgba(0,0,0,.08),inset 0 1px 2px rgba(255,255,255,.92);color:var(--wc-bar-txt);border-radius:999px;height:34px;min-width:34px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;font-weight:600;cursor:pointer}
+/* 微信 & 论坛顶栏：彻底取消顶部毛玻璃渐变，整体大幅下移至 88px 以下完全避开状态栏 */
+.win.is-glass > .whead,#wRoom .whead{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-bottom:none;padding:max(var(--wx-top-pad),calc(34px + env(safe-area-inset-top))) 12px 10px;height:auto;min-height:auto;position:relative;z-index:15}
+.win.is-glass .wback,#wRoom .wback,#wRoom #rSet,.lg-ic-btn{background:var(--wc-bar-bg);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.88);box-shadow:0 3px 12px rgba(0,0,0,.12);color:var(--wc-bar-txt);border-radius:999px;height:34px;min-width:34px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;cursor:pointer}
 .lg-ic-btn{width:34px;padding:0}
 .lg-ic-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.win.is-glass #wTitle,#wRoom #rTitle{background:var(--wc-bar-bg);backdrop-filter:blur(16px) saturate(170%);-webkit-backdrop-filter:blur(16px) saturate(170%);border:1px solid rgba(255,255,255,.82);box-shadow:0 4px 14px rgba(0,0,0,.08),inset 0 1px 2px rgba(255,255,255,.92);color:var(--wc-bar-txt);border-radius:999px;padding:6px 18px;font-size:14px;font-weight:700}
+.win.is-glass #wTitle,#wRoom #rTitle{background:var(--wc-bar-bg);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.88);box-shadow:0 3px 12px rgba(0,0,0,.12);color:var(--wc-bar-txt);border-radius:999px;padding:6px 18px;font-size:14px;font-weight:700}
 .win.is-glass .wbody{background:transparent}
 .wc .av{border-radius:50%;border:1.5px solid rgba(255,255,255,.88);box-shadow:0 3px 10px rgba(0,0,0,.12);background-color:rgba(255,255,255,.65);color:#1c2028}
 
@@ -323,12 +327,12 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--
 .preset-dots{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .pdot{padding:4px 9px;border-radius:14px;font-size:11px;border:1px solid var(--b-gold);cursor:pointer}
 .f-wrap{position:relative;height:100%;width:100%;display:flex;flex-direction:column;overflow:hidden}
-.f-list{flex:1;overflow-y:auto;padding:10px 10px 22px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent 100%);mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent 100%)}
-.f-bar{height:54px;padding-top:4px;border-top:none;display:flex;align-items:center;justify-content:space-around;background:linear-gradient(to top,var(--wc-bar-bg) 0%,rgba(255,255,255,.18) 65%,rgba(255,255,255,0) 100%);backdrop-filter:none;-webkit-backdrop-filter:none;flex-shrink:0;z-index:10}
-.f-bar-btn{flex:1;height:50px;border:none;background:transparent;color:var(--wc-bar-txt);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;cursor:pointer;text-shadow:0 1px 4px rgba(255,255,255,.75)}
+.f-list{flex:1;overflow-y:auto;padding:6px 10px 24px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent 100%);mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent 100%)}
+.f-bar{height:54px;padding-top:4px;border-top:none;display:flex;align-items:center;justify-content:space-around;background:linear-gradient(to top,var(--wc-bar-bg) 0%,rgba(255,255,255,.22) 65%,rgba(255,255,255,0) 100%);backdrop-filter:none;-webkit-backdrop-filter:none;flex-shrink:0;z-index:10}
+.f-bar-btn{flex:1;height:50px;border:none;background:transparent;color:var(--wc-bar-txt);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;cursor:pointer;text-shadow:0 1px 6px rgba(255,255,255,.92)}
 .f-bar-btn span:first-child{font-size:16px;line-height:1}
 .f-empty{margin:60px 18px;padding:28px 18px;text-align:center;border-radius:18px;background:rgba(255,255,255,.56);color:#1c2028;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.8);font-size:13px;line-height:1.7}
-.f-post{margin-bottom:11px;padding:13px 14px;border-radius:18px;background:rgba(255,255,255,.58);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid rgba(255,255,255,.82);color:#1c2028}
+.f-post{margin-bottom:11px;padding:13px 14px;border-radius:18px;background:rgba(255,255,255,.64);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid rgba(255,255,255,.84);color:#1c2028}
 .f-phead{display:flex;align-items:center;gap:9px;margin-bottom:8px}
 .f-pav{width:34px;height:34px;border-radius:50%;background:rgba(212,175,55,.18);border:1px solid var(--b-gold);display:flex;align-items:center;justify-content:center;color:var(--gold);font-weight:700;font-size:13px;overflow:hidden;flex-shrink:0;background-size:cover;background-position:center}
 .f-tag{font-size:10px;padding:2px 7px;border-radius:10px;background:rgba(212,175,55,.16);color:var(--gold);border:1px solid var(--b-gold)}
@@ -342,22 +346,22 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--
 .wc{display:flex;flex-direction:column;height:100%;width:100%;position:relative;overflow:hidden;background:transparent}
 .wc.in-room #wArea,.wc.in-room .wc-tabs{display:none}
 .wc-body{flex:1;overflow-y:auto;overflow-x:hidden;background:transparent;padding-bottom:18px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent 100%);mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent 100%)}
-.wc-row,.wc-moment-card{background:rgba(255,255,255,.56);color:#1c2028;backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid rgba(255,255,255,.82);border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.07),inset 0 1px 2px rgba(255,255,255,.9)}
+.wc-row,.wc-moment-card{background:rgba(255,255,255,.64);color:#1c2028;backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid rgba(255,255,255,.84);border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.07),inset 0 1px 2px rgba(255,255,255,.9)}
 .wc-row{display:flex;align-items:center;gap:12px;padding:11px 12px;margin:8px 10px;cursor:pointer}
 .wc-moment-card{margin:8px 10px;padding:13px;display:flex;gap:10px}
-.mom-compose-bar{padding:max(48px,calc(16px + env(safe-area-inset-top))) 10px 8px;display:flex;align-items:center;gap:7px;background:transparent}
+.mom-compose-bar{padding:max(var(--wx-top-pad),calc(34px + env(safe-area-inset-top))) 10px 8px;display:flex;align-items:center;gap:7px;background:transparent}
 .mom-compose-inp{flex:1;background:var(--wc-mom-inp-bg);color:var(--wc-mom-inp-txt);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.82);border-radius:999px;padding:8px 14px;font-size:13px;outline:none;font-family:inherit}
 .mom-compose-inp::placeholder{color:var(--wc-mom-inp-txt);opacity:.55}
 .mom-compose-btn{background:var(--wc-mom-btn-bg);color:var(--wc-mom-btn-txt);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.86);border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:700;cursor:pointer;flex-shrink:0}
-.wc-tabs{height:54px;padding-top:4px;border-top:none;display:flex;background:linear-gradient(to top,var(--wc-bar-bg) 0%,rgba(255,255,255,.18) 65%,rgba(255,255,255,0) 100%);backdrop-filter:none;-webkit-backdrop-filter:none;flex-shrink:0}
-.wc-tab{flex:1;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--wc-bar-txt);opacity:.7;font-size:10.5px;cursor:pointer;text-shadow:0 1px 4px rgba(255,255,255,.75)}
+.wc-tabs{height:54px;padding-top:4px;border-top:none;display:flex;background:linear-gradient(to top,var(--wc-bar-bg) 0%,rgba(255,255,255,.22) 65%,rgba(255,255,255,0) 100%);backdrop-filter:none;-webkit-backdrop-filter:none;flex-shrink:0}
+.wc-tab{flex:1;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--wc-bar-txt);opacity:.78;font-size:10.5px;cursor:pointer;text-shadow:0 1px 6px rgba(255,255,255,.92)}
 .wc-tab.active{color:var(--wc-bar-txt);opacity:1;font-weight:700}
 .layer{position:absolute;inset:0;background:transparent;z-index:20;display:none;flex-direction:column;overflow:hidden}
 .layer.active{display:flex}
 .layer.top{z-index:35;background:var(--surf);color:var(--text)}
-.layer.top .whead{background:var(--surf);color:var(--text);border-bottom:1px solid var(--b-light);padding:max(44px,calc(12px + env(safe-area-inset-top))) 12px 8px;height:auto;min-height:auto}
+.layer.top .whead{background:var(--surf);color:var(--text);border-bottom:1px solid var(--b-light);padding:max(var(--wx-top-pad),calc(34px + env(safe-area-inset-top))) 12px 10px;height:auto;min-height:auto}
 .layer.top .wback{color:var(--gold);background:none;border:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-.msgs{flex:1;padding:8px 12px 10px;overflow-y:auto;display:flex;flex-direction:column;gap:11px}
+.msgs{flex:1;padding:6px 12px 10px;overflow-y:auto;display:flex;flex-direction:column;gap:11px}
 .bw{display:flex;gap:8px;max-width:85%}
 .bw.me{align-self:flex-end;flex-direction:row-reverse}
 .av{width:36px;height:36px;border-radius:8px;background:var(--surf);border:1px solid var(--b-gold);flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:13px;font-weight:600;overflow:hidden;background-size:cover;background-position:center}
@@ -369,17 +373,17 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--
 .v-pill{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12.5px;margin-bottom:4px;color:var(--gold)}
 .v-trans{font-size:11.5px;opacity:.85;margin-top:4px;padding-top:4px;border-top:1px dashed rgba(180,150,80,.3)}
 .cbar{padding:6px 10px 8px;background:transparent;display:flex;align-items:center;gap:7px;flex-shrink:0}
-.cbar .inp{background:rgba(255,255,255,.72);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid rgba(255,255,255,.9);border-radius:999px;color:#1a1e26;padding:8px 14px;box-shadow:0 4px 14px rgba(0,0,0,.08),inset 0 1px 2px rgba(255,255,255,.95)}
+.cbar .inp{background:rgba(255,255,255,.76);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid rgba(255,255,255,.9);border-radius:999px;color:#1a1e26;padding:8px 14px;box-shadow:0 4px 14px rgba(0,0,0,.08),inset 0 1px 2px rgba(255,255,255,.95)}
 .cbar .inp::placeholder{color:rgba(45,55,70,.5)}
-#wRoom .cbar .ibtn{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.68);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.88);color:#1c2028;box-shadow:0 3px 10px rgba(0,0,0,.08),inset 0 1px 2px rgba(255,255,255,.95)}
-.cbar .btn{border-radius:999px;background:rgba(255,255,255,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.92);color:#1c2028;box-shadow:0 3px 10px rgba(0,0,0,.08)}
+#wRoom .cbar .ibtn{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.88);color:#1c2028;box-shadow:0 3px 10px rgba(0,0,0,.08),inset 0 1px 2px rgba(255,255,255,.95)}
+.cbar .btn{border-radius:999px;background:rgba(255,255,255,.8);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.92);color:#1c2028;box-shadow:0 3px 10px rgba(0,0,0,.08)}
 .ibtn{width:32px;height:32px;border-radius:9px;background:var(--glass-sub);border:1px solid var(--b-gold);color:var(--gold);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;font-size:14px}
 .ibtn.rec{background:var(--danger)!important;border-color:var(--danger)!important;color:#fff!important}
 .cmts{margin-top:8px;background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.75);border-radius:14px;padding:7px 10px;display:flex;flex-direction:column;gap:5px;font-size:12px;color:#1c2028}
 .m-cmt-it{cursor:pointer;padding:2px 3px;border-radius:5px}
 .m-cmt-it:active{background:rgba(212,175,55,.15)}
 
-.call{position:absolute;inset:0;z-index:48;background:var(--call-bg);color:var(--call-txt);display:none;flex-direction:column;justify-content:space-between;padding:calc(18px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));overflow:hidden}
+.call{position:absolute;inset:0;z-index:48;background:var(--call-bg);color:var(--call-txt);display:none;flex-direction:column;justify-content:space-between;padding:max(var(--wx-top-pad),calc(24px + env(safe-area-inset-top))) 16px calc(16px + env(safe-area-inset-bottom));overflow:hidden}
 .call.active{display:flex}
 .cav{width:76px;height:76px;border-radius:50%;margin:0 auto 8px;border:2px solid var(--gold);background:var(--surf);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;color:var(--gold);transition:box-shadow .25s;background-size:cover;background-position:center;overflow:hidden}
 .cav.spk{box-shadow:0 0 0 12px rgba(212,175,55,.28)}
@@ -610,7 +614,7 @@ html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--
     <div class="lock-sec" id="lockSec">
       <div style="display:flex;flex-direction:column;align-items:center;gap:12px;">
         <div style="color:var(--gold);font-size:16px;font-weight:600;">私人设备</div>
-        <button class="bmini" id="fpBtn" style="padding:8px 18px;font-size:13px;border-radius:18px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);background:rgba(212,175,55,.24);">👆 指纹解锁</button>
+        <button class="bmini" id="fpBtn" style="padding:8px 18px;font-size:13px;border-radius:18px;background:rgba(212,175,55,.24);">👆 指纹解锁</button>
       </div>
       <div style="width:100%;max-width:270px;display:flex;flex-direction:column;align-items:center;">
         <div class="pin-dots"><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div></div>
@@ -734,7 +738,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     charStats:cp&&cp.charStats?JSON.parse(JSON.stringify(cp.charStats)):{},
     messages:[],lastSyncTs:Date.now()
   });
-  const DEFAULT_UI={appBgColor:'#0b0c10',phoneBgImg:'',phoneTextColor:'#ffffff',phoneTextShadow:true,stBgImg:'',stBgColor:'#0b0c10',stTopFade:36,stBarCol1:'#1e202a',stBarCol2:'#14161e',stBarAlpha:82,stBarText:'#f2f3f7',stUserColor:'#d4af37',stUserAlpha:22,stAiColor:'#14161e',stAiAlpha:92,stTextColor:'#eceef2',stFontSize:14,stRenderHtml:true,stCustomCss:'',wcBgImg:'',wcBgColor:'#0d0e12',wcBarColor:'#ffffff',wcBarAlpha:58,wcBarText:'#1c2028',wcMeColor:'#ebf8ff',wcMeAlpha:68,wcMeText:'#1a1e26',wcThColor:'#ffffff',wcThAlpha:70,wcThText:'#1a1e26',wcMomInpBg:'#ffffff',wcMomInpTxt:'#1a1e26',wcMomBtnBg:'#ffffff',wcMomBtnTxt:'#1c2028',wcFontSize:13.5,wcCustomCss:''};
+  const DEFAULT_UI={appBgColor:'#0b0c10',phoneBgImg:'',phoneTextColor:'#ffffff',phoneTextShadow:true,stBgImg:'',stBgColor:'#0b0c10',stTopFade:36,stTopPad:56,wxTopPad:88,stBarCol1:'#1e202a',stBarCol2:'#14161e',stBarAlpha:82,stBarText:'#f2f3f7',stUserColor:'#d4af37',stUserAlpha:22,stAiColor:'#14161e',stAiAlpha:92,stTextColor:'#eceef2',stFontSize:14,stRenderHtml:true,stCustomCss:'',wcBgImg:'',wcBgColor:'#0d0e12',wcBarColor:'#ffffff',wcBarAlpha:72,wcBarText:'#1c2028',wcMeColor:'#ebf8ff',wcMeAlpha:72,wcMeText:'#1a1e26',wcThColor:'#ffffff',wcThAlpha:76,wcThText:'#1a1e26',wcMomInpBg:'#ffffff',wcMomInpTxt:'#1a1e26',wcMomBtnBg:'#ffffff',wcMomBtnTxt:'#1c2028',wcFontSize:13.5,wcCustomCss:''};
   const DEFAULT_FORUM={profile:{name:'我',av:'我',avImg:'',anon:false},school:'',posts:[]};
   const initSess=makeSess('窗口 1');
   const DEFAULT_S={uiTheme:JSON.parse(JSON.stringify(DEFAULT_UI)),forum:JSON.parse(JSON.stringify(DEFAULT_FORUM)),statDefs:JSON.parse(JSON.stringify(DEFAULT_STATS)),mcp:DEFAULT_MCP(),customApps:[],mapRegions:[],storyProviders:[DEFAULT_STORY_PROV()],imgProviders:[DEFAULT_IMG_PROV()],cgApi:DEFAULT_CG_API(),collections:[],worldBooks:[],sessions:[initSess],activeSessionId:initSess.id,phoneLinkedSessionId:initSess.id,story:{api:{enabled:true,key:'',base:'https://api.deepseek.com',path:'/v1/chat/completions',model:'deepseek-chat',models:['deepseek-chat','deepseek-reasoner','gpt-4o','claude-3-5-sonnet-20241022','gemini-2.5-pro'],temp:1.0,topP:0.95,maxTurns:500,stream:true},unreadPhone:0},owner:{name:'我',avatar:'我',customAv:null,sig:'',pin:'1224',payPin:'1224'},api:{enabled:true,key:'',base:'https://api.deepseek.com',path:'/v1/chat/completions',model:'deepseek-chat',models:['deepseek-chat','deepseek-reasoner','gpt-4o','gemini-2.5-pro']},mm:{enabled:false,key:'',group:'',url:'https://api.minimaxi.com/v1/t2a_v2',model:'speech-2.6-hd',voice:'',speed:1.0,fallback:true},wcSet:{proactive:false,interval:45,multi:true,voiceIn:true,voiceReply:false,voiceLang:'ja'},cards:[],contacts:[],groups:[],chats:{},moments:[],todos:[],diaries:[],goods:[],wallet:{bal:0,tx:[]},history:[],photos:[],set:{bright:85,vol:80}};
@@ -759,6 +763,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   if(!S.owner.payPin||S.owner.payPin==='0501')S.owner.payPin='1224';
   if(!S.wcSet.voiceLang)S.wcSet.voiceLang='ja';
   if(S.wcSet.voiceReply===undefined)S.wcSet.voiceReply=false;
+  if(S.uiTheme.wxTopPad===undefined||S.uiTheme.wxTopPad<60)S.uiTheme.wxTopPad=88;
+  if(S.uiTheme.stTopPad===undefined)S.uiTheme.stTopPad=56;
 
   const getCurSess=()=>{let s=(S.sessions||[]).find(x=>x.id===S.activeSessionId);if(!s){if(!S.sessions||!S.sessions.length)S.sessions=[makeSess('窗口 1')];s=S.sessions[0];S.activeSessionId=s.id;}return s;};
   const getPhoneSess=()=>{let s=(S.sessions||[]).find(x=>x.id===S.phoneLinkedSessionId);if(!s){s=getCurSess();S.phoneLinkedSessionId=s.id;}return s;};
@@ -840,7 +846,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.addEventListener('pagehide',()=>saveState(true));
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveState(true);else updateWakeLock();});
 
-  /* === 多窗口并发状态与苹果防息屏 Wake Lock === */
   const runningGens={};
   const isSessBusy=sid=>!!runningGens[sid];
   const anyGenBusy=()=>Object.keys(runningGens).length>0;
@@ -848,18 +853,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function updateWakeLock(){
     if(!('wakeLock' in navigator))return;
     try{
-      if(anyGenBusy()&&document.visibilityState==='visible'){
-        if(!wakeLockObj){wakeLockObj=await navigator.wakeLock.request('screen');wakeLockObj.addEventListener('release',()=>{wakeLockObj=null;});}
-      }else if(!anyGenBusy()&&wakeLockObj){
-        await wakeLockObj.release();wakeLockObj=null;
-      }
+      if(anyGenBusy()&&document.visibilityState==='visible'){if(!wakeLockObj){wakeLockObj=await navigator.wakeLock.request('screen');wakeLockObj.addEventListener('release',()=>{wakeLockObj=null;});}}
+      else if(!anyGenBusy()&&wakeLockObj){await wakeLockObj.release();wakeLockObj=null;}
     }catch(_){}
   }
-  function syncSendBtn(){
-    const busy=isSessBusy(getCurSess().id);
-    $('btnStorySend').textContent=busy?'■':'↑';
-    $('btnStorySend').classList.toggle('stopping',busy);
-  }
+  function syncSendBtn(){const busy=isSessBusy(getCurSess().id);$('btnStorySend').textContent=busy?'■':'↑';$('btnStorySend').classList.toggle('stopping',busy);}
 
   let imgCb=null,imgResize=0,jsonCb=null,pasteCb=null,editCb=null,formCb=null,callCleanup=null,proTimer=null,wcCtx=null,bannerTarget=null,incomingCallData=null,pendingIncomingCall=null,imgGenBusy=false,cgAnimBusy=false,galState=null,mapPageIdx=0,drawerBackFn=null,previewHtmlList=[],curPreviewCode='',storyDraftAtts=[];
   const mcpConfirmQueue=[];let mcpSecCur=null;
@@ -902,17 +900,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const firstInp=body.querySelector('input.fm-f,textarea.fm-f');if(firstInp)setTimeout(()=>firstInp.focus(),40);
   }
   $('formCancel').onclick=()=>{$('formMask').classList.remove('show');formCb=null;};
-  $('formOk').onclick=()=>{
-    const body=$('formBody'),res={};
-    body.querySelectorAll('.fm-f').forEach(el=>res[el.dataset.k]=el.value);
-    const mcKeys=new Set();body.querySelectorAll('.fm-mc').forEach(el=>mcKeys.add(el.dataset.k));
-    mcKeys.forEach(k=>{res[k]=Array.from(body.querySelectorAll(`.fm-mc[data-k="${k}"]:checked`)).map(el=>el.value);});
-    $('formMask').classList.remove('show');const cb=formCb;formCb=null;if(cb)cb(res);
-  };
+  $('formOk').onclick=()=>{const body=$('formBody'),res={};body.querySelectorAll('.fm-f').forEach(el=>res[el.dataset.k]=el.value);const mcKeys=new Set();body.querySelectorAll('.fm-mc').forEach(el=>mcKeys.add(el.dataset.k));mcKeys.forEach(k=>{res[k]=Array.from(body.querySelectorAll(`.fm-mc[data-k="${k}"]:checked`)).map(el=>el.value);});$('formMask').classList.remove('show');const cb=formCb;formCb=null;if(cb)cb(res);};
 
-  function openEditModal(title,initText,cb){
-    $('editTitle').textContent=title||'✎ 编辑内容';$('editTa').value=String(initText||'');editCb=cb;$('editMask').classList.add('show');setTimeout(()=>$('editTa').focus(),40);
-  }
+  function openEditModal(title,initText,cb){$('editTitle').textContent=title||'✎ 编辑内容';$('editTa').value=String(initText||'');editCb=cb;$('editMask').classList.add('show');setTimeout(()=>$('editTa').focus(),40);}
   $('editCancel').onclick=()=>{$('editMask').classList.remove('show');editCb=null;};
   $('editSave').onclick=()=>{const val=$('editTa').value;$('editMask').classList.remove('show');const cb=editCb;editCb=null;if(cb)cb(val);};
 
@@ -932,7 +922,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     img.onerror=()=>done(dataUrl);img.src=dataUrl;
   }
 
-  /* === 🛡️ 安全确认锁队列（世界书 / 角色卡 / 自定义手机软件） === */
   function queueMcpConfirm(item){mcpConfirmQueue.push(item);if(!mcpSecCur)showNextMcpConfirm();}
   function showNextMcpConfirm(){
     if(!mcpConfirmQueue.length){mcpSecCur=null;$('mcpSecMask').classList.remove('show');return;}
@@ -999,8 +988,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('navLast').onclick=()=>{const els=getStoryMsgEls();if(els.length)els[els.length-1].scrollIntoView({behavior:'smooth',block:'end'});};
 
   function forkSessionAt(msgIdx){
-    const cur=getCurSess();
-    const sliced=JSON.parse(JSON.stringify((cur.messages||[]).slice(0,msgIdx+1)));
+    const cur=getCurSess(),sliced=JSON.parse(JSON.stringify((cur.messages||[]).slice(0,msgIdx+1)));
     sliced.forEach(m=>(m.swipes||[]).forEach(sw=>{sw.generating=false;}));
     const ns=makeSess(`${cur.title} · 分支#${msgIdx+1}`,cur);
     ns.messages=sliced;S.sessions.unshift(ns);S.activeSessionId=ns.id;saveState(true);
@@ -1023,24 +1011,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   function applyUiTheme(){
     const u=S.uiTheme||DEFAULT_UI,r=document.documentElement.style,appBg=u.appBgColor||'#0b0c10',light=isLightHex(appBg);
     document.body.classList.toggle('light-ui',light);r.setProperty('--app-bg',appBg);r.setProperty('--bg-dark',appBg);
+    const mt=$('metaThemeColor');if(mt)mt.setAttribute('content',appBg);
     const pBg=u.phoneBgImg?`url(${u.phoneBgImg})`:'';
     $('bg').style.backgroundImage=pBg||'var(--device-gradient)';$('lockCover').style.backgroundImage=pBg||'var(--device-gradient)';$('lockSec').style.backgroundImage=pBg||'var(--device-gradient)';
     const pTxt=(light&&!u.phoneBgImg&&(u.phoneTextColor||'#ffffff').toLowerCase()==='#ffffff')?'#3b2f2f':(u.phoneTextColor||'#ffffff');
     r.setProperty('--phone-txt',pTxt);r.setProperty('--phone-shadow',(u.phoneTextShadow===false||(light&&!u.phoneBgImg))?'none':'0 1px 5px rgba(0,0,0,.45)');
     const stBaseBg=u.stBgColor||appBg;r.setProperty('--st-bg',u.stBgImg?`url(${u.stBgImg}) center/cover no-repeat ${stBaseBg}`:stBaseBg);
     const fadePx=Math.max(0,Number(u.stTopFade??36));r.setProperty('--st-top-fade',fadePx+'px');$('storyFeed').classList.toggle('has-fade',fadePx>0);
+    r.setProperty('--st-top-pad',Math.max(8,Number(u.stTopPad??56))+'px');
+    r.setProperty('--wx-top-pad',Math.max(44,Number(u.wxTopPad??88))+'px');
     const ba=Number(u.stBarAlpha??82);r.setProperty('--st-bar-grad',`linear-gradient(135deg,${hexRgba(u.stBarCol1||'#1e202a',ba)},${hexRgba(u.stBarCol2||'#14161e',ba)})`);r.setProperty('--st-bar-txt',u.stBarText||'#f2f3f7');
     const ua=Number(u.stUserAlpha??22),aa=Number(u.stAiAlpha??92);
     r.setProperty('--st-u-bg',ua<=0?'transparent':hexRgba(u.stUserColor,ua));r.setProperty('--st-u-blur',ua<=0?'none':'blur(8px)');r.setProperty('--st-u-bd',ua<=0?'transparent':'rgba(212,175,55,.28)');
     r.setProperty('--st-a-bg',aa<=0?'transparent':hexRgba(u.stAiColor,aa));r.setProperty('--st-a-blur',aa<=0?'none':'blur(8px)');r.setProperty('--st-a-bd',aa<=0?'transparent':'var(--b-light)');
     r.setProperty('--st-font',(Number(u.stFontSize)||14)+'px');r.setProperty('--st-text',u.stTextColor||'#eceef2');
     const wcBaseBg=u.wcBgColor||appBg;r.setProperty('--wc-bg',u.wcBgImg?`url(${u.wcBgImg}) center/cover no-repeat ${wcBaseBg}`:wcBaseBg);
-    r.setProperty('--wc-bar-bg',hexRgba(u.wcBarColor||'#ffffff',u.wcBarAlpha??58));r.setProperty('--wc-bar-txt',u.wcBarText||'#1c2028');
-    const wma=Number(u.wcMeAlpha??68),wta=Number(u.wcThAlpha??70);
-    r.setProperty('--wc-me-bg',wma<=0?'transparent':hexRgba(u.wcMeColor||'#ebf8ff',wma));r.setProperty('--wc-me-blur',wma<=0?'none':'blur(16px) saturate(170%)');r.setProperty('--wc-me-txt',u.wcMeText||'#1a1e26');
-    r.setProperty('--wc-th-bg',wta<=0?'transparent':hexRgba(u.wcThColor||'#ffffff',wta));r.setProperty('--wc-th-blur',wta<=0?'none':'blur(16px) saturate(170%)');r.setProperty('--wc-th-txt',u.wcThText||'#1a1e26');
-    r.setProperty('--wc-mom-inp-bg',hexRgba(u.wcMomInpBg||'#ffffff',72));r.setProperty('--wc-mom-inp-txt',u.wcMomInpTxt||'#1a1e26');
-    r.setProperty('--wc-mom-btn-bg',hexRgba(u.wcMomBtnBg||'#ffffff',82));r.setProperty('--wc-mom-btn-txt',u.wcMomBtnTxt||'#1c2028');
+    r.setProperty('--wc-bar-bg',hexRgba(u.wcBarColor||'#ffffff',u.wcBarAlpha??72));r.setProperty('--wc-bar-txt',u.wcBarText||'#1c2028');
+    const wma=Number(u.wcMeAlpha??72),wta=Number(u.wcThAlpha??76);
+    r.setProperty('--wc-me-bg',wma<=0?'transparent':hexRgba(u.wcMeColor||'#ebf8ff',wma));r.setProperty('--wc-me-blur',wma<=0?'none':'blur(14px) saturate(160%)');r.setProperty('--wc-me-txt',u.wcMeText||'#1a1e26');
+    r.setProperty('--wc-th-bg',wta<=0?'transparent':hexRgba(u.wcThColor||'#ffffff',wta));r.setProperty('--wc-th-blur',wta<=0?'none':'blur(14px) saturate(160%)');r.setProperty('--wc-th-txt',u.wcThText||'#1a1e26');
+    r.setProperty('--wc-mom-inp-bg',hexRgba(u.wcMomInpBg||'#ffffff',74));r.setProperty('--wc-mom-inp-txt',u.wcMomInpTxt||'#1a1e26');
+    r.setProperty('--wc-mom-btn-bg',hexRgba(u.wcMomBtnBg||'#ffffff',84));r.setProperty('--wc-mom-btn-txt',u.wcMomBtnTxt||'#1c2028');
     r.setProperty('--wc-font',(Number(u.wcFontSize)||13.5)+'px');
     $('customStoryCss').textContent=u.stCustomCss||'';$('customWechatCss').textContent=u.wcCustomCss||'';
   }
@@ -1198,15 +1189,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   function buildMcpPrompt(sess){
     if(!S.mcp?.enabled||sess?.mcpEnabled===false)return '';
     const isPh=sess.id===S.phoneLinkedSessionId,lines=[];
-    BUILTIN_MCP_DEFS.forEach(d=>{
-      if(!S.mcp.builtin?.[d.id])return;
-      if(d.scope==='phone'&&!isPh)return;
-      lines.push(`- ${d.id}：${d.desc}，参数JSON：${d.schema}`);
-    });
-    (S.mcp.servers||[]).forEach(srv=>{
-      if(!srv.enabled)return;
-      (srv.tools||[]).forEach(tl=>{if(tl.enabled!==false)lines.push(`- ${srv.id}::${tl.name}：${tl.description||'外部MCP工具'}`);});
-    });
+    BUILTIN_MCP_DEFS.forEach(d=>{if(!S.mcp.builtin?.[d.id])return;if(d.scope==='phone'&&!isPh)return;lines.push(`- ${d.id}：${d.desc}，参数JSON：${d.schema}`);});
+    (S.mcp.servers||[]).forEach(srv=>{if(!srv.enabled)return;(srv.tools||[]).forEach(tl=>{if(tl.enabled!==false)lines.push(`- ${srv.id}::${tl.name}：${tl.description||'外部MCP工具'}`);});});
     if(!lines.length)return '';
     const existingApps=(S.customApps||[]).length?`\n当前小手机已有自定义软件：${S.customApps.map(a=>`${a.name}(id:${a.id})`).join('、')}（编辑现有软件时沿用对应id即可更新）。`:'';
     return `【MCP 工具与后台创作调用协议】：当剧情需要操作手机软件，或用户明确要求你编写/修改后台世界书、角色卡、小手机自定义HTML软件时，在回复末尾附加隐藏调用标签（可附多个，前端会自动拦截确认或执行）：\n<mcp_call name="工具名">{"参数":"值"}</mcp_call>${existingApps}\n可用工具：\n${lines.join('\n')}`;
@@ -1226,24 +1210,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const isPh=sess&&sess.id===S.phoneLinkedSessionId,logs=[];
     calls.forEach(({name,args})=>{
       if(name==='save_worldbook'&&S.mcp.builtin?.save_worldbook){
-        const bName=String(args.book_name||args.name||'AI编写世界书').trim();
-        const mode=String(args.mode||'append').toLowerCase();
-        const es=parseEntries({entries:args.entries||args.items||[]});
+        const bName=String(args.book_name||args.name||'AI编写世界书').trim(),mode=String(args.mode||'append').toLowerCase(),es=parseEntries({entries:args.entries||args.items||[]});
         if(!es.length)return;
         const exist=S.worldBooks.find(b=>b.name===bName);
         queueMcpConfirm({
           title:'🛡️ 安全锁 · 保存后台世界书',
           html:`<div class="card" style="padding:10px;"><div><b>目标世界书：</b>${escHtml(bName)} ${exist?`<span style="color:var(--gold);">(${mode==='replace'?'覆盖已有':'追加至已有'})</span>`:'<span style="color:var(--ok);">(新建)</span>'}</div><div style="margin-top:4px;"><b>写入条目数：</b>${es.length} 条</div></div>${es.slice(0,8).map(e=>`<div style="padding:6px 8px;border-left:2px solid var(--gold);background:var(--glass-sub);border-radius:6px;margin-bottom:6px;"><b>${escHtml(e.comment)}</b> <small style="color:var(--gold);">${e.constant?'常驻':(e.key||[]).join(',')}</small><div style="font-size:11.5px;color:var(--sub);margin-top:2px;">${escHtml(e.content.slice(0,120))}${e.content.length>120?'...':''}</div></div>`).join('')}${es.length>8?`<div style="font-size:11px;color:var(--sub);">…其余 ${es.length-8} 条略</div>`:''}`,
-          onConfirm:()=>{
-            let bk=S.worldBooks.find(b=>b.name===bName);
-            if(!bk){bk={id:'bk_'+Date.now()+'_'+Math.floor(Math.random()*999),name:bName,entries:es};S.worldBooks.unshift(bk);}
-            else if(mode==='replace'){bk.entries=es;}
-            else{
-              es.forEach(ne=>{const idx=bk.entries.findIndex(x=>x.comment===ne.comment);if(idx>=0)bk.entries[idx]=ne;else bk.entries.push(ne);});
-            }
-            if(sess&&!sess.boundWbIds.includes(bk.id))sess.boundWbIds.push(bk.id);
-            saveState(true);toast(`📚 世界书【${bName}】已保存入库（${bk.entries.length}条）`);
-          }
+          onConfirm:()=>{let bk=S.worldBooks.find(b=>b.name===bName);if(!bk){bk={id:'bk_'+Date.now()+'_'+Math.floor(Math.random()*999),name:bName,entries:es};S.worldBooks.unshift(bk);}else if(mode==='replace'){bk.entries=es;}else{es.forEach(ne=>{const idx=bk.entries.findIndex(x=>x.comment===ne.comment);if(idx>=0)bk.entries[idx]=ne;else bk.entries.push(ne);});}if(sess&&!sess.boundWbIds.includes(bk.id))sess.boundWbIds.push(bk.id);saveState(true);toast(`📚 世界书【${bName}】已保存入库（${bk.entries.length}条）`);}
         });
       }else if(name==='save_character_card'&&S.mcp.builtin?.save_character_card){
         const nm=String(args.name||'').trim();if(!nm)return;
@@ -1251,38 +1224,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         queueMcpConfirm({
           title:'🛡️ 安全锁 · 保存后台角色卡',
           html:`<div class="card" style="padding:10px;"><div><b>角色名称：</b>${escHtml(nm)} ${exist?'<span style="color:var(--gold);">(更新已有)</span>':'<span style="color:var(--ok);">(新建)</span>'}</div><div style="font-size:11.5px;color:var(--sub);margin-top:4px;">触发模式：${args.triggerMode==='constant'?'🔵 常驻':'🟢 关键词'} · ${escHtml((Array.isArray(args.keys)?args.keys:autoKeys(nm)).join(', '))}</div></div>${args.description?`<div style="margin-bottom:6px;"><b>设定：</b><div style="font-size:11.5px;color:var(--sub);">${escHtml(String(args.description).slice(0,220))}</div></div>`:''}${args.personality?`<div style="margin-bottom:6px;"><b>性格：</b><div style="font-size:11.5px;color:var(--sub);">${escHtml(String(args.personality).slice(0,180))}</div></div>`:''}`,
-          onConfirm:()=>{
-            let k=S.cards.find(x=>x.name===nm);
-            const ks=Array.isArray(args.keys)&&args.keys.length?args.keys.map(String):autoKeys(nm);
-            if(!k){
-              k={id:'cd_'+Date.now()+'_'+Math.floor(Math.random()*999),name:nm,avImg:'',triggerMode:args.triggerMode==='constant'?'constant':'keyword',keys:ks,description:String(args.description||''),personality:String(args.personality||''),scenario:String(args.scenario||''),system_prompt:String(args.system_prompt||''),mes_example:String(args.mes_example||''),first_mes:String(args.first_mes||''),memories:[],boundId:null};
-              S.cards.unshift(k);
-            }else{
-              if(args.triggerMode)k.triggerMode=args.triggerMode==='constant'?'constant':'keyword';
-              if(args.keys&&args.keys.length)k.keys=ks;
-              ['description','personality','scenario','system_prompt','mes_example','first_mes'].forEach(f=>{if(args[f]!==undefined&&String(args[f]).trim())k[f]=String(args[f]).trim();});
-            }
-            if(sess&&!sess.boundCardIds.includes(k.id))sess.boundCardIds.push(k.id);
-            saveState(true);toast(`🪪 角色卡【${nm}】已保存入库`);
-          }
+          onConfirm:()=>{let k=S.cards.find(x=>x.name===nm);const ks=Array.isArray(args.keys)&&args.keys.length?args.keys.map(String):autoKeys(nm);if(!k){k={id:'cd_'+Date.now()+'_'+Math.floor(Math.random()*999),name:nm,avImg:'',triggerMode:args.triggerMode==='constant'?'constant':'keyword',keys:ks,description:String(args.description||''),personality:String(args.personality||''),scenario:String(args.scenario||''),system_prompt:String(args.system_prompt||''),mes_example:String(args.mes_example||''),first_mes:String(args.first_mes||''),memories:[],boundId:null};S.cards.unshift(k);}else{if(args.triggerMode)k.triggerMode=args.triggerMode==='constant'?'constant':'keyword';if(args.keys&&args.keys.length)k.keys=ks;['description','personality','scenario','system_prompt','mes_example','first_mes'].forEach(f=>{if(args[f]!==undefined&&String(args[f]).trim())k[f]=String(args[f]).trim();});}if(sess&&!sess.boundCardIds.includes(k.id))sess.boundCardIds.push(k.id);saveState(true);toast(`🪪 角色卡【${nm}】已保存入库`);}
         });
       }else if(name==='save_phone_app'&&S.mcp.builtin?.save_phone_app){
-        const appName=String(args.name||args.title||'新软件').trim().slice(0,10);
-        const appId=String(args.id||'app_'+Date.now()).trim().replace(/[^a-zA-Z0-9_-]/g,'')||('app_'+Date.now());
-        const appIcon=String(args.icon||'📱').trim().slice(0,4);
-        const appHtml=String(args.html||args.code||'').trim();
+        const appName=String(args.name||args.title||'新软件').trim().slice(0,10),appId=String(args.id||'app_'+Date.now()).trim().replace(/[^a-zA-Z0-9_-]/g,'')||('app_'+Date.now()),appIcon=String(args.icon||'📱').trim().slice(0,4),appHtml=String(args.html||args.code||'').trim();
         if(!appHtml)return;
         const exist=S.customApps.find(a=>a.id===appId||a.name===appName);
         queueMcpConfirm({
-          title:'🛡️ 安全锁 · 安装/更新小手机软件',
-          previewCode:appHtml,
+          title:'🛡️ 安全锁 · 安装/更新小手机软件',previewCode:appHtml,
           html:`<div class="card" style="padding:10px;display:flex;align-items:center;gap:12px;"><div style="width:44px;height:44px;border-radius:12px;background:rgba(212,175,55,.18);border:1px solid var(--gold);display:flex;align-items:center;justify-content:center;font-size:24px;">${escHtml(appIcon)}</div><div><b>${escHtml(appName)}</b> ${exist?'<span style="color:var(--gold);">(更新现有软件)</span>':'<span style="color:var(--ok);">(安装到小手机桌面)</span>'}<div style="font-size:11px;color:var(--sub);margin-top:3px;">ID: ${escHtml(appId)} · HTML 源码 ${appHtml.length} 字符</div></div></div><div style="font-size:11.5px;color:var(--sub);">建议先点下方「👁️ 实时预览新软件界面」试运行，满意再确认安装。安装后直接出现在小手机桌面，无需重新部署。</div>`,
-          onConfirm:()=>{
-            const ex=S.customApps.find(a=>a.id===appId||a.name===appName);
-            if(ex){ex.name=appName;ex.icon=appIcon;ex.html=appHtml;ex.updatedAt=Date.now();}
-            else S.customApps.push({id:appId,name:appName,icon:appIcon,html:appHtml,updatedAt:Date.now()});
-            saveState(true);renderPhoneHome();toast(`📱 小手机软件【${appName}】已安装到桌面！`);
-          }
+          onConfirm:()=>{const ex=S.customApps.find(a=>a.id===appId||a.name===appName);if(ex){ex.name=appName;ex.icon=appIcon;ex.html=appHtml;ex.updatedAt=Date.now();}else S.customApps.push({id:appId,name:appName,icon:appIcon,html:appHtml,updatedAt:Date.now()});saveState(true);renderPhoneHome();toast(`📱 小手机软件【${appName}】已安装到桌面！`);}
         });
       }else if(isPh&&S.mcp.builtin?.[name]){
         if(name==='send_wechat_msg'){const ct=findOrCreateCt(args.from||args.name||'未知'),tx=String(args.text||args.msg||'').trim();if(ct&&tx){S.chats[ct.id]=S.chats[ct.id]||[];S.chats[ct.id].push({from:'them',text:tx,ts:Date.now()});ct.last=tx;S.story.unreadPhone++;updatePhoneUnread();showWxBanner(ct,tx,false);logs.push(`微信(${ct.name.split(' ')[0]})`);}}
@@ -1363,17 +1314,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     }catch(e){alertBox('动态化失败',e.message);}finally{cgAnimBusy=false;}
   }
 
-  /* === 全动态状态卡解析：自动兼容世界书里的任何自定义栏目 === */
   const STD_META_MAP={time:'时空节点',loc:'当前地点',location:'当前地点',profile:'角色档案',status:'当前状态',items:'随身物品',weather:'天气',money:'金钱',task:'当前目标',hp:'体力'};
   function normalizeStatusFields(sc){
     if(!sc)return [];
     if(Array.isArray(sc.fields)&&sc.fields.length)return sc.fields.filter(f=>f&&f.k&&String(f.v||'').trim());
     const out=[];
-    Object.entries(sc).forEach(([k,v])=>{
-      if(k==='choices'||k==='fields'||v===null||v===undefined)return;
-      const val=typeof v==='object'?JSON.stringify(v):String(v).trim();
-      if(val)out.push({k:STD_META_MAP[k]||k,v:val});
-    });
+    Object.entries(sc).forEach(([k,v])=>{if(k==='choices'||k==='fields'||v===null||v===undefined)return;const val=typeof v==='object'?JSON.stringify(v):String(v).trim();if(val)out.push({k:STD_META_MAP[k]||k,v:val});});
     return out;
   }
 
@@ -1385,53 +1331,33 @@ document.addEventListener('DOMContentLoaded', async () => {
         if(obj&&typeof obj==='object'){
           if(Array.isArray(obj.choices))obj.choices.forEach(c=>{const t=cleanOptTxt(c);if(t&&!/^用户自定义$|^自定义$/i.test(t))choices.push(t);});
           const fields=[];
-          Object.entries(obj).forEach(([k,v])=>{
-            if(k==='choices'||v===null||v===undefined)return;
-            const val=typeof v==='object'?JSON.stringify(v):String(v).trim();
-            if(val)fields.push({k:STD_META_MAP[k]||k,v:val});
-          });
+          Object.entries(obj).forEach(([k,v])=>{if(k==='choices'||v===null||v===undefined)return;const val=typeof v==='object'?JSON.stringify(v):String(v).trim();if(val)fields.push({k:STD_META_MAP[k]||k,v:val});});
           if(fields.length)statusCard={fields};
         }
       }catch(_){}
       return '';
     });
     s=s.replace(/```(?:text)?\s*\n?([\s\S]*?)```/gi,(full,inner)=>{
-      const hasPanel=/【当前状态面板】|【时空节点】|【当前地点】/.test(inner);
-      const hasOpts=/【当前行动选项】/.test(inner);
+      const hasPanel=/【当前状态面板】|【时空节点】|【当前地点】/.test(inner),hasOpts=/【当前行动选项】/.test(inner);
       if(!hasPanel&&!hasOpts)return full;
       if(hasPanel&&!statusCard){
-        const headPart=inner.split(/【人际与羁绊档案】|【当前行动选项】/)[0];
-        const fields=[];
-        headPart.split('\n').forEach(ln=>{
-          if(/【当前状态面板】|^={3,}|^-{3,}/.test(ln.trim()))return;
-          ln.split(/[｜|]/).forEach(seg=>{
-            const m=seg.match(/^\s*【?([^】：\n:]{1,16})】?\s*[：:]\s*(.+)$/);
-            if(m&&m[2].trim())fields.push({k:m[1].trim(),v:m[2].trim()});
-          });
-        });
+        const headPart=inner.split(/【人际与羁绊档案】|【当前行动选项】/)[0],fields=[];
+        headPart.split('\n').forEach(ln=>{if(/【当前状态面板】|^={3,}|^-{3,}/.test(ln.trim()))return;ln.split(/[｜|]/).forEach(seg=>{const m=seg.match(/^\s*【?([^】：\n:]{1,16})】?\s*[：:]\s*(.+)$/);if(m&&m[2].trim())fields.push({k:m[1].trim(),v:m[2].trim()});});});
         if(fields.length)statusCard={fields};
       }
-      if(hasOpts&&!choices.length){
-        const re=/(?:^|\n)\s*([1-9])[.、．]\s*([^\n]+)/g;let m;
-        while((m=re.exec(inner))!==null){const t=cleanOptTxt(m[2]);if(t&&!/^用户自定义$|^自定义$/i.test(t))choices.push(t);}
-      }
+      if(hasOpts&&!choices.length){const re=/(?:^|\n)\s*([1-9])[.、．]\s*([^\n]+)/g;let m;while((m=re.exec(inner))!==null){const t=cleanOptTxt(m[2]);if(t&&!/^用户自定义$|^自定义$/i.test(t))choices.push(t);}}
       return '';
     });
     const tailRe=/(?:\n\s*(?:\*{3,}|-{3,}|={4,})\s*)*(?:\n\s*(?:\*{0,2}(?:请选择(?:接下来的)?行动|当前行动选项|接下来(?:你打算|你的行动)|行动选项|可选行动)[^\n]*\*{0,2}|【当前行动选项】[^\n]*))?\s*\n\s*1[.、．]\s+([^\n]+)(?:\s*\n\s*2[.、．]\s+([^\n]+))?(?:\s*\n\s*3[.、．]\s+([^\n]+))?(?:\s*\n\s*4[.、．]\s+[^\n]+)?\s*$/;
     const tm=s.match(tailRe);
-    if(tm){
-      if(!choices.length)[tm[1],tm[2],tm[3]].forEach(x=>{const t=cleanOptTxt(x);if(t&&!/^用户自定义$|^自定义$/i.test(t))choices.push(t);});
-      s=s.slice(0,tm.index);
-    }
+    if(tm){if(!choices.length)[tm[1],tm[2],tm[3]].forEach(x=>{const t=cleanOptTxt(x);if(t&&!/^用户自定义$|^自定义$/i.test(t))choices.push(t);});s=s.slice(0,tm.index);}
     s=s.replace(/(?:\n\s*(?:\*{3,}|-{3,}|={4,})\s*)+$/g,'').replace(/\n\s*\*{0,2}请选择(?:接下来的)?行动[：:]*\*{0,2}\s*$/,'').trim();
     return{text:s,statusCard,choices:choices.slice(0,3)};
   }
 
   function parseGalScript(raw,savedChoices){
-    const stripped=stripMetaAndChoices(raw||'');
-    const choices=(Array.isArray(savedChoices)&&savedChoices.length)?savedChoices.map(cleanOptTxt).filter(Boolean).slice(0,3):stripped.choices;
-    let body=stripped.text.replace(/```[\s\S]*?```/g,'').replace(/<[^>]+>/g,'').trim();
-    if(!body)body=String(raw||'').replace(/<[^>]+>/g,'').trim();
+    const stripped=stripMetaAndChoices(raw||''),choices=(Array.isArray(savedChoices)&&savedChoices.length)?savedChoices.map(cleanOptTxt).filter(Boolean).slice(0,3):stripped.choices;
+    let body=stripped.text.replace(/```[\s\S]*?```/g,'').replace(/<[^>]+>/g,'').trim();if(!body)body=String(raw||'').replace(/<[^>]+>/g,'').trim();
     const rawParas=body.split(/\n+/).map(x=>x.trim()).filter(x=>x&&!/^[\*\-=]{3,}$/.test(x)),paras=[];
     rawParas.forEach(p=>{if(p.length>150){const parts=p.match(/[^。！？!?]+[。！？!?]?/g)||[p];let buf='';parts.forEach(pt=>{if((buf+pt).length>110&&buf){paras.push(buf.trim());buf=pt;}else buf+=pt;});if(buf.trim())paras.push(buf.trim());}else paras.push(p);});
     return{paras:paras.length?paras:['（暂无剧情文本）'],choices};
@@ -1442,12 +1368,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     S.collections.unshift({id:'col_'+Date.now(),title,src:cgImg||'',videoUrl:videoUrl||'',videoId:videoId||'',storyText:storyText||'',ts:Date.now()});
     saveState(true);toast('⭐ 已收藏至小手机「收藏」软件');
   }
-  function sendChoiceDirect(actText){
-    const tx=cleanOptTxt(actText);if(!tx)return;
-    if(isSessBusy(getCurSess().id)){toast('当前窗口正在生成中，请先暂停');return;}
-    if($('phoneOverlay').classList.contains('open'))closePhoneOverlay();
-    $('storyInput').value=tx;$('btnStorySend').click();
-  }
+  function sendChoiceDirect(actText){const tx=cleanOptTxt(actText);if(!tx)return;if(isSessBusy(getCurSess().id)){toast('当前窗口正在生成中，请先暂停');return;}if($('phoneOverlay').classList.contains('open'))closePhoneOverlay();$('storyInput').value=tx;$('btnStorySend').click();}
   async function openGalTheater(opts){
     const {src,videoUrl,videoId,storyText,choices,readOnly,title}=opts||{},parsed=parseGalScript(storyText||'',choices);
     galState={src:src||'',videoUrl:videoUrl||'',videoId:videoId||'',storyText:storyText||'',title:title||'',readOnly:!!readOnly,paras:parsed.paras,choices:parsed.choices,idx:0};
@@ -1550,15 +1471,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function openStatusCreamCard(sc){
     const fields=normalizeStatusFields(sc);if(!fields.length)return;
     const box=$('creamCardBox');
-    box.innerHTML=`
-      <div class="cream-head">
-        <div class="cream-av" style="font-size:22px;">📋</div>
-        <div style="min-width:0;flex:1;"><div class="cream-name">当前状态档案</div><div class="cream-sub">自动识别世界书全部栏目 (${fields.length}项)</div></div>
-        <button class="cream-x" id="creamClose">✕</button>
-      </div>
-      <div style="margin-top:12px;">
-        ${fields.map(f=>`<div class="cream-info-row"><div class="cream-info-k">▪ ${escHtml(f.k)}</div><div class="cream-info-v">${escHtml(f.v)}</div></div>`).join('')}
-      </div>`;
+    box.innerHTML=`<div class="cream-head"><div class="cream-av" style="font-size:22px;">📋</div><div style="min-width:0;flex:1;"><div class="cream-name">当前状态档案</div><div class="cream-sub">自动识别世界书全部栏目 (${fields.length}项)</div></div><button class="cream-x" id="creamClose">✕</button></div><div style="margin-top:12px;">${fields.map(f=>`<div class="cream-info-row"><div class="cream-info-k">▪ ${escHtml(f.k)}</div><div class="cream-info-v">${escHtml(f.v)}</div></div>`).join('')}</div>`;
     box.querySelector('#creamClose').onclick=()=>$('creamMask').classList.remove('show');
     $('creamMask').classList.add('show');
   }
@@ -1598,7 +1511,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   function openCreamCardByName(name,sessCtx){const sess=sessCtx||getPhoneSess(),k=findCardByName(name),nm=k?k.name:String(name||'').trim(),sv=sess.charStats[nm]||sess.charStats[name]||{};openCreamCard({name:nm,role:sv.role||'',stats:sv.stats||{},thought:sv.thought||''},sess);}
   $('creamMask').onclick=e=>{if(e.target===$('creamMask'))$('creamMask').classList.remove('show');};
 
-  /* === 后台设置中心 === */
   function openBackendHub(){
     $('sessDrawer').classList.remove('show');
     const b=$('storyDrawerBody'),mcpOnCnt=Object.values(S.mcp?.builtin||{}).filter(Boolean).length+(S.mcp?.servers||[]).filter(s=>s.enabled).length;
@@ -1615,7 +1527,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="hub-card" id="hbCards"><div class="hub-ic">🪪</div><div class="hub-t">后台角色卡库</div><div class="hub-s">共 ${S.cards.length} 张 · 详细设定与记忆</div></div>
         <div class="hub-card" id="hbMap"><div class="hub-ic">🗺️</div><div class="hub-t">后台地图地区库</div><div class="hub-s">共 ${S.mapRegions.length} 个地区（一地区一页）</div></div>
         <div class="hub-card" id="hbStats"><div class="hub-ic">📈</div><div class="hub-t">角色数值维度库</div><div class="hub-s">共 ${S.statDefs.length} 项数值字段</div></div>
-        <div class="hub-card" id="hbTheme"><div class="hub-ic">🎨</div><div class="hub-t">全局与剧情美化</div><div class="hub-s">顶部羽化 · 全站同色系</div></div>
+        <div class="hub-card" id="hbTheme"><div class="hub-ic">🎨</div><div class="hub-t">全局与剧情美化</div><div class="hub-s">顶部羽化 · 顶栏下移</div></div>
       </div>
       <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <button class="bmini" id="hbExp" style="padding:10px;">📤 导出全量存档</button>
@@ -1638,42 +1550,16 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function openBackendCustomApps(){
     const b=$('storyDrawerBody');setDrawerHead(`🧩 小手机自定义软件 (${S.customApps.length}款)`,openBackendHub);
-    b.innerHTML=`
-      <div class="card" style="border-color:rgba(64,169,255,.5);">
-        <div style="font-size:12px;color:var(--sub);line-height:1.6;margin-bottom:8px;">你可以直接在任意剧情窗口对 AI 说「帮我在小手机里创建一个叫XXX的软件」，确认后即自动出现在桌面；也可以在此手动新建或修改源码。</div>
-        <button class="btn" id="caNew">＋ 手动新建自定义软件</button>
-      </div>
-      ${S.customApps.length?S.customApps.map((a,i)=>`<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><div style="display:flex;align-items:center;gap:10px;"><div style="width:38px;height:38px;border-radius:10px;background:rgba(212,175,55,.16);border:1px solid var(--b-gold);display:flex;align-items:center;justify-content:center;font-size:20px;">${escHtml(a.icon||'📱')}</div><div><b>${escHtml(a.name)}</b><div style="font-size:10.5px;color:var(--sub);">ID: ${escHtml(a.id)} · ${(a.html||'').length} 字符</div></div></div><div style="display:flex;gap:5px;"><button class="bmini ca-pv" data-i="${i}">👁️</button><button class="bmini ca-ed" data-i="${i}">✎ 源码</button><button class="bmini danger ca-dl" data-i="${i}">删</button></div></div></div>`).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂未安装自定义软件</div>'}`;
-    b.querySelector('#caNew').onclick=()=>openFormModal('新建小手机自定义软件',[{key:'name',label:'软件名称（4字内最佳）',placeholder:'例如：每日运势'},{key:'icon',label:'图标 Emoji',value:'✨'},{key:'html',label:'完整 HTML 源码',type:'textarea',value:'<!DOCTYPE html><html><body style="font-family:sans-serif;padding:20px;"><h2>我的新软件</h2><p>可以直接让AI在窗口帮你写更丰富的功能！</p></body></html>'}],d=>{
-      if(!d.name||!d.name.trim())return;
-      S.customApps.push({id:'app_'+Date.now(),name:d.name.trim(),icon:(d.icon||'✨').trim(),html:d.html||'',updatedAt:Date.now()});
-      saveState(true);renderPhoneHome();openBackendCustomApps();toast('已安装至小手机桌面');
-    },'安装');
+    b.innerHTML=`<div class="card" style="border-color:rgba(64,169,255,.5);"><div style="font-size:12px;color:var(--sub);line-height:1.6;margin-bottom:8px;">可以直接在任意剧情窗口对 AI 说「帮我在小手机里创建一个叫XXX的软件」，确认后即自动出现在桌面；也可以在此手动新建或修改源码。</div><button class="btn" id="caNew">＋ 手动新建自定义软件</button></div>${S.customApps.length?S.customApps.map((a,i)=>`<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><div style="display:flex;align-items:center;gap:10px;"><div style="width:38px;height:38px;border-radius:10px;background:rgba(212,175,55,.16);border:1px solid var(--b-gold);display:flex;align-items:center;justify-content:center;font-size:20px;">${escHtml(a.icon||'📱')}</div><div><b>${escHtml(a.name)}</b><div style="font-size:10.5px;color:var(--sub);">ID: ${escHtml(a.id)} · ${(a.html||'').length} 字符</div></div></div><div style="display:flex;gap:5px;"><button class="bmini ca-pv" data-i="${i}">👁️</button><button class="bmini ca-ed" data-i="${i}">✎ 源码</button><button class="bmini danger ca-dl" data-i="${i}">删</button></div></div></div>`).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂未安装自定义软件</div>'}`;
+    b.querySelector('#caNew').onclick=()=>openFormModal('新建小手机自定义软件',[{key:'name',label:'软件名称（4字内最佳）',placeholder:'例如：每日运势'},{key:'icon',label:'图标 Emoji',value:'✨'},{key:'html',label:'完整 HTML 源码',type:'textarea',value:'<!DOCTYPE html><html><body style="font-family:sans-serif;padding:20px;"><h2>我的新软件</h2><p>可以直接让AI在窗口帮你写更丰富的功能！</p></body></html>'}],d=>{if(!d.name||!d.name.trim())return;S.customApps.push({id:'app_'+Date.now(),name:d.name.trim(),icon:(d.icon||'✨').trim(),html:d.html||'',updatedAt:Date.now()});saveState(true);renderPhoneHome();openBackendCustomApps();toast('已安装至小手机桌面');},'安装');
     b.querySelectorAll('.ca-pv').forEach(btn=>btn.onclick=()=>{const a=S.customApps[Number(btn.dataset.i)];if(a)openHtmlPreview(a.html);});
     b.querySelectorAll('.ca-ed').forEach(btn=>btn.onclick=()=>{const a=S.customApps[Number(btn.dataset.i)];if(!a)return;openEditModal(`✎ 编辑【${a.name}】HTML 源码`,a.html,nv=>{a.html=nv;a.updatedAt=Date.now();saveState(true);openBackendCustomApps();toast('源码已更新');});});
     b.querySelectorAll('.ca-dl').forEach(btn=>btn.onclick=()=>{const a=S.customApps[Number(btn.dataset.i)];if(!a)return;confirmBox('卸载软件',`确定卸载【${escHtml(a.name)}】？`,()=>{S.customApps.splice(Number(btn.dataset.i),1);saveState(true);renderPhoneHome();openBackendCustomApps();toast('已卸载');});});
   }
 
   function openBackendMcp(){
-    const b=$('storyDrawerBody'),m=S.mcp;
-    setDrawerHead('🔌 MCP 工具与 AI 编写后台库',openBackendHub);
-    b.innerHTML=`
-      <div class="card" style="border-color:rgba(82,196,26,.55);display:flex;justify-content:space-between;align-items:center;">
-        <div><b style="color:#389e0d;">🔌 启用全局 MCP 工具调用</b><div style="font-size:11px;color:var(--sub);margin-top:2px;">支持操作手机软件 + AI编写世界书/角色卡/手机新软件</div></div>
-        <input type="checkbox" id="mcpEn" ${m.enabled?'checked':''} style="width:20px;height:20px;accent-color:var(--ok);">
-      </div>
-      <div class="card" style="border-color:var(--b-gold);">
-        <div class="ctitle"><b style="color:var(--gold);">🛠️ 内置工具（带🛡️项均强制弹窗确认安全锁）</b></div>
-        ${BUILTIN_MCP_DEFS.map(d=>`
-          <label style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--b-light);cursor:pointer;">
-            <div style="flex:1;"><b style="font-size:12.5px;">${escHtml(d.name)}</b> <code style="font-size:10px;color:var(--gold);">${d.id}</code><div style="font-size:11px;color:var(--sub);margin-top:2px;">${escHtml(d.desc)}</div></div>
-            <input type="checkbox" class="mcp-bi" data-id="${d.id}" ${m.builtin[d.id]?'checked':''} style="width:18px;height:18px;accent-color:var(--gold);margin-top:2px;">
-          </label>`).join('')}
-      </div>
-      <div class="card">
-        <div class="ctitle"><b style="color:var(--gold);">🌐 外部 MCP 服务器 (HTTP JSON-RPC)</b><button class="bmini" id="mcpAddSrv">＋ 添加服务器</button></div>
-        ${(m.servers||[]).length?(m.servers||[]).map((srv,i)=>`<div style="border-top:1px solid var(--b-light);padding:9px 0;"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;"><label style="display:flex;align-items:center;gap:6px;font-weight:700;font-size:12.5px;"><input type="checkbox" class="mcp-se" data-i="${i}" ${srv.enabled?'checked':''} style="accent-color:var(--gold);"><span>${escHtml(srv.name)}</span></label><div style="display:flex;gap:5px;"><button class="bmini mcp-ft" data-i="${i}">⚡ 拉取工具</button><button class="bmini danger mcp-dl" data-i="${i}">删</button></div></div><div style="font-size:11px;color:var(--sub);word-break:break-all;margin-bottom:5px;">${escHtml(srv.url)}</div><div style="font-size:11px;color:var(--gold);">已发现工具：${(srv.tools||[]).length} 个</div></div>`).join(''):'<div style="font-size:11.5px;color:var(--sub);padding:6px 0;">暂无外部 MCP 服务器</div>'}
-      </div>`;
+    const b=$('storyDrawerBody'),m=S.mcp;setDrawerHead('🔌 MCP 工具与 AI 编写后台库',openBackendHub);
+    b.innerHTML=`<div class="card" style="border-color:rgba(82,196,26,.55);display:flex;justify-content:space-between;align-items:center;"><div><b style="color:#389e0d;">🔌 启用全局 MCP 工具调用</b><div style="font-size:11px;color:var(--sub);margin-top:2px;">支持操作手机软件 + AI编写世界书/角色卡/手机新软件</div></div><input type="checkbox" id="mcpEn" ${m.enabled?'checked':''} style="width:20px;height:20px;accent-color:var(--ok);"></div><div class="card" style="border-color:var(--b-gold);"><div class="ctitle"><b style="color:var(--gold);">🛠️ 内置工具（带🛡️项均强制弹窗确认安全锁）</b></div>${BUILTIN_MCP_DEFS.map(d=>`<label style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--b-light);cursor:pointer;"><div style="flex:1;"><b style="font-size:12.5px;">${escHtml(d.name)}</b> <code style="font-size:10px;color:var(--gold);">${d.id}</code><div style="font-size:11px;color:var(--sub);margin-top:2px;">${escHtml(d.desc)}</div></div><input type="checkbox" class="mcp-bi" data-id="${d.id}" ${m.builtin[d.id]?'checked':''} style="width:18px;height:18px;accent-color:var(--gold);margin-top:2px;"></label>`).join('')}</div><div class="card"><div class="ctitle"><b style="color:var(--gold);">🌐 外部 MCP 服务器 (HTTP JSON-RPC)</b><button class="bmini" id="mcpAddSrv">＋ 添加服务器</button></div>${(m.servers||[]).length?(m.servers||[]).map((srv,i)=>`<div style="border-top:1px solid var(--b-light);padding:9px 0;"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;"><label style="display:flex;align-items:center;gap:6px;font-weight:700;font-size:12.5px;"><input type="checkbox" class="mcp-se" data-i="${i}" ${srv.enabled?'checked':''} style="accent-color:var(--gold);"><span>${escHtml(srv.name)}</span></label><div style="display:flex;gap:5px;"><button class="bmini mcp-ft" data-i="${i}">⚡ 拉取工具</button><button class="bmini danger mcp-dl" data-i="${i}">删</button></div></div><div style="font-size:11px;color:var(--sub);word-break:break-all;margin-bottom:5px;">${escHtml(srv.url)}</div><div style="font-size:11px;color:var(--gold);">已发现工具：${(srv.tools||[]).length} 个</div></div>`).join(''):'<div style="font-size:11.5px;color:var(--sub);padding:6px 0;">暂无外部 MCP 服务器</div>'}</div>`;
     b.querySelector('#mcpEn').onchange=e=>{m.enabled=e.target.checked;saveState(true);};
     b.querySelectorAll('.mcp-bi').forEach(el=>el.onchange=()=>{m.builtin[el.dataset.id]=el.checked;saveState(true);});
     b.querySelectorAll('.mcp-se').forEach(el=>el.onchange=()=>{const s=m.servers[Number(el.dataset.i)];if(s){s.enabled=el.checked;saveState(true);}});
@@ -1690,10 +1576,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     b.querySelector('#cgSave').onclick=()=>{S.cgApi={key:b.querySelector('#cgKey').value.trim(),base:b.querySelector('#cgBase').value.trim().replace(/\/+$/,'')||'https://api.minimaxi.com',model:b.querySelector('#cgMod').value.trim()||'I2V-01-live',sysPrompt:b.querySelector('#cgSys').value.trim()||DEFAULT_CG_API().sysPrompt};saveState(true);toast('动态 CG 配置已保存');};
   }
 
-  function renderModelPickerHtml(p,i,prefix){
-    const all=p.models||[],enSet=new Set(getProvActiveModels(p));
-    return `<div style="display:flex;gap:5px;align-items:center;margin-bottom:5px;"><input class="inp ${prefix}-flt" data-i="${i}" placeholder="🔍 筛选模型名..." style="padding:5px 8px;font-size:11.5px;flex:1;"><button class="bmini ${prefix}-all" data-i="${i}" style="padding:4px 7px;">全选</button><button class="bmini ${prefix}-clr" data-i="${i}" style="padding:4px 7px;">清空</button></div><div class="model-pick-box ${prefix}-box" data-i="${i}">${all.map(m=>`<label class="model-pick-row" data-m="${escHtml(m.toLowerCase())}"><input type="checkbox" class="${prefix}-chk" data-i="${i}" value="${escHtml(m)}" ${enSet.has(m)?'checked':''} style="accent-color:var(--gold);"><span>${escHtml(m)}</span></label>`).join('')}</div>`;
-  }
+  function renderModelPickerHtml(p,i,prefix){const all=p.models||[],enSet=new Set(getProvActiveModels(p));return `<div style="display:flex;gap:5px;align-items:center;margin-bottom:5px;"><input class="inp ${prefix}-flt" data-i="${i}" placeholder="🔍 筛选模型名..." style="padding:5px 8px;font-size:11.5px;flex:1;"><button class="bmini ${prefix}-all" data-i="${i}" style="padding:4px 7px;">全选</button><button class="bmini ${prefix}-clr" data-i="${i}" style="padding:4px 7px;">清空</button></div><div class="model-pick-box ${prefix}-box" data-i="${i}">${all.map(m=>`<label class="model-pick-row" data-m="${escHtml(m.toLowerCase())}"><input type="checkbox" class="${prefix}-chk" data-i="${i}" value="${escHtml(m)}" ${enSet.has(m)?'checked':''} style="accent-color:var(--gold);"><span>${escHtml(m)}</span></label>`).join('')}</div>`;}
   function bindModelPickerEvents(b,list,prefix,onSync){
     b.querySelectorAll(`.${prefix}-flt`).forEach(inp=>inp.oninput=()=>{const i=inp.dataset.i,q=inp.value.trim().toLowerCase(),box=b.querySelector(`.${prefix}-box[data-i="${i}"]`);if(!box)return;box.querySelectorAll('.model-pick-row').forEach(r=>{r.style.display=!q||r.dataset.m.includes(q)?'flex':'none';});});
     const syncOne=i=>{const p=list[i],chks=Array.from(b.querySelectorAll(`.${prefix}-chk[data-i="${i}"]:checked`)).map(x=>x.value);p.enabledModels=chks.length?chks:[p.models[0]];if(!p.enabledModels.includes(p.model))p.model=p.enabledModels[0];const cntEl=b.querySelector(`.${prefix}-cnt[data-i="${i}"]`);if(cntEl)cntEl.textContent=`已勾选 ${p.enabledModels.length}/${p.models.length}`;if(onSync)onSync();};
@@ -1724,20 +1607,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     b.querySelector('#ipAdd').onclick=()=>{collect();S.imgProviders.push({id:'ip_'+Date.now(),name:`生图线路 ${S.imgProviders.length+1}`,mode:'images',key:'',base:'https://api.openai.com',path:'/v1/images/generations',models:['dall-e-3'],enabledModels:['dall-e-3'],model:'dall-e-3',size:'1024x1792'});saveState(true);openBackendImgApi();};
     b.querySelectorAll('.ip-del').forEach(btn=>btn.onclick=()=>{collect();const rm=S.imgProviders.splice(Number(btn.dataset.i),1)[0];S.sessions.forEach(ss=>{if(rm&&ss.imgProviderId===rm.id)ss.imgProviderId=S.imgProviders[0].id;});saveState(true);openBackendImgApi();});
     b.querySelectorAll('.ip-ab').forEach(btn=>btn.onclick=()=>{collect();const i=Number(btn.dataset.i),m=b.querySelector(`.ip-am[data-i="${i}"]`).value.trim();if(!m)return;const p=S.imgProviders[i];if(!p.models.includes(m))p.models.unshift(m);if(!p.enabledModels.includes(m))p.enabledModels.unshift(m);p.model=m;saveState(true);openBackendImgApi();toast('已添加：'+m);});
-    b.querySelectorAll('.ip-ft').forEach(btn=>btn.onclick=async()=>{collect();const i=Number(btn.dataset.i),p=S.imgProviders[i];const key=p.key||getSessStoryProv(getCurSess())?.key||'';toast('正在拉取模型...');try{const ls=await fetchModelsForProvider(p.base,key,'openai');p.models=ls;const kept=(p.enabledModels||[]).filter(m=>ls.includes(m));p.enabledModels=kept.length?kept:ls.slice(0,8);p.model=p.enabledModels[0]||ls[0];saveState(true);openBackendImgApi();alertBox('拉取成功',`共拉取 ${ls.length} 个模型，请在下方勾选你常用的生图模型！`);}catch(e){alertBox('拉取失败',e.message);}});
+    b.querySelectorAll('.ip-ft').forEach(btn=>btn.onclick=async()=>{collect();const i=Number(btn.dataset.i),p=S.imgProviders[i];const key=p.key||getSessStoryProv(getCurSess())?.key||'';toast('正在拉取模型...');try{const ls=await fetchModelsForProvider(p.base,key,'openai');p.models=ls;const kept=(p.enabledModels||[]).filter(m=>ls.includes(m));p.enabledModels=kept.length?kept:ls.slice(0,8);p.model=p.enabledModels[0]||ls[0];saveState(true);openBackendImgApi();alertBox('拉取成功',`共拉取 ${ls.length} 个模型`);}catch(e){alertBox('拉取失败',e.message);}});
     b.querySelector('#ipSave').onclick=()=>{collect();toast('全部生图线路已保存');};
   }
 
   function openBackendWb(){
     const b=$('storyDrawerBody');setDrawerHead('📚 后台世界书库',openBackendHub);
     const tot=S.worldBooks.reduce((s,bk)=>s+(bk.entries||[]).length,0);
-    b.innerHTML=`
-      <div class="card" style="border-color:var(--b-gold);">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;"><button class="btn" id="bwIF" style="padding:8px;font-size:12px;">📥 导入 JSON</button><button class="bmini" id="bwIP" style="padding:8px;font-size:12px;">📋 粘贴 JSON</button></div>
-        <button class="bmini" id="bwN" style="width:100%;padding:7px;">＋ 新建世界书</button>
-      </div>
-      <div style="font-size:11.5px;color:var(--sub);margin:0 2px 9px;">共 ${S.worldBooks.length} 本 (${tot} 条) · 也可在窗口直接让 AI 编写并确认入库</div>
-      ${S.worldBooks.length?S.worldBooks.map(bk=>`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div class="bw-o" data-id="${bk.id}" style="flex:1;cursor:pointer;overflow:hidden;"><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;">📖 ${escHtml(bk.name)}</b><span style="font-size:11px;color:var(--gold);">${bk.entries.length} 条（常驻 ${bk.entries.filter(x=>x.constant&&!x.disable).length}）</span></div><button class="bmini bw-o" data-id="${bk.id}">条目 ›</button><button class="bmini danger bw-d" data-id="${bk.id}">删</button></div></div>`).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂无世界书</div>'}`;
+    b.innerHTML=`<div class="card" style="border-color:var(--b-gold);"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;"><button class="btn" id="bwIF" style="padding:8px;font-size:12px;">📥 导入 JSON</button><button class="bmini" id="bwIP" style="padding:8px;font-size:12px;">📋 粘贴 JSON</button></div><button class="bmini" id="bwN" style="width:100%;padding:7px;">＋ 新建世界书</button></div><div style="font-size:11.5px;color:var(--sub);margin:0 2px 9px;">共 ${S.worldBooks.length} 本 (${tot} 条) · 也可在窗口直接让 AI 编写并确认入库</div>${S.worldBooks.length?S.worldBooks.map(bk=>`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div class="bw-o" data-id="${bk.id}" style="flex:1;cursor:pointer;overflow:hidden;"><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;">📖 ${escHtml(bk.name)}</b><span style="font-size:11px;color:var(--gold);">${bk.entries.length} 条（常驻 ${bk.entries.filter(x=>x.constant&&!x.disable).length}）</span></div><button class="bmini bw-o" data-id="${bk.id}">条目 ›</button><button class="bmini danger bw-d" data-id="${bk.id}">删</button></div></div>`).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂无世界书</div>'}`;
     const addB=(o,n)=>{const es=parseEntries(o);if(!es.length){alertBox('失败','无有效条目');return;}es.sort((a,b)=>(Number(b.order)||0)-(Number(a.order)||0));const bkName=o?.data?.name||n;const bk={id:'bk_'+Date.now()+'_'+Math.floor(Math.random()*999),name:bkName,entries:es};S.worldBooks.unshift(bk);const ss=getCurSess();if(!ss.boundWbIds.includes(bk.id))ss.boundWbIds.push(bk.id);saveState(true);toast(`已导入【${bkName}】(${es.length}条)`);openBackendWb();};
     b.querySelector('#bwIF').onclick=()=>{jsonCb=addB;$('jsonIn').value='';$('jsonIn').click();};
     b.querySelector('#bwIP').onclick=()=>openPaste('粘贴世界书 JSON',addB);
@@ -1747,9 +1624,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   function openBackendWbEntries(bk){
     const b=$('storyDrawerBody');setDrawerHead(`📖 ${bk.name} (${bk.entries.length}条)`,openBackendWb);
-    b.innerHTML=`
-      <div style="display:flex;gap:6px;margin-bottom:10px;"><button class="btn" id="bweAdd" style="flex:1;padding:8px;font-size:12px;">＋ 新增条目</button><button class="bmini" id="bweSo">排序</button><button class="bmini" id="bweEx">导出</button></div>
-      ${bk.entries.map(e=>`<div class="card" style="padding:10px;${!e.disable?'':'opacity:.5;'}"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><div class="bwe-ed" data-id="${e.id}" style="display:flex;align-items:center;flex:1;overflow:hidden;cursor:pointer;"><span class="bdot ${e.disable?'off':(e.constant?'const':'key')}"></span><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(e.comment)}</span></div><span style="font-size:10px;color:var(--gold);">P:${e.order}</span><input type="checkbox" class="bwe-tg" data-id="${e.id}" ${!e.disable?'checked':''} style="width:16px;height:16px;accent-color:var(--gold);"></div><div style="font-size:11px;color:var(--sub);margin-top:4px;">${e.constant?'🔵常驻':'🟢'+(e.key||[]).slice(0,3).join(',')}</div><div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px;"><button class="bmini bwe-ed" data-id="${e.id}">编辑</button><button class="bmini danger bwe-dl" data-id="${e.id}">删</button></div></div>`).join('')}`;
+    b.innerHTML=`<div style="display:flex;gap:6px;margin-bottom:10px;"><button class="btn" id="bweAdd" style="flex:1;padding:8px;font-size:12px;">＋ 新增条目</button><button class="bmini" id="bweSo">排序</button><button class="bmini" id="bweEx">导出</button></div>${bk.entries.map(e=>`<div class="card" style="padding:10px;${!e.disable?'':'opacity:.5;'}"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><div class="bwe-ed" data-id="${e.id}" style="display:flex;align-items:center;flex:1;overflow:hidden;cursor:pointer;"><span class="bdot ${e.disable?'off':(e.constant?'const':'key')}"></span><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(e.comment)}</span></div><span style="font-size:10px;color:var(--gold);">P:${e.order}</span><input type="checkbox" class="bwe-tg" data-id="${e.id}" ${!e.disable?'checked':''} style="width:16px;height:16px;accent-color:var(--gold);"></div><div style="font-size:11px;color:var(--sub);margin-top:4px;">${e.constant?'🔵常驻':'🟢'+(e.key||[]).slice(0,3).join(',')}</div><div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px;"><button class="bmini bwe-ed" data-id="${e.id}">编辑</button><button class="bmini danger bwe-dl" data-id="${e.id}">删</button></div></div>`).join('')}`;
     b.querySelector('#bweAdd').onclick=()=>{const ne={uid:bk.entries.length,id:'e_'+Date.now(),comment:'新条目',key:[],keysecondary:[],content:'',constant:true,selective:false,order:100,position:0,disable:false,probability:100,useProbability:true,depth:4};bk.entries.unshift(ne);saveState(true);openBackendWbEdit(bk,ne);};
     b.querySelector('#bweSo').onclick=()=>{bk.entries.sort((a,b)=>(!b.disable?1:0)-(!a.disable?1:0)||(Number(b.order)||0)-(Number(a.order)||0));saveState(true);openBackendWbEntries(bk);};
     b.querySelector('#bweEx').onclick=()=>{const out={entries:{}};bk.entries.forEach((e,i)=>out.entries[String(i)]={uid:i,key:e.key,keysecondary:e.keysecondary,comment:e.comment,content:e.content,constant:e.constant,selective:e.selective,order:e.order,position:e.position,disable:e.disable,probability:e.probability,useProbability:e.useProbability,depth:e.depth});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));a.download=bk.name+'.json';a.click();};
@@ -1776,12 +1651,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function openBackendCards(){
     const b=$('storyDrawerBody');setDrawerHead(`🪪 后台角色卡库 (${S.cards.length}张)`,openBackendHub);
-    b.innerHTML=`
-      <div class="card" style="border-color:var(--b-gold);">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;"><button class="btn" id="bcF" style="padding:8px;font-size:12px;">📥 导入 JSON</button><button class="bmini" id="bcP" style="padding:8px;font-size:12px;">📋 粘贴 JSON</button></div>
-        <button class="bmini" id="bcN" style="width:100%;padding:7px;">＋ 手动新建角色卡</button>
-      </div>
-      ${S.cards.length?S.cards.map(k=>{const isC=k.triggerMode==='constant';return `<div class="card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;"><div class="av bc-av" data-id="${k.id}" style="width:44px;height:44px;border-radius:10px;cursor:pointer;${avStyle(k.avImg)}">${k.avImg?'':escHtml(k.name.slice(0,1))}</div><div style="flex:1;min-width:0;"><div style="display:flex;align-items:center;gap:5px;"><span class="bdot ${isC?'const':'key'}" style="margin:0;"></span><b>${escHtml(k.name)}</b></div><div style="font-size:11px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${isC?'🔵常驻':'🟢'+(k.keys||[]).slice(0,3).join(',')} · 🧠${(k.memories||[]).filter(m=>m.enabled!==false).length}</div></div></div><div style="display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;"><div style="display:flex;gap:5px;"><button class="bmini bc-av" data-id="${k.id}">🖼️头像</button><button class="bmini bc-md" data-id="${k.id}">${isC?'切🟢关键词':'切🔵常驻'}</button><button class="bmini bc-fr" data-id="${k.id}">+微信</button></div><div style="display:flex;gap:5px;"><button class="btn bc-ed" data-id="${k.id}" style="width:auto;padding:5px 10px;font-size:11px;">✎ 详细设定</button><button class="bmini danger bc-dl" data-id="${k.id}">删</button></div></div></div>`;}).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂无角色卡</div>'}`;
+    b.innerHTML=`<div class="card" style="border-color:var(--b-gold);"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;"><button class="btn" id="bcF" style="padding:8px;font-size:12px;">📥 导入 JSON</button><button class="bmini" id="bcP" style="padding:8px;font-size:12px;">📋 粘贴 JSON</button></div><button class="bmini" id="bcN" style="width:100%;padding:7px;">＋ 手动新建角色卡</button></div>${S.cards.length?S.cards.map(k=>{const isC=k.triggerMode==='constant';return `<div class="card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;"><div class="av bc-av" data-id="${k.id}" style="width:44px;height:44px;border-radius:10px;cursor:pointer;${avStyle(k.avImg)}">${k.avImg?'':escHtml(k.name.slice(0,1))}</div><div style="flex:1;min-width:0;"><div style="display:flex;align-items:center;gap:5px;"><span class="bdot ${isC?'const':'key'}" style="margin:0;"></span><b>${escHtml(k.name)}</b></div><div style="font-size:11px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${isC?'🔵常驻':'🟢'+(k.keys||[]).slice(0,3).join(',')} · 🧠${(k.memories||[]).filter(m=>m.enabled!==false).length}</div></div></div><div style="display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;"><div style="display:flex;gap:5px;"><button class="bmini bc-av" data-id="${k.id}">🖼️头像</button><button class="bmini bc-md" data-id="${k.id}">${isC?'切🟢关键词':'切🔵常驻'}</button><button class="bmini bc-fr" data-id="${k.id}">+微信</button></div><div style="display:flex;gap:5px;"><button class="btn bc-ed" data-id="${k.id}" style="width:auto;padding:5px 10px;font-size:11px;">✎ 详细设定</button><button class="bmini danger bc-dl" data-id="${k.id}">删</button></div></div></div>`;}).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂无角色卡</div>'}`;
     const onI=(o,n)=>{const k=impCard(o,n);if(!k){alertBox('失败','非有效角色卡');return;}toast('已导入：'+k.name);openBackendCards();};
     b.querySelector('#bcF').onclick=()=>{jsonCb=onI;$('jsonIn').value='';$('jsonIn').click();};
     b.querySelector('#bcP').onclick=()=>openPaste('粘贴角色卡 JSON',onI);
@@ -1795,16 +1665,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function openBackendCardEdit(k){
     if(!Array.isArray(k.memories))k.memories=[];if(!Array.isArray(k.keys)||!k.keys.length)k.keys=autoKeys(k.name);
     const b=$('storyDrawerBody');setDrawerHead(`✎ 角色卡详情 · ${k.name}`,openBackendCards);
-    b.innerHTML=`
-      <div class="card" style="border-color:var(--b-gold);display:flex;align-items:center;gap:12px;"><div class="av" style="width:54px;height:54px;border-radius:12px;font-size:20px;${avStyle(k.avImg)}">${k.avImg?'':escHtml(k.name.slice(0,1))}</div><div style="flex:1;"><div style="font-size:12px;color:var(--gold);font-weight:700;margin-bottom:6px;">全局同步头像</div><div style="display:flex;gap:6px;"><button class="bmini" id="ceUpAv">🖼️ 上传</button><button class="bmini danger" id="ceClrAv">清除</button></div></div></div>
-      <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span>🔵 常驻注入（关则为 🟢 关键词触发）</span><input type="checkbox" id="ceConst" ${k.triggerMode==='constant'?'checked':''} style="width:19px;height:19px;accent-color:var(--blue);"></div><input class="inp" id="ceKeys" value="${escHtml((k.keys||[]).join(', '))}" placeholder="关键词（逗号分隔）"></div>
-      <div class="card" style="border-color:var(--gold);"><div class="ctitle"><b style="color:var(--gold);">🧠 长期记忆库 (${k.memories.length})</b></div>${k.memories.map((m,i)=>`<div class="mem-item"><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><label style="font-size:11px;color:var(--gold);"><input type="checkbox" class="mc" data-i="${i}" ${m.enabled!==false?'checked':''}> 记忆#${i+1}</label><button class="bmini danger md" data-i="${i}" style="padding:2px 6px;">删</button></div><textarea class="txt mt" data-i="${i}" style="min-height:46px;font-size:12px;">${m.text||''}</textarea></div>`).join('')}<div style="display:flex;gap:6px;margin-top:6px;"><input class="inp" id="nmI" placeholder="新增长期记忆..." style="padding:7px;font-size:12px;"><button class="bmini" id="nmB">+ 加</button></div></div>
-      <div class="card"><div class="ctitle">全名</div><input class="inp" id="ceN" value="${escHtml(k.name)}"></div>
-      <div class="card"><div class="ctitle">设定 (Description)</div><textarea class="txt" id="ceD" style="min-height:110px;">${k.description||''}</textarea></div>
-      <div class="card"><div class="ctitle">性格 (Personality)</div><textarea class="txt" id="ceP" style="min-height:90px;">${k.personality||''}</textarea></div>
-      <div class="card"><div class="ctitle">背景 (Scenario)</div><textarea class="txt" id="ceS" style="min-height:60px;">${k.scenario||''}</textarea></div>
-      <div class="card"><div class="ctitle">专属指令</div><textarea class="txt" id="ceSy" style="min-height:60px;">${k.system_prompt||''}</textarea></div>
-      <button class="btn" id="ceSv">💾 保存角色卡</button>`;
+    b.innerHTML=`<div class="card" style="border-color:var(--b-gold);display:flex;align-items:center;gap:12px;"><div class="av" style="width:54px;height:54px;border-radius:12px;font-size:20px;${avStyle(k.avImg)}">${k.avImg?'':escHtml(k.name.slice(0,1))}</div><div style="flex:1;"><div style="font-size:12px;color:var(--gold);font-weight:700;margin-bottom:6px;">全局同步头像</div><div style="display:flex;gap:6px;"><button class="bmini" id="ceUpAv">🖼️ 上传</button><button class="bmini danger" id="ceClrAv">清除</button></div></div></div><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span>🔵 常驻注入（关则为 🟢 关键词触发）</span><input type="checkbox" id="ceConst" ${k.triggerMode==='constant'?'checked':''} style="width:19px;height:19px;accent-color:var(--blue);"></div><input class="inp" id="ceKeys" value="${escHtml((k.keys||[]).join(', '))}" placeholder="关键词（逗号分隔）"></div><div class="card" style="border-color:var(--gold);"><div class="ctitle"><b style="color:var(--gold);">🧠 长期记忆库 (${k.memories.length})</b></div>${k.memories.map((m,i)=>`<div class="mem-item"><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><label style="font-size:11px;color:var(--gold);"><input type="checkbox" class="mc" data-i="${i}" ${m.enabled!==false?'checked':''}> 记忆#${i+1}</label><button class="bmini danger md" data-i="${i}" style="padding:2px 6px;">删</button></div><textarea class="txt mt" data-i="${i}" style="min-height:46px;font-size:12px;">${m.text||''}</textarea></div>`).join('')}<div style="display:flex;gap:6px;margin-top:6px;"><input class="inp" id="nmI" placeholder="新增长期记忆..." style="padding:7px;font-size:12px;"><button class="bmini" id="nmB">+ 加</button></div></div><div class="card"><div class="ctitle">全名</div><input class="inp" id="ceN" value="${escHtml(k.name)}"></div><div class="card"><div class="ctitle">设定 (Description)</div><textarea class="txt" id="ceD" style="min-height:110px;">${k.description||''}</textarea></div><div class="card"><div class="ctitle">性格 (Personality)</div><textarea class="txt" id="ceP" style="min-height:90px;">${k.personality||''}</textarea></div><div class="card"><div class="ctitle">背景 (Scenario)</div><textarea class="txt" id="ceS" style="min-height:60px;">${k.scenario||''}</textarea></div><div class="card"><div class="ctitle">专属指令</div><textarea class="txt" id="ceSy" style="min-height:60px;">${k.system_prompt||''}</textarea></div><button class="btn" id="ceSv">💾 保存角色卡</button>`;
     const sync=()=>{b.querySelectorAll('.mt').forEach(el=>{if(k.memories[Number(el.dataset.i)])k.memories[Number(el.dataset.i)].text=el.value.trim();});b.querySelectorAll('.mc').forEach(el=>{if(k.memories[Number(el.dataset.i)])k.memories[Number(el.dataset.i)].enabled=el.checked;});k.name=b.querySelector('#ceN').value.trim()||'角色';k.triggerMode=b.querySelector('#ceConst').checked?'constant':'keyword';const ks=b.querySelector('#ceKeys').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean);k.keys=ks.length?ks:autoKeys(k.name);k.description=b.querySelector('#ceD').value.trim();k.personality=b.querySelector('#ceP').value.trim();k.scenario=b.querySelector('#ceS').value.trim();k.system_prompt=b.querySelector('#ceSy').value.trim();};
     b.querySelector('#ceUpAv').onclick=()=>{sync();pickImage(d=>{k.avImg=d;saveState(true);toast('头像已更新');openBackendCardEdit(k);},240);};
     b.querySelector('#ceClrAv').onclick=()=>{sync();k.avImg='';saveState(true);openBackendCardEdit(k);};
@@ -1815,23 +1676,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function openBackendMap(){
     const b=$('storyDrawerBody');setDrawerHead('🗺️ 后台地图地区库（一地区一页）',openBackendHub);
-    b.innerHTML=`
-      <div class="card" style="border-color:var(--b-gold);">
-        <div style="font-size:11.5px;color:var(--sub);margin-bottom:8px;">每个地区在地图里独立占一页，创建后可在各窗口「⚙️」勾选加载。</div>
-        <div style="display:flex;gap:6px;"><input class="inp" id="mmNewReg" placeholder="新地区名称（如：冰帝学园 / 东京商圈）" style="padding:7px 9px;font-size:12px;"><button class="btn" id="mmAddReg" style="width:auto;padding:7px 12px;white-space:nowrap;">＋ 创建地区</button></div>
-      </div>
-      ${S.mapRegions.length?S.mapRegions.map(reg=>`
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b>🗺️ ${escHtml(reg.name)} <span style="font-size:11px;color:var(--gold);font-weight:400;">(${(reg.places||[]).length}地点)</span></b><button class="bmini danger mm-del-reg" data-rid="${reg.id}" style="padding:2px 6px;">删地区</button></div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-            ${(reg.places||[]).length?(reg.places||[]).map(pl=>`<span style="display:inline-flex;align-items:center;gap:5px;background:var(--glass-sub);border:1px solid var(--b-light);border-radius:8px;padding:4px 8px;font-size:12px;"><span>${escHtml(pl.name)}${pl.desc?` <small style="color:var(--sub);">(${escHtml(pl.desc)})</small>`:''}</span><span class="mm-del-pl" data-rid="${reg.id}" data-pid="${pl.id}" style="color:#e04347;cursor:pointer;font-weight:700;">×</span></span>`).join(''):'<span style="font-size:11px;color:var(--sub);">暂无小地点</span>'}
-          </div>
-          <div style="display:grid;grid-template-columns:1.1fr 1.2fr auto;gap:5px;">
-            <input class="inp mm-pl-nm" data-rid="${reg.id}" placeholder="小地点名" style="padding:6px 8px;font-size:12px;">
-            <input class="inp mm-pl-ds" data-rid="${reg.id}" placeholder="简短备注(选填)" style="padding:6px 8px;font-size:12px;">
-            <button class="bmini mm-add-pl" data-rid="${reg.id}">＋ 加地点</button>
-          </div>
-        </div>`).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂无地区</div>'}`;
+    b.innerHTML=`<div class="card" style="border-color:var(--b-gold);"><div style="font-size:11.5px;color:var(--sub);margin-bottom:8px;">每个地区在地图里独立占一页，创建后可在各窗口「⚙️」勾选加载。</div><div style="display:flex;gap:6px;"><input class="inp" id="mmNewReg" placeholder="新地区名称（如：冰帝学园 / 东京商圈）" style="padding:7px 9px;font-size:12px;"><button class="btn" id="mmAddReg" style="width:auto;padding:7px 12px;white-space:nowrap;">＋ 创建地区</button></div></div>${S.mapRegions.length?S.mapRegions.map(reg=>`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b>🗺️ ${escHtml(reg.name)} <span style="font-size:11px;color:var(--gold);font-weight:400;">(${(reg.places||[]).length}地点)</span></b><button class="bmini danger mm-del-reg" data-rid="${reg.id}" style="padding:2px 6px;">删地区</button></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">${(reg.places||[]).length?(reg.places||[]).map(pl=>`<span style="display:inline-flex;align-items:center;gap:5px;background:var(--glass-sub);border:1px solid var(--b-light);border-radius:8px;padding:4px 8px;font-size:12px;"><span>${escHtml(pl.name)}${pl.desc?` <small style="color:var(--sub);">(${escHtml(pl.desc)})</small>`:''}</span><span class="mm-del-pl" data-rid="${reg.id}" data-pid="${pl.id}" style="color:#e04347;cursor:pointer;font-weight:700;">×</span></span>`).join(''):'<span style="font-size:11px;color:var(--sub);">暂无小地点</span>'}</div><div style="display:grid;grid-template-columns:1.1fr 1.2fr auto;gap:5px;"><input class="inp mm-pl-nm" data-rid="${reg.id}" placeholder="小地点名" style="padding:6px 8px;font-size:12px;"><input class="inp mm-pl-ds" data-rid="${reg.id}" placeholder="简短备注(选填)" style="padding:6px 8px;font-size:12px;"><button class="bmini mm-add-pl" data-rid="${reg.id}">＋ 加地点</button></div></div>`).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂无地区</div>'}`;
     b.querySelector('#mmAddReg').onclick=()=>{const nm=b.querySelector('#mmNewReg').value.trim();if(!nm){toast('请输入地区名');return;}const reg={id:'reg_'+Date.now()+'_'+Math.floor(Math.random()*999),name:nm,places:[]};S.mapRegions.push(reg);getCurSess().boundRegionIds.push(reg.id);saveState(true);toast('已创建并加载进当前窗口');openBackendMap();};
     b.querySelectorAll('.mm-del-reg').forEach(btn=>btn.onclick=()=>{const id=btn.dataset.rid;S.mapRegions=S.mapRegions.filter(x=>x.id!==id);S.sessions.forEach(x=>{x.boundRegionIds=(x.boundRegionIds||[]).filter(k=>k!==id);if(x.curLoc&&x.curLoc.regionId===id)x.curLoc=null;});saveState(true);renderTopLoc();openBackendMap();});
     b.querySelectorAll('.mm-add-pl').forEach(btn=>btn.onclick=()=>{const rid=btn.dataset.rid,reg=S.mapRegions.find(x=>x.id===rid);if(!reg)return;const nm=b.querySelector(`.mm-pl-nm[data-rid="${rid}"]`).value.trim(),ds=b.querySelector(`.mm-pl-ds[data-rid="${rid}"]`).value.trim();if(!nm){toast('请填小地点名');return;}reg.places=reg.places||[];reg.places.push({id:'pl_'+Date.now()+'_'+Math.floor(Math.random()*999),name:nm,desc:ds});saveState(true);openBackendMap();});
@@ -1840,17 +1685,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function openBackendStats(){
     const b=$('storyDrawerBody');setDrawerHead('📈 后台角色数值维度库',openBackendHub);
-    b.innerHTML=`
-      <div class="card" style="border-color:var(--b-gold);">
-        <div style="font-size:11.5px;color:var(--sub);margin-bottom:8px;">在此新增数值维度后，可在各窗口「⚙️」自由勾选是否启用。</div>
-        ${S.statDefs.map((sd,idx)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--b-light);"><div style="flex:1;"><b>${escHtml(sd.name)}</b> <span style="font-size:11px;color:var(--gold);">上限 ${sd.max}</span><div style="font-size:11px;color:var(--sub);margin-top:2px;">${escHtml(sd.desc||'')}</div></div><button class="bmini danger sd-del" data-i="${idx}" style="padding:2px 6px;">删</button></div>`).join('')}
-      </div>
-      <div class="card">
-        <div class="ctitle"><b style="color:var(--gold);">＋ 新建数值维度</b></div>
-        <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:8px;margin-bottom:8px;"><input class="inp" id="sdNm" placeholder="如：黑化值 / 信任度"><input type="number" class="inp" id="sdMx" value="100" placeholder="上限"></div>
-        <input class="inp" id="sdDs" placeholder="规则说明（给AI参考，可选）" style="margin-bottom:8px;">
-        <button class="btn" id="sdAdd">创建到后台库</button>
-      </div>`;
+    b.innerHTML=`<div class="card" style="border-color:var(--b-gold);"><div style="font-size:11.5px;color:var(--sub);margin-bottom:8px;">在此新增数值维度后，可在各窗口「⚙️」自由勾选是否启用。</div>${S.statDefs.map((sd,idx)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--b-light);"><div style="flex:1;"><b>${escHtml(sd.name)}</b> <span style="font-size:11px;color:var(--gold);">上限 ${sd.max}</span><div style="font-size:11px;color:var(--sub);margin-top:2px;">${escHtml(sd.desc||'')}</div></div><button class="bmini danger sd-del" data-i="${idx}" style="padding:2px 6px;">删</button></div>`).join('')}</div><div class="card"><div class="ctitle"><b style="color:var(--gold);">＋ 新建数值维度</b></div><div style="display:grid;grid-template-columns:1.6fr 1fr;gap:8px;margin-bottom:8px;"><input class="inp" id="sdNm" placeholder="如：黑化值 / 信任度"><input type="number" class="inp" id="sdMx" value="100" placeholder="上限"></div><input class="inp" id="sdDs" placeholder="规则说明（给AI参考，可选）" style="margin-bottom:8px;"><button class="btn" id="sdAdd">创建到后台库</button></div>`;
     b.querySelectorAll('.sd-del').forEach(btn=>btn.onclick=()=>{if(S.statDefs.length<=1){toast('至少保留1项');return;}const rm=S.statDefs.splice(Number(btn.dataset.i),1)[0];if(rm)S.sessions.forEach(x=>{x.boundStatIds=(x.boundStatIds||[]).filter(k=>k!==rm.id);});saveState(true);openBackendStats();});
     b.querySelector('#sdAdd').onclick=()=>{const nm=b.querySelector('#sdNm').value.trim();if(!nm){toast('请填名称');return;}if(S.statDefs.some(x=>x.name===nm)){toast('已存在');return;}const obj={id:'st_'+Date.now(),name:nm,max:Math.max(1,Number(b.querySelector('#sdMx').value)||100),desc:b.querySelector('#sdDs').value.trim()};S.statDefs.push(obj);getCurSess().boundStatIds.push(obj.id);saveState(true);toast('已创建并加载进当前窗口');openBackendStats();};
   }
@@ -1870,6 +1705,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         </div>
       </div>
       <div class="card" style="border-color:var(--b-gold);">
+        <div class="ctitle"><b style="color:var(--gold);">📐 顶栏安全下移高度（避开灵动岛/时间栏）</b></div>
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:4px;"><span>主剧情顶栏下移</span><span id="uiStPadV">${u.stTopPad??56}px</span></div>
+        <input type="range" id="uiStPad" min="8" max="120" step="2" value="${u.stTopPad??56}" style="width:100%;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:4px;"><span>微信 & 论坛顶栏下移</span><span id="uiWxPadV">${u.wxTopPad??88}px</span></div>
+        <input type="range" id="uiWxPad" min="44" max="130" step="2" value="${u.wxTopPad??88}" style="width:100%;">
+      </div>
+      <div class="card" style="border-color:var(--b-gold);">
         <div class="ctitle"><b style="color:var(--gold);">✨ 主剧情正文顶部羽化渐隐高度</b><span id="uiFadeV">${u.stTopFade??36}px</span></div>
         <input type="range" id="uiFade" min="0" max="120" step="2" value="${u.stTopFade??36}" style="width:100%;">
       </div>
@@ -1881,10 +1723,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div class="card"><div class="ctitle"><span>正文文字色（AI与用户同步）&字号</span><span id="uiSFV">${u.stFontSize}px</span></div><div class="color-row"><input type="color" id="uiST" value="${u.stTextColor}"><input type="range" id="uiSF" min="12" max="20" step="0.5" value="${u.stFontSize}" style="flex:1;"></div></div>
       <div class="card"><div class="ctitle">自定义剧情页 CSS</div><textarea class="txt" id="uiSC" style="min-height:66px;font-family:monospace;font-size:11px;">${u.stCustomCss||''}</textarea></div>
       <div style="display:flex;gap:8px;margin-bottom:14px;"><button class="bmini danger" id="uiSR" style="flex:1;padding:10px;">恢复默认</button><button class="btn" id="uiSS" style="flex:2;">💾 保存并应用</button></div>`;
-    const lv=()=>{u.appBgColor=b.querySelector('#uiAppBg').value;u.stTopFade=Number(b.querySelector('#uiFade').value);u.stRenderHtml=b.querySelector('#uiRH').checked;u.stBarCol1=b.querySelector('#uiBC1').value;u.stBarCol2=b.querySelector('#uiBC2').value;u.stBarText=b.querySelector('#uiBT').value;u.stBarAlpha=Number(b.querySelector('#uiBA').value);u.stBgColor=b.querySelector('#uiSBC').value;u.stUserColor=b.querySelector('#uiUC').value;u.stUserAlpha=Number(b.querySelector('#uiUA').value);u.stAiColor=b.querySelector('#uiAC').value;u.stAiAlpha=Number(b.querySelector('#uiAA').value);u.stTextColor=b.querySelector('#uiST').value;u.stFontSize=Number(b.querySelector('#uiSF').value);u.stCustomCss=b.querySelector('#uiSC').value;b.querySelector('#uiFadeV').textContent=u.stTopFade+'px';b.querySelector('#uiBAV').textContent=u.stBarAlpha+'%';b.querySelector('#uiUAV').textContent=u.stUserAlpha+'%';b.querySelector('#uiAAV').textContent=u.stAiAlpha+'%';b.querySelector('#uiSFV').textContent=u.stFontSize+'px';applyUiTheme();};
+    const lv=()=>{u.appBgColor=b.querySelector('#uiAppBg').value;u.stTopPad=Number(b.querySelector('#uiStPad').value);u.wxTopPad=Number(b.querySelector('#uiWxPad').value);u.stTopFade=Number(b.querySelector('#uiFade').value);u.stRenderHtml=b.querySelector('#uiRH').checked;u.stBarCol1=b.querySelector('#uiBC1').value;u.stBarCol2=b.querySelector('#uiBC2').value;u.stBarText=b.querySelector('#uiBT').value;u.stBarAlpha=Number(b.querySelector('#uiBA').value);u.stBgColor=b.querySelector('#uiSBC').value;u.stUserColor=b.querySelector('#uiUC').value;u.stUserAlpha=Number(b.querySelector('#uiUA').value);u.stAiColor=b.querySelector('#uiAC').value;u.stAiAlpha=Number(b.querySelector('#uiAA').value);u.stTextColor=b.querySelector('#uiST').value;u.stFontSize=Number(b.querySelector('#uiSF').value);u.stCustomCss=b.querySelector('#uiSC').value;b.querySelector('#uiStPadV').textContent=u.stTopPad+'px';b.querySelector('#uiWxPadV').textContent=u.wxTopPad+'px';b.querySelector('#uiFadeV').textContent=u.stTopFade+'px';b.querySelector('#uiBAV').textContent=u.stBarAlpha+'%';b.querySelector('#uiUAV').textContent=u.stUserAlpha+'%';b.querySelector('#uiAAV').textContent=u.stAiAlpha+'%';b.querySelector('#uiSFV').textContent=u.stFontSize+'px';applyUiTheme();};
     b.querySelector('#uiAppBg').oninput=e=>{const c=e.target.value;u.appBgColor=c;u.stBgColor=c;u.wcBgColor=c;u.stBarCol1=c;u.stBarCol2=c;u.stBarText=isLightHex(c)?'#352a24':'#f2f3f7';b.querySelector('#uiSBC').value=c;b.querySelector('#uiBC1').value=c;b.querySelector('#uiBC2').value=c;b.querySelector('#uiBT').value=u.stBarText;applyUiTheme();};
     b.querySelectorAll('.app-pd').forEach(p=>p.onclick=()=>{const c=p.dataset.c,t=p.dataset.txt,ai=p.dataset.ai,pt=p.dataset.pt;u.appBgColor=c;u.stBgColor=c;u.wcBgColor=c;u.stTextColor=t;u.stAiColor=ai;u.phoneTextColor=pt;u.stBarCol1=p.dataset.bc1;u.stBarCol2=p.dataset.bc2;u.stBarText=p.dataset.bt;b.querySelector('#uiAppBg').value=c;b.querySelector('#uiSBC').value=c;b.querySelector('#uiST').value=t;b.querySelector('#uiAC').value=ai;b.querySelector('#uiBC1').value=p.dataset.bc1;b.querySelector('#uiBC2').value=p.dataset.bc2;b.querySelector('#uiBT').value=p.dataset.bt;applyUiTheme();saveState(true);toast('已一键同步全站同色系');});
-    ['#uiFade','#uiBC1','#uiBC2','#uiBT','#uiBA','#uiSBC','#uiUC','#uiUA','#uiAC','#uiAA','#uiST','#uiSF'].forEach(s=>b.querySelector(s).oninput=lv);
+    ['#uiStPad','#uiWxPad','#uiFade','#uiBC1','#uiBC2','#uiBT','#uiBA','#uiSBC','#uiUC','#uiUA','#uiAC','#uiAA','#uiST','#uiSF'].forEach(s=>b.querySelector(s).oninput=lv);
     b.querySelector('#uiRH').onchange=()=>{lv();renderStory(true);};
     b.querySelector('#uiUSB').onclick=()=>pickImage(d=>{u.stBgImg=d;applyUiTheme();saveState(true);toast('背景已更新');});
     b.querySelector('#uiCSB').onclick=()=>{u.stBgImg='';applyUiTheme();saveState(true);};
@@ -1892,7 +1734,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     b.querySelector('#uiSS').onclick=()=>{lv();saveState(true);renderStory(true);toast('已保存并应用');};
   }
 
-  /* === 当前窗口设置（新增 📋 状态卡独立开关） === */
   $('btnStorySet').onclick=()=>{
     const cfg=S.story.api,sess=getCurSess(),b=$('storyDrawerBody'),curSp=getSessStoryProv(sess),curIp=getSessImgProv(sess);
     setDrawerHead(`⚙️ 当前窗口设置 · ${sess.title}`,null);
@@ -1995,7 +1836,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     b.innerHTML=`<div class="card" style="border-color:var(--gold);"><div style="display:flex;justify-content:space-between;align-items:baseline;"><b style="color:var(--gold);font-size:15px;">已用 ${fmtNum(st.tot)} / 1,000,000</b><span style="font-size:12px;color:var(--gold);font-weight:700;">${st.pct.toFixed(2)}%</span></div><div class="ctx-track"><div class="ctx-fill" style="width:${Math.max(st.tot>0?1:0,st.pct)}%;"></div></div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--sub);"><span>剩余：${st.rem.toLocaleString()} tk</span><span>当前对话：<b>${st.rounds} 轮</b>（${st.totalMsgs} 条）</span></div></div><div class="card"><div class="ctitle"><b style="color:var(--gold);">🔍 当前窗口上下文构成</b></div><div class="ctx-row"><span>📝 系统提示词</span><b>${st.sysTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>📚 本次触发世界书 (${st.wbTrCnt}条)</span><b>${st.wbTrTk.toLocaleString()} tk</b></div><div class="ctx-row"><span style="color:var(--sub);font-size:11.5px;">　↳ 本窗已勾选世界书 (${getActiveBooksForSess(sess).length}本/${st.wbAllCnt}条)</span><span style="color:var(--sub);font-size:11.5px;">${st.wbAllTk.toLocaleString()} tk</span></div><div class="ctx-row"><span>🪪 本次触发角色卡 (${st.trigCardCnt}/${st.boundCardCnt}张)</span><b>${st.cardTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>📱 小手机同步记忆 ${st.isPh?'<span style="color:var(--ok);font-size:10px;">(已绑定)</span>':'<span style="color:var(--sub);font-size:10px;">(未绑定)</span>'}</span><b>${st.phTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>💬 剧情对话 (携 ${st.sentCnt}/${st.totalMsgs} 条)</span><b>${st.hSentTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>📎 附件占用 (${st.attFiles}文件 / ${st.attImgs}图)</span><b>${st.attTk.toLocaleString()} tk</b></div></div><div style="font-size:11px;color:var(--sub);padding:0 4px;line-height:1.55;">说明：文本文件在携带条数内会随历史持续供模型参考；图片仅保留最近 6 条发送给模型。</div>`;
   };
 
-  /* === 多窗口并发侧边栏：随时切换互不阻断 === */
   function openSessSidebar(){
     const body=$('sessDrawerBody'),curS=getCurSess(),phS=getPhoneSess();
     body.innerHTML=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px;"><button class="btn" id="btnNewBlank" style="padding:9px 6px;font-size:12px;">＋ 新开空白窗口</button><button class="bmini" id="btnNewClone" style="padding:9px 6px;font-size:11.5px;">📋 复制配置新开</button></div><div class="card" style="border-color:rgba(82,196,26,.45);padding:10px 12px;margin-bottom:12px;"><div style="font-size:11px;color:#389e0d;font-weight:700;">📱 小手机记忆绑定源 · 支持多窗口同时生成</div><div style="font-size:12px;margin-top:3px;">当前锁定：<b>${escHtml(phS.title)}</b></div></div><div style="font-size:11.5px;color:var(--sub);margin:0 2px 8px;">全部窗口 (${S.sessions.length}个)</div>${S.sessions.map(ss=>{const isC=ss.id===curS.id,isP=ss.id===phS.id,isRun=isSessBusy(ss.id),st=calcStats(ss);return `<div class="sess-item ${isC?'active':''}" data-sid="${ss.id}"><div style="font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(ss.title)}${isC?'<span class="sess-badge cur">当前</span>':''}${isP?'<span class="sess-badge ph">📱手机源</span>':''}${isRun?'<span class="sess-badge run">⏳生成中</span>':''}</div><div style="font-size:11px;color:var(--sub);margin-top:5px;">${st.rounds} 轮 · ${ss.stream===false?'非流式':'流式'} · ${ss.statusCardEnabled===false?'无状态卡':'状态卡开'} · ${getActiveBooksForSess(ss).length}书</div><div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;">${!isP?`<button class="bmini s-bind-ph" data-sid="${ss.id}">📱 绑给手机</button>`:''}<button class="bmini s-ren" data-sid="${ss.id}">✎ 改名</button>${S.sessions.length>1?`<button class="bmini danger s-rm" data-sid="${ss.id}">删除</button>`:''}</div></div>`;}).join('')}`;
@@ -2024,11 +1864,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('searchClose').onclick=()=>{$('searchBar').classList.remove('show');$('searchInput').value='';runSearch();};
   $('searchInput').oninput=runSearch;$('searchPrev').onclick=()=>jumpSearch(sPos-1);$('searchNext').onclick=()=>jumpSearch(sPos+1);
 
-  function stopStoryGen(sid){
-    const id=sid||getCurSess().id,job=runningGens[id];
-    if(job&&job.ctrl){job.userAborted=true;job.ctrl.abort();}
-  }
-
+  function stopStoryGen(sid){const id=sid||getCurSess().id,job=runningGens[id];if(job&&job.ctrl){job.userAborted=true;job.ctrl.abort();}}
   const FORK_SVG='<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M6 9v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V9"/><line x1="12" y1="15" x2="12" y2="15"/></svg>';
 
   function renderStory(keep){
@@ -2105,7 +1941,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     feed.scrollTop=keep?prev:feed.scrollHeight;
   }
 
-  /* === 多窗口并发生成 + 自动识别世界书状态卡 + 防息屏 + 断流保护续写 === */
   async function runStoryGen(targetIdx=-1,freshInserted=false,isContinue=false){
     const cfg=S.story.api,sess=getCurSess(),sid=sess.id,prov=getSessStoryProv(sess);
     if(isSessBusy(sid)){toast('当前窗口正在生成中');return;}
@@ -2285,23 +2120,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('numpad').onclick=e=>{const b=e.target.closest('.num-key');if(!b)return;const k=b.dataset.k;if(k==='c')pin='';else if(k==='d')pin=pin.slice(0,-1);else if(pin.length<4)pin+=k;dots.forEach((d,i)=>d.classList.toggle('filled',i<pin.length));if(pin.length===4)setTimeout(()=>{if(pin===S.owner.pin){$('lockSec').classList.add('unlocked');pin='';dots.forEach(d=>d.classList.remove('filled'));}else{pin='';dots.forEach(d=>d.classList.remove('filled'));toast('密码错误');}},120);};
   $('fpBtn').onclick=()=>{$('lockSec').classList.add('unlocked');toast('指纹解锁成功');};
 
-  /* === 小手机桌面与内置微应用引擎 === */
   const P1=[{id:'wechat',t:'微信',i:'💬'},{id:'forum',t:'论坛',i:'🏛️'},{id:'collection',t:'收藏',i:'⭐'},{id:'notes',t:'备忘录',i:'📝'},{id:'album',t:'相册',i:'🖼️'},{id:'diary',t:'日记',i:'📓'},{id:'shopping',t:'购物',i:'🛍️'},{id:'wallet',t:'财富支付',i:'💳'},{id:'theme',t:'主题',i:'🎨'},{id:'settings',t:'设置',i:'⚙️'}];
   const DK=[{id:'phone',t:'电话',i:'📞'},{id:'browser',t:'浏览器',i:'🌐'},{id:'contacts',t:'通讯录',i:'👥'}];
   const mkA=a=>`<div class="app" data-id="${escHtml(a.id)}" ${a.custom?'data-custom="1"':''}><div class="aicon ${a.custom?'custom-app':''}" style="font-size:24px;">${escHtml(a.i)}</div><span class="atitle">${escHtml(a.t)}</span></div>`;
-  function renderPhoneHome(){
-    const customs=(S.customApps||[]).map(x=>({id:x.id,t:x.name,i:x.icon||'🧩',custom:true}));
-    $('g1').innerHTML=[...P1,...customs].map(mkA).join('');
-    $('dock').innerHTML=DK.map(mkA).join('');
-  }
+  function renderPhoneHome(){const customs=(S.customApps||[]).map(x=>({id:x.id,t:x.name,i:x.icon||'🧩',custom:true}));$('g1').innerHTML=[...P1,...customs].map(mkA).join('');$('dock').innerHTML=DK.map(mkA).join('');}
   renderPhoneHome();
 
   function openCustomApp(appObj){
-    if(!appObj)return;
-    if(callCleanup){callCleanup();callCleanup=null;}wcCtx=null;
+    if(!appObj)return;if(callCleanup){callCleanup();callCleanup=null;}wcCtx=null;
     $('device').classList.add('app-open');$('device').classList.remove('glass-full');
-    $('win').classList.remove('hide-outer-head','is-glass');
-    $('wTitle').textContent=appObj.name;
+    $('win').classList.remove('hide-outer-head','is-glass');$('wTitle').textContent=appObj.name;
     $('wBody').classList.add('noscroll');$('wBody').innerHTML=`<iframe id="customAppFrame" style="width:100%;height:100%;border:none;background:#fff;" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-same-origin"></iframe>`;
     $('wBody').querySelector('#customAppFrame').srcdoc=appObj.html||'';
     $('wRight').innerHTML=`<button class="bmini" id="caEdTop" style="padding:3px 7px;">✎</button><button class="bmini danger" id="caDlTop" style="padding:3px 7px;">🗑</button>`;
@@ -2451,15 +2279,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     function leaveRoom(){plusPanel.classList.remove('show');room.classList.remove('active');wcRoot.classList.remove('in-room');$('win').classList.remove('hide-outer-head');cur=null;curGroup=null;drawChats();}
     function renderWDraft(){if(!wDraftImg){wDraftBar.classList.remove('show');wDraftBar.innerHTML='';return;}wDraftBar.classList.add('show');wDraftBar.innerHTML=`<div class="att-chip"><img src="${wDraftImg}" alt=""><span>待发图片</span><button class="att-rm" id="wDraftRm">×</button></div>`;wDraftBar.querySelector('#wDraftRm').onclick=()=>{wDraftImg='';renderWDraft();};}
 
-    /* === 微信聊天记录塞进角色卡记忆（双模式：直接存原话 / AI总结后存入） === */
     function openSaveWechatMem(){
       plusPanel.classList.remove('show');
       const cid=curGroup?curGroup.id:(cur?cur.id:null);if(!cid)return;
       const list=(S.chats[cid]||[]).filter(m=>!m.isCallEnd&&(m.text||m.img));
       if(!list.length){toast('当前聊天暂无可存入的消息');return;}
-      const targetOpts=curGroup
-        ?(curGroup.memberIds||[]).map(id=>S.contacts.find(x=>x.id===id)).filter(Boolean).map(x=>x.name)
-        :[cur.name];
+      const targetOpts=curGroup?(curGroup.memberIds||[]).map(id=>S.contacts.find(x=>x.id===id)).filter(Boolean).map(x=>x.name):[cur.name];
       if(!targetOpts.length){toast('找不到目标角色');return;}
       const defStart=Math.max(0,list.length-6);
       memBd.innerHTML=`
@@ -2472,11 +2297,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           </div>
         </div>
         <div class="card" style="max-height:46vh;overflow-y:auto;padding:8px 10px;">
-          ${list.map((m,i)=>{
-            const who=m.from==='me'?S.owner.name:(curGroup?(m.senderName||'群友'):cur.name.split(' ')[0]);
-            const txt=(m.img?'[图片] ':'')+String(m.text||'').replace(/\s+/g,' ');
-            return `<label style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--b-light);font-size:12px;cursor:pointer;"><input type="checkbox" class="wm-chk" value="${i}" ${i>=defStart?'checked':''} style="margin-top:2px;width:16px;height:16px;accent-color:var(--gold);flex-shrink:0;"><div style="flex:1;line-height:1.45;"><b style="color:var(--gold);">${escHtml(who)}：</b>${escHtml(txt.slice(0,120))}${txt.length>120?'...':''}</div></label>`;
-          }).join('')}
+          ${list.map((m,i)=>{const who=m.from==='me'?S.owner.name:(curGroup?(m.senderName||'群友'):cur.name.split(' ')[0]),txt=(m.img?'[图片] ':'')+String(m.text||'').replace(/\s+/g,' ');return `<label style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--b-light);font-size:12px;cursor:pointer;"><input type="checkbox" class="wm-chk" value="${i}" ${i>=defStart?'checked':''} style="margin-top:2px;width:16px;height:16px;accent-color:var(--gold);flex-shrink:0;"><div style="flex:1;line-height:1.45;"><b style="color:var(--gold);">${escHtml(who)}：</b>${escHtml(txt.slice(0,120))}${txt.length>120?'...':''}</div></label>`;}).join('')}
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <button class="bmini" id="wmRaw" style="padding:11px;font-size:12.5px;">📌 直接存入原话</button>
@@ -2484,33 +2305,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         </div>`;
       memBd.querySelector('#wmAll').onclick=()=>memBd.querySelectorAll('.wm-chk').forEach(x=>x.checked=true);
       memBd.querySelector('#wmNone').onclick=()=>memBd.querySelectorAll('.wm-chk').forEach(x=>x.checked=false);
-      const getPicked=()=>{
-        const idxs=Array.from(memBd.querySelectorAll('.wm-chk:checked')).map(x=>Number(x.value));
-        if(!idxs.length){toast('请至少勾选 1 条聊天记录');return null;}
-        const tName=memBd.querySelector('#wmTarget').value;
-        const lines=idxs.map(i=>{const m=list[i],who=m.from==='me'?S.owner.name:(curGroup?(m.senderName||'群友'):cur.name.split(' ')[0]);return `${who}: ${(m.img?'[图片] ':'')}${m.text||''}`;}).join('\n');
-        return{tName,lines};
-      };
-      const commitMem=(tName,draftText)=>{
-        openEditModal(`🧠 确认存入【${tName}】角色卡记忆`,draftText,finalTxt=>{
-          const tx=finalTxt.trim();if(!tx)return;
-          const card=getOrCreateCardForMemory(tName);if(!card)return;
-          card.memories.push({id:'m_'+Date.now(),text:tx,enabled:true});
-          saveState(true);memL.classList.remove('active');toast(`🧠 已存入【${card.name}】长期记忆库！`);
-        });
-      };
-      memBd.querySelector('#wmRaw').onclick=()=>{
-        const p=getPicked();if(!p)return;
-        commitMem(p.tName,`[微信记录]\n${p.lines}`);
-      };
-      memBd.querySelector('#wmAi').onclick=async()=>{
-        const p=getPicked();if(!p)return;
-        toast('✨ 正在调用手机模型提炼精简记忆...');
-        try{
-          const sum=await callPhoneLLM(`你是角色记忆整理助手。请把下面这段微信聊天记录提炼成 1~2 句客观精炼的长期记忆（40~120字，包含关键事件、约定或情绪变化，主语明确写出「${S.owner.name}」与「${p.tName}」），直接输出记忆正文，不要标题或前缀。`,[{role:'user',content:p.lines}],p.tName);
-          commitMem(p.tName,sum.trim());
-        }catch(e){alertBox('AI 总结失败',e.message);}
-      };
+      const getPicked=()=>{const idxs=Array.from(memBd.querySelectorAll('.wm-chk:checked')).map(x=>Number(x.value));if(!idxs.length){toast('请至少勾选 1 条聊天记录');return null;}const tName=memBd.querySelector('#wmTarget').value,lines=idxs.map(i=>{const m=list[i],who=m.from==='me'?S.owner.name:(curGroup?(m.senderName||'群友'):cur.name.split(' ')[0]);return `${who}: ${(m.img?'[图片] ':'')}${m.text||''}`;}).join('\n');return{tName,lines};};
+      const commitMem=(tName,draftText)=>{openEditModal(`🧠 确认存入【${tName}】角色卡记忆`,draftText,finalTxt=>{const tx=finalTxt.trim();if(!tx)return;const card=getOrCreateCardForMemory(tName);if(!card)return;card.memories.push({id:'m_'+Date.now(),text:tx,enabled:true});saveState(true);memL.classList.remove('active');toast(`🧠 已存入【${card.name}】长期记忆库！`);});};
+      memBd.querySelector('#wmRaw').onclick=()=>{const p=getPicked();if(!p)return;commitMem(p.tName,`[微信记录]\n${p.lines}`);};
+      memBd.querySelector('#wmAi').onclick=async()=>{const p=getPicked();if(!p)return;toast('✨ 正在调用手机模型提炼精简记忆...');try{const sum=await callPhoneLLM(`你是角色记忆整理助手。请把下面这段微信聊天记录提炼成 1~2 句客观精炼的长期记忆（40~120字，包含关键事件、约定或情绪变化，主语明确写出「${S.owner.name}」与「${p.tName}」），直接输出记忆正文，不要标题或前缀。`,[{role:'user',content:p.lines}],p.tName);commitMem(p.tName,sum.trim());}catch(e){alertBox('AI 总结失败',e.message);}};
       memL.classList.add('active');
     }
     c.querySelector('#mBack').onclick=()=>memL.classList.remove('active');
@@ -2637,7 +2435,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         ${cur?`<div class="card" style="border-color:var(--b-gold);"><div class="ctitle"><b>当前好友 (${cur.name.split(' ')[0]})</b><div style="display:flex;gap:5px;"><button class="bmini" id="wOpenCard">💭 数值与记忆</button><button class="bmini" id="wChAv">🖼️ 头像</button></div></div><div style="display:flex;gap:6px;margin-bottom:8px;"><input class="inp" id="wCV" value="${cur.voice||''}" placeholder="Voice ID" style="padding:7px;font-size:12px;"><button class="bmini" id="wCVT">▶</button></div><select class="sel" id="wCd" style="margin-bottom:8px;"><option value="">默认提示词</option>${S.cards.map(k=>`<option value="${k.id}" ${cur.cardId===k.id?'selected':''}>${k.name}</option>`).join('')}</select><div style="text-align:right;"><button class="bmini danger" id="wDF">删除好友</button></div></div>`:''}
         <div class="card" style="border-color:var(--gold);"><div class="ctitle"><b style="color:var(--gold);">🎙️ 角色语音与语言设置</b></div><label style="display:flex;justify-content:space-between;align-items:center;padding:4px 0 9px;border-bottom:1px solid var(--b-light);font-size:13px;"><span>允许角色发语音回复</span><input type="checkbox" id="wsVR" ${S.wcSet.voiceReply?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></label><div style="margin-top:9px;display:flex;align-items:center;justify-content:space-between;gap:10px;"><span style="font-size:12.5px;">语音语言</span><select class="sel" id="wsVL" style="width:110px;padding:6px;font-size:12px;"><option value="zh" ${S.wcSet.voiceLang==='zh'?'selected':''}>中文</option><option value="en" ${S.wcSet.voiceLang==='en'?'selected':''}>英文</option><option value="ja" ${S.wcSet.voiceLang==='ja'?'selected':''}>日文</option></select></div></div>
         <div class="card" style="border-color:rgba(82,196,26,.45);"><div class="ctitle"><b style="color:#389e0d;">📱 小手机记忆读取窗口</b></div><select class="sel" id="wPS">${S.sessions.map(x=>`<option value="${x.id}" ${x.id===S.phoneLinkedSessionId?'selected':''}>${escHtml(x.title)}</option>`).join('')}</select></div>
-        <div class="card" style="border-color:var(--b-gold);"><div class="ctitle"><b style="color:var(--gold);">🎨 微信&朋友圈液态玻璃美化</b><button class="bmini danger" id="wcCB">清背景</button></div><div style="display:flex;gap:8px;margin-bottom:8px;"><button class="bmini" id="wcUB" style="flex:1;padding:7px;">🖼️ 上传背景</button><input type="color" id="wcBC" value="${u.wcBgColor}" style="width:38px;height:30px;border:1px solid var(--b-gold);border-radius:6px;background:none;"></div><div style="font-size:11px;color:var(--gold);margin-bottom:4px;">玻璃胶囊&底栏 (<span id="wBAV">${u.wcBarAlpha??58}%</span>)</div><div class="color-row" style="margin-bottom:8px;"><input type="color" id="wBC" value="${u.wcBarColor||'#ffffff'}"><input type="color" id="wBT" value="${u.wcBarText||'#1c2028'}"><input type="range" id="wBA" min="0" max="100" value="${u.wcBarAlpha??58}" style="flex:1;"></div><div style="font-size:11px;color:var(--sub);margin-bottom:4px;">我方气泡(<span id="wMAV">${u.wcMeAlpha}%</span>)</div><div class="color-row" style="margin-bottom:8px;"><input type="color" id="wMC" value="${u.wcMeColor}"><input type="color" id="wMT" value="${u.wcMeText}"><input type="range" id="wMA" min="0" max="100" value="${u.wcMeAlpha}" style="flex:1;"></div><div style="font-size:11px;color:var(--sub);margin-bottom:4px;">对方气泡(<span id="wTAV">${u.wcThAlpha}%</span>)</div><div class="color-row" style="margin-bottom:8px;"><input type="color" id="wTC" value="${u.wcThColor}"><input type="color" id="wTT" value="${u.wcThText}"><input type="range" id="wTA" min="0" max="100" value="${u.wcThAlpha}" style="flex:1;"></div><div style="font-size:11px;color:var(--gold);margin-bottom:4px;">朋友圈输入框(底/字) & 发布钮(底/字)</div><div class="color-row" style="margin-bottom:8px;"><input type="color" id="wMIB" value="${u.wcMomInpBg||'#ffffff'}"><input type="color" id="wMIT" value="${u.wcMomInpTxt||'#1a1e26'}"><input type="color" id="wMBB" value="${u.wcMomBtnBg||'#ffffff'}"><input type="color" id="wMBT" value="${u.wcMomBtnTxt||'#1c2028'}"></div><input type="range" id="wFt" min="11" max="18" step="0.5" value="${u.wcFontSize}" style="width:100%;margin-bottom:6px;"><textarea class="txt" id="wCss" style="min-height:54px;font-family:monospace;font-size:11px;">${u.wcCustomCss||''}</textarea></div>
+        <div class="card" style="border-color:var(--b-gold);"><div class="ctitle"><b style="color:var(--gold);">🎨 微信&论坛顶栏位置与美化</b><button class="bmini danger" id="wcCB">清背景</button></div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--gold);margin-bottom:4px;"><span>微信 & 论坛顶栏下移高度</span><span id="wPadV">${u.wxTopPad??88}px</span></div><input type="range" id="wPad" min="44" max="130" step="2" value="${u.wxTopPad??88}" style="width:100%;margin-bottom:10px;"><div style="display:flex;gap:8px;margin-bottom:8px;"><button class="bmini" id="wcUB" style="flex:1;padding:7px;">🖼️ 上传背景</button><input type="color" id="wcBC" value="${u.wcBgColor}" style="width:38px;height:30px;border:1px solid var(--b-gold);border-radius:6px;background:none;"></div><div style="font-size:11px;color:var(--gold);margin-bottom:4px;">胶囊&底栏 (<span id="wBAV">${u.wcBarAlpha??72}%</span>)</div><div class="color-row" style="margin-bottom:8px;"><input type="color" id="wBC" value="${u.wcBarColor||'#ffffff'}"><input type="color" id="wBT" value="${u.wcBarText||'#1c2028'}"><input type="range" id="wBA" min="0" max="100" value="${u.wcBarAlpha??72}" style="flex:1;"></div><div style="font-size:11px;color:var(--sub);margin-bottom:4px;">我方气泡(<span id="wMAV">${u.wcMeAlpha}%</span>)</div><div class="color-row" style="margin-bottom:8px;"><input type="color" id="wMC" value="${u.wcMeColor}"><input type="color" id="wMT" value="${u.wcMeText}"><input type="range" id="wMA" min="0" max="100" value="${u.wcMeAlpha}" style="flex:1;"></div><div style="font-size:11px;color:var(--sub);margin-bottom:4px;">对方气泡(<span id="wTAV">${u.wcThAlpha}%</span>)</div><div class="color-row" style="margin-bottom:8px;"><input type="color" id="wTC" value="${u.wcThColor}"><input type="color" id="wTT" value="${u.wcThText}"><input type="range" id="wTA" min="0" max="100" value="${u.wcThAlpha}" style="flex:1;"></div><div style="font-size:11px;color:var(--gold);margin-bottom:4px;">朋友圈输入框(底/字) & 发布钮(底/字)</div><div class="color-row" style="margin-bottom:8px;"><input type="color" id="wMIB" value="${u.wcMomInpBg||'#ffffff'}"><input type="color" id="wMIT" value="${u.wcMomInpTxt||'#1a1e26'}"><input type="color" id="wMBB" value="${u.wcMomBtnBg||'#ffffff'}"><input type="color" id="wMBT" value="${u.wcMomBtnTxt||'#1c2028'}"></div><input type="range" id="wFt" min="11" max="18" step="0.5" value="${u.wcFontSize}" style="width:100%;margin-bottom:6px;"><textarea class="txt" id="wCss" style="min-height:54px;font-family:monospace;font-size:11px;">${u.wcCustomCss||''}</textarea></div>
         <div class="card" style="display:flex;justify-content:space-between;"><span>允许主动发消息</span><input type="checkbox" id="wsP" ${S.wcSet.proactive?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div>
         <div class="card" style="display:flex;justify-content:space-between;"><span>允许连发多条</span><input type="checkbox" id="wsM" ${S.wcSet.multi?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div>
         <div class="card" style="display:flex;justify-content:space-between;"><span>允许语音输入</span><input type="checkbox" id="wsV" ${S.wcSet.voiceIn?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div>
@@ -2645,8 +2443,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       c.querySelector('#wsVR').onchange=e=>{S.wcSet.voiceReply=e.target.checked;saveState(true);};
       c.querySelector('#wsVL').onchange=e=>{S.wcSet.voiceLang=e.target.value;saveState(true);};
       c.querySelector('#wPS').onchange=e=>{S.phoneLinkedSessionId=e.target.value;saveState(true);drawChats();};
-      const sy=()=>{u.wcBgColor=c.querySelector('#wcBC').value;u.wcBarColor=c.querySelector('#wBC').value;u.wcBarText=c.querySelector('#wBT').value;u.wcBarAlpha=Number(c.querySelector('#wBA').value);u.wcMeColor=c.querySelector('#wMC').value;u.wcMeText=c.querySelector('#wMT').value;u.wcMeAlpha=Number(c.querySelector('#wMA').value);u.wcThColor=c.querySelector('#wTC').value;u.wcThText=c.querySelector('#wTT').value;u.wcThAlpha=Number(c.querySelector('#wTA').value);u.wcMomInpBg=c.querySelector('#wMIB').value;u.wcMomInpTxt=c.querySelector('#wMIT').value;u.wcMomBtnBg=c.querySelector('#wMBB').value;u.wcMomBtnTxt=c.querySelector('#wMBT').value;u.wcFontSize=Number(c.querySelector('#wFt').value);u.wcCustomCss=c.querySelector('#wCss').value;c.querySelector('#wBAV').textContent=u.wcBarAlpha+'%';c.querySelector('#wMAV').textContent=u.wcMeAlpha+'%';c.querySelector('#wTAV').textContent=u.wcThAlpha+'%';applyUiTheme();saveState();};
-      ['#wcBC','#wBC','#wBT','#wBA','#wMC','#wMT','#wMA','#wTC','#wTT','#wTA','#wMIB','#wMIT','#wMBB','#wMBT','#wFt','#wCss'].forEach(s=>c.querySelector(s).oninput=sy);
+      const sy=()=>{u.wxTopPad=Number(c.querySelector('#wPad').value);u.wcBgColor=c.querySelector('#wcBC').value;u.wcBarColor=c.querySelector('#wBC').value;u.wcBarText=c.querySelector('#wBT').value;u.wcBarAlpha=Number(c.querySelector('#wBA').value);u.wcMeColor=c.querySelector('#wMC').value;u.wcMeText=c.querySelector('#wMT').value;u.wcMeAlpha=Number(c.querySelector('#wMA').value);u.wcThColor=c.querySelector('#wTC').value;u.wcThText=c.querySelector('#wTT').value;u.wcThAlpha=Number(c.querySelector('#wTA').value);u.wcMomInpBg=c.querySelector('#wMIB').value;u.wcMomInpTxt=c.querySelector('#wMIT').value;u.wcMomBtnBg=c.querySelector('#wMBB').value;u.wcMomBtnTxt=c.querySelector('#wMBT').value;u.wcFontSize=Number(c.querySelector('#wFt').value);u.wcCustomCss=c.querySelector('#wCss').value;c.querySelector('#wPadV').textContent=u.wxTopPad+'px';c.querySelector('#wBAV').textContent=u.wcBarAlpha+'%';c.querySelector('#wMAV').textContent=u.wcMeAlpha+'%';c.querySelector('#wTAV').textContent=u.wcThAlpha+'%';applyUiTheme();saveState();};
+      ['#wPad','#wcBC','#wBC','#wBT','#wBA','#wMC','#wMT','#wMA','#wTC','#wTT','#wTA','#wMIB','#wMIT','#wMBB','#wMBT','#wFt','#wCss'].forEach(s=>c.querySelector(s).oninput=sy);
       c.querySelector('#wcUB').onclick=()=>pickImage(d=>{u.wcBgImg=d;applyUiTheme();saveState(true);toast('全局背景已更新');});
       c.querySelector('#wcCB').onclick=()=>{u.wcBgImg='';applyUiTheme();saveState(true);};
       if(curGroup){
@@ -2728,7 +2526,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function drawMe(){
       $('win').classList.add('hide-outer-head');
-      area.innerHTML=`<div class="wc-moment-card" style="align-items:center;margin-top:max(50px,calc(18px + env(safe-area-inset-top)));"><div class="av" id="meAvBox" style="width:60px;height:60px;font-size:22px;cursor:pointer;${avStyle(S.owner.customAv)}">${S.owner.customAv?'':escHtml(S.owner.avatar)}</div><div style="flex:1;min-width:0;"><b style="font-size:17px;color:#1c2028;">${escHtml(S.owner.name)}</b><div style="font-size:12px;color:#4a5260;margin-top:4px;word-break:break-word;">${escHtml(S.owner.sig||'点击头像换图，或点右侧修改资料')}</div></div><button class="bmini" id="meEd">修改</button></div><div style="padding:12px 10px;display:flex;flex-direction:column;gap:10px;"><button class="btn" id="meAd">+ 添加好友</button><button class="bmini" id="meGrp" style="padding:10px;">👥 发起群聊</button><button class="bmini" id="meSt" style="padding:10px;">🎨 设置与美化</button></div>`;
+      area.innerHTML=`<div class="wc-moment-card" style="align-items:center;margin-top:max(var(--wx-top-pad),calc(34px + env(safe-area-inset-top)));"><div class="av" id="meAvBox" style="width:60px;height:60px;font-size:22px;cursor:pointer;${avStyle(S.owner.customAv)}">${S.owner.customAv?'':escHtml(S.owner.avatar)}</div><div style="flex:1;min-width:0;"><b style="font-size:17px;color:#1c2028;">${escHtml(S.owner.name)}</b><div style="font-size:12px;color:#4a5260;margin-top:4px;word-break:break-word;">${escHtml(S.owner.sig||'点击头像换图，或点右侧修改资料')}</div></div><button class="bmini" id="meEd">修改</button></div><div style="padding:12px 10px;display:flex;flex-direction:column;gap:10px;"><button class="btn" id="meAd">+ 添加好友</button><button class="bmini" id="meGrp" style="padding:10px;">👥 发起群聊</button><button class="bmini" id="meSt" style="padding:10px;">🎨 设置与美化</button></div>`;
       area.querySelector('#meAvBox').onclick=()=>pickImage(d=>{S.owner.customAv=d;saveState(true);drawMe();toast('我的微信头像已更新');},240);
       area.querySelector('#meEd').onclick=()=>openFormModal('✎ 修改我的微信资料',[{key:'nm',label:'微信昵称',value:S.owner.name},{key:'sg',label:'个性签名',value:S.owner.sig||''}],d=>{if(d.nm&&d.nm.trim()){S.owner.name=d.nm.trim();S.owner.avatar=S.owner.name.slice(0,1);}S.owner.sig=String(d.sg||'').trim();saveState(true);drawMe();},'保存资料');
       area.querySelector('#meAd').onclick=openAdd;area.querySelector('#meGrp').onclick=openCreateGroup;area.querySelector('#meSt').onclick=openSet;
