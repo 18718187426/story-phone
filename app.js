@@ -155,6 +155,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     storyModel:cp?(cp.storyModel||''):'',
     stream:cp?(cp.stream!==false):true,
     statusCardEnabled:cp?(cp.statusCardEnabled!==false):true,
+    choicesEnabled:cp?(cp.choicesEnabled!==false):true,
     mcpEnabled:cp?(cp.mcpEnabled!==false):true,
     imgEnabled:cp?!!cp.imgEnabled:false,
     imgProviderId:cp?(cp.imgProviderId||'ip_default'):'ip_default',
@@ -242,6 +243,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if(!ss.storyModel||!spAct.includes(ss.storyModel))ss.storyModel=spAct.includes(sp.model)?sp.model:spAct[0];
       if(ss.stream===undefined)ss.stream=S.story?.api?.stream!==false;
       if(ss.statusCardEnabled===undefined)ss.statusCardEnabled=true;
+      if(ss.choicesEnabled===undefined)ss.choicesEnabled=true;
       if(ss.mcpEnabled===undefined)ss.mcpEnabled=true;
       if(!ss.imgProviderId||!S.imgProviders.some(p=>p.id===ss.imgProviderId))ss.imgProviderId=S.imgProviders[0].id;
       const ip=getSessImgProv(ss),ipAct=getProvActiveModels(ip);
@@ -316,6 +318,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const estTokens=str=>{const s=String(str||'');if(!s)return 0;let cjk=0,oth=0;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);if((c>=0x4E00&&c<=0x9FFF)||(c>=0x3000&&c<=0x30FF)||(c>=0xFF00&&c<=0xFFEF))cjk++;else oth++;}return Math.ceil(cjk*1.15+oth*0.35);};
   const fmtNum=n=>n>=1000000?(n/1000000).toFixed(2)+'M':(n>=10000?(n/1000).toFixed(1)+'k':Number(n||0).toLocaleString());
   const fmtSize=bytes=>{const b=Number(bytes)||0;if(b<=0)return '';if(b<1024)return b+' B';if(b<1048576)return (b/1024).toFixed(1)+' KB';return (b/1048576).toFixed(2)+' MB';};
+  const fmtMsgTime=ts=>{if(!ts)return '';const d=new Date(ts);if(isNaN(d.getTime()))return '';const n=new Date(),p=v=>String(v).padStart(2,'0'),hm=`${p(d.getHours())}:${p(d.getMinutes())}`;return (d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()&&d.getDate()===n.getDate())?hm:`${p(d.getMonth()+1)}-${p(d.getDate())} ${hm}`;};
   const escHtml=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const cleanOptTxt=s=>String(s||'').replace(/\*\*/g,'').replace(/__/g,'').replace(/^\s*[-•]\s*/,'').trim();
   const hexRgba=(hex,a)=>{const h=String(hex||'#ffffff').replace('#','');return `rgba(${parseInt(h.slice(0,2),16)||0},${parseInt(h.slice(2,4),16)||0},${parseInt(h.slice(4,6),16)||0},${Math.max(0,Math.min(1,(Number(a)??82)/100))})`;};
@@ -487,13 +490,40 @@ window.StoryBridge=(function(){
     });
   };
 
-  function getStoryMsgEls(){return Array.from($('storyFeed').querySelectorAll('.s-msg'));}
-  function getCurrentVisibleMsgIdx(){const feed=$('storyFeed'),els=getStoryMsgEls();if(!els.length)return -1;const fTop=feed.getBoundingClientRect().top+28;let best=0,bestDist=Infinity;els.forEach((el,i)=>{const dist=Math.abs(el.getBoundingClientRect().top-fTop);if(dist<bestDist){bestDist=dist;best=i;}});return best;}
+  /* === 翻气泡箭头（平时隐藏，滑屏出现）+ 生成中自由滑动不被拉回底部 === */
+  let navFabTimer=null,progScrollUntil=0,userAtBottom=true,lastTouchY=0;
+  const feedEl=$('storyFeed');
+  const isNearBottom=el=>(el.scrollHeight-el.scrollTop-el.clientHeight)<56;
+  function setFeedScroll(val){progScrollUntil=Date.now()+180;feedEl.scrollTop=val;}
+  function showNavFab(){
+    const fab=$('storyNavFab');
+    if(!fab||!getCurSess().messages.length)return;
+    fab.classList.add('show');
+    clearTimeout(navFabTimer);
+    navFabTimer=setTimeout(()=>fab.classList.remove('show'),2000);
+  }
+  feedEl.addEventListener('touchstart',e=>{lastTouchY=e.touches[0]?.clientY||0;},{passive:true});
+  feedEl.addEventListener('touchmove',e=>{
+    const y=e.touches[0]?.clientY||0;
+    if(y-lastTouchY>4)userAtBottom=false;
+    lastTouchY=y;
+    showNavFab();
+  },{passive:true});
+  feedEl.addEventListener('wheel',e=>{if(e.deltaY<0)userAtBottom=false;showNavFab();},{passive:true});
+  feedEl.addEventListener('scroll',()=>{
+    if(Date.now()<progScrollUntil)return;
+    userAtBottom=isNearBottom(feedEl);
+    showNavFab();
+  },{passive:true});
+  $('storyNavFab').addEventListener('click',showNavFab);
+
+  function getStoryMsgEls(){return Array.from(feedEl.querySelectorAll('.s-msg'));}
+  function getCurrentVisibleMsgIdx(){const els=getStoryMsgEls();if(!els.length)return -1;const fTop=feedEl.getBoundingClientRect().top+28;let best=0,bestDist=Infinity;els.forEach((el,i)=>{const dist=Math.abs(el.getBoundingClientRect().top-fTop);if(dist<bestDist){bestDist=dist;best=i;}});return best;}
   function scrollToMsgIdx(idx){const els=getStoryMsgEls();if(!els.length)return;els[Math.max(0,Math.min(els.length-1,idx))].scrollIntoView({behavior:'smooth',block:'start'});}
-  $('navFirst').onclick=()=>scrollToMsgIdx(0);
-  $('navPrev').onclick=()=>{const i=getCurrentVisibleMsgIdx();if(i>=0)scrollToMsgIdx(i-1);};
+  $('navFirst').onclick=()=>{userAtBottom=false;scrollToMsgIdx(0);};
+  $('navPrev').onclick=()=>{userAtBottom=false;const i=getCurrentVisibleMsgIdx();if(i>=0)scrollToMsgIdx(i-1);};
   $('navNext').onclick=()=>{const i=getCurrentVisibleMsgIdx();if(i>=0)scrollToMsgIdx(i+1);};
-  $('navLast').onclick=()=>{const els=getStoryMsgEls();if(els.length)els[els.length-1].scrollIntoView({behavior:'smooth',block:'end'});};
+  $('navLast').onclick=()=>{userAtBottom=true;const els=getStoryMsgEls();if(els.length)els[els.length-1].scrollIntoView({behavior:'smooth',block:'end'});};
 
   function forkSessionAt(msgIdx){
     const cur=getCurSess();
@@ -525,7 +555,7 @@ window.StoryBridge=(function(){
     const pTxt=(light&&!u.phoneBgImg&&(u.phoneTextColor||'#ffffff').toLowerCase()==='#ffffff')?'#3b2f2f':(u.phoneTextColor||'#ffffff');
     r.setProperty('--phone-txt',pTxt);r.setProperty('--phone-shadow',(u.phoneTextShadow===false||(light&&!u.phoneBgImg))?'none':'0 1px 5px rgba(0,0,0,.45)');
     const stBaseBg=u.stBgColor||appBg;r.setProperty('--st-bg',u.stBgImg?`url(${u.stBgImg}) center/cover no-repeat ${stBaseBg}`:stBaseBg);
-    const fadePx=Math.max(0,Number(u.stTopFade??36));r.setProperty('--st-top-fade',fadePx+'px');$('storyFeed').classList.toggle('has-fade',fadePx>0);
+    const fadePx=Math.max(0,Number(u.stTopFade??36));r.setProperty('--st-top-fade',fadePx+'px');feedEl.classList.toggle('has-fade',fadePx>0);
     const ba=Number(u.stBarAlpha??82);r.setProperty('--st-bar-grad',`linear-gradient(135deg,${hexRgba(u.stBarCol1||'#1e202a',ba)},${hexRgba(u.stBarCol2||'#14161e',ba)})`);r.setProperty('--st-bar-txt',u.stBarText||'#f2f3f7');
     const ua=Number(u.stUserAlpha??22),aa=Number(u.stAiAlpha??92);
     r.setProperty('--st-u-bg',ua<=0?'transparent':hexRgba(u.stUserColor,ua));r.setProperty('--st-u-blur',ua<=0?'none':'blur(8px)');r.setProperty('--st-u-bd',ua<=0?'transparent':'rgba(212,175,55,.28)');
@@ -1002,25 +1032,27 @@ window.StoryBridge=(function(){
     $('storyInput').value=tx;$('btnStorySend').click();
   }
   async function openGalTheater(opts){
-    const {src,videoUrl,videoId,storyText,choices,readOnly,title}=opts||{},parsed=parseGalScript(storyText||'',choices);
-    galState={src:src||'',videoUrl:videoUrl||'',videoId:videoId||'',storyText:storyText||'',title:title||'',readOnly:!!readOnly,paras:parsed.paras,choices:parsed.choices,idx:0};
+    const {src,videoUrl,videoId,storyText,choices,readOnly,title,hideChoices}=opts||{},parsed=parseGalScript(storyText||'',choices);
+    const showCh=!hideChoices&&!readOnly;
+    galState={src:src||'',videoUrl:videoUrl||'',videoId:videoId||'',storyText:storyText||'',title:title||'',readOnly:!!readOnly,hideChoices:!!hideChoices,paras:parsed.paras,choices:showCh?parsed.choices:[],idx:0};
     const imgEl=$('galBgImg'),vidEl=$('galBgVid');let playUrl='';
     if(galState.videoId)playUrl=await mediaDB.getUrl(galState.videoId);
     if(!playUrl&&galState.videoUrl)playUrl=galState.videoUrl;
     if(playUrl){imgEl.style.display='none';vidEl.poster=galState.src||'';vidEl.muted=true;vidEl.loop=true;vidEl.playsInline=true;vidEl.setAttribute('playsinline','');vidEl.setAttribute('webkit-playsinline','');vidEl.onerror=()=>{vidEl.style.display='none';imgEl.style.display='block';imgEl.src=galState.src;};vidEl.style.display='block';vidEl.src=playUrl;vidEl.play().catch(()=>{});}
     else{vidEl.pause();vidEl.src='';vidEl.style.display='none';imgEl.style.display='block';imgEl.src=galState.src;}
-    $('galSaveCol').style.display=galState.readOnly?'none':'inline-flex';$('galSkip').textContent=galState.readOnly?'跳至结尾':'跳至选项';
+    $('galSaveCol').style.display=galState.readOnly?'none':'inline-flex';$('galSkip').textContent=(galState.readOnly||galState.hideChoices)?'跳至结尾':'跳至选项';
     renderGalStep();$('galMask').classList.add('show');
   }
   function closeGalTheater(){$('galMask').classList.remove('show');const vidEl=$('galBgVid');try{vidEl.pause();vidEl.src='';}catch(_){}galState=null;}
   function renderGalStep(){
-    if(!galState)return;const {paras,idx,choices,readOnly}=galState;
+    if(!galState)return;const {paras,idx,choices,readOnly,hideChoices}=galState;
     $('galText').textContent=paras[idx]||'';$('galProg').textContent=`${idx+1} / ${paras.length}`;
-    const isLast=idx>=paras.length-1;$('galHint').textContent=isLast?(readOnly?'已播放完毕':'请选择行动 ▾'):'点击继续 ▾';
+    const isLast=idx>=paras.length-1;$('galHint').textContent=isLast?(readOnly?'已播放完毕':(hideChoices?'输入行动 ▾':'请选择行动 ▾')):'点击继续 ▾';
     const chBox=$('galChoices');
     if(isLast&&!readOnly){
       chBox.classList.add('show');
-      chBox.innerHTML=`${choices.map((c,i)=>`<button class="gal-opt-btn" data-ci="${i}"><b>${i+1}.</b> ${escHtml(c)}</button>`).join('')}<div class="gal-custom-row"><input class="gal-custom-inp" id="galCustomInp" placeholder="输入你的自定义行动..."><button class="btn" id="galCustomGo" style="width:66px;padding:8px 0;">发送</button></div>`;
+      const optBtns=hideChoices?'':choices.map((c,i)=>`<button class="gal-opt-btn" data-ci="${i}"><b>${i+1}.</b> ${escHtml(c)}</button>`).join('');
+      chBox.innerHTML=`${optBtns}<div class="gal-custom-row"><input class="gal-custom-inp" id="galCustomInp" placeholder="输入你的自定义行动..."><button class="btn" id="galCustomGo" style="width:66px;padding:8px 0;">发送</button></div>`;
       const submitAct=act=>{const tx=cleanOptTxt(act);if(!tx)return;closeGalTheater();sendChoiceDirect(tx);};
       chBox.querySelectorAll('.gal-opt-btn').forEach(b=>b.onclick=e=>{e.stopPropagation();submitAct(choices[Number(b.dataset.ci)]);});
       chBox.querySelector('#galCustomGo').onclick=e=>{e.stopPropagation();submitAct(chBox.querySelector('#galCustomInp').value);};
@@ -1207,7 +1239,8 @@ window.StoryBridge=(function(){
         <div style="font-size:12px;color:var(--sub);line-height:1.6;margin-bottom:8px;">已内置 StoryBridge 数据桥梁：AI 创建的软件可直接读取钱包余额、角色好感度，并一键发送剧情消息。</div>
         <button class="btn" id="caNew">手动新建自定义软件</button>
       </div>
-      ${S.customApps.length?S.customApps.map((a,i)=>`<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><div style="display:flex;align-items:center;gap:10px;"><div style="width:38px;height:38px;border-radius:10px;background:rgba(212,175,55,.16);border:1px solid var(--b-gold);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;">${escHtml(a.icon||a.name.slice(0,1)||'A')}</div><div><b>${escHtml(a.name)}</b><div style="font-size:10.5px;color:var(--sub);">ID: ${escHtml(a.id)} · ${(a.html||'').length} 字符</div></div></div><div style="display:flex;gap:5px;"><button class="bmini ca-pv" data-i="${i}">${ic('eye',13)}</button><button class="bmini ca-ed" data-i="${i}">源码</button><button class="bmini danger ca-dl" data-i="${i}">删</button></div></div></div>`).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂未安装自定义软件</div>'}`;
+      ${S.customApps.length?S.customApps.map((a,i)=>`<div class="card"><div style="display:flex
+;align-items:center;justify-content:space-between;gap:8px;"><div style="display:flex;align-items:center;gap:10px;"><div style="width:38px;height:38px;border-radius:10px;background:rgba(212,175,55,.16);border:1px solid var(--b-gold);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;">${escHtml(a.icon||a.name.slice(0,1)||'A')}</div><div><b>${escHtml(a.name)}</b><div style="font-size:10.5px;color:var(--sub);">ID: ${escHtml(a.id)} · ${(a.html||'').length} 字符</div></div></div><div style="display:flex;gap:5px;"><button class="bmini ca-pv" data-i="${i}">${ic('eye',13)}</button><button class="bmini ca-ed" data-i="${i}">源码</button><button class="bmini danger ca-dl" data-i="${i}">删</button></div></div></div>`).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂未安装自定义软件</div>'}`;
     b.querySelector('#caNew').onclick=()=>openFormModal('新建小手机自定义软件',[{key:'name',label:'软件名称（4字内最佳）',placeholder:'例如：每日运势'},{key:'icon',label:'图标单字（1~2字）',value:'运'},{key:'html',label:'完整 HTML 源码',type:'textarea',value:'<!DOCTYPE html><html><body style="font-family:sans-serif;padding:20px;"><h2>我的新软件</h2><button onclick="StoryBridge.getWallet().then(w=>alert(\'余额:\'+w.bal))">读取钱包</button></body></html>'}],d=>{
       if(!d.name||!d.name.trim())return;
       S.customApps.push({id:'app_'+Date.now(),name:d.name.trim(),icon:(d.icon||d.name.trim().slice(0,1)).trim().slice(0,2),html:d.html||'',updatedAt:Date.now()});
@@ -1301,20 +1334,22 @@ window.StoryBridge=(function(){
         <button class="bmini" id="bwN" style="width:100%;padding:7px;">新建世界书</button>
       </div>
       <div style="font-size:11.5px;color:var(--sub);margin:0 2px 9px;">共 ${S.worldBooks.length} 本 (${tot} 条)</div>
-      ${S.worldBooks.length?S.worldBooks.map(bk=>`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div class="bw-o" data-id="${bk.id}" style="flex:1;cursor:pointer;overflow:hidden;"><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;">${escHtml(bk.name)}</b><span style="font-size:11px;color:var(--gold);">${bk.entries.length} 条（常驻 ${bk.entries.filter(x=>x.constant&&!x.disable).length}）</span></div><button class="bmini bw-o" data-id="${bk.id}">条目 ›</button><button class="bmini danger bw-d" data-id="${bk.id}">删</button></div></div>`).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂无世界书</div>'}`;
+      ${S.worldBooks.length?S.worldBooks.map(bk=>`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><div class="bw-o" data-id="${bk.id}" style="flex:1;cursor:pointer;overflow:hidden;"><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;">${escHtml(bk.name)}</b><span style="font-size:11px;color:var(--gold);">${bk.entries.length} 条（常驻 ${bk.entries.filter(x=>x.constant&&!x.disable).length}）</span></div><button class="bmini bw-rn" data-id="${bk.id}">改名</button><button class="bmini bw-o" data-id="${bk.id}">条目 ›</button><button class="bmini danger bw-d" data-id="${bk.id}">删</button></div></div>`).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂无世界书</div>'}`;
     const addB=(o,n)=>{const es=parseEntries(o);if(!es.length){alertBox('失败','无有效条目');return;}es.sort((a,b)=>(Number(b.order)||0)-(Number(a.order)||0));const bkName=o?.data?.name||n;const bk={id:'bk_'+Date.now()+'_'+Math.floor(Math.random()*999),name:bkName,entries:es};S.worldBooks.unshift(bk);const ss=getCurSess();if(!ss.boundWbIds.includes(bk.id))ss.boundWbIds.push(bk.id);saveState(true);toast(`已导入【${bkName}】(${es.length}条)`);openBackendWb();};
     b.querySelector('#bwIF').onclick=()=>{jsonCb=addB;$('jsonIn').value='';$('jsonIn').click();};
     b.querySelector('#bwIP').onclick=()=>openPaste('粘贴世界书 JSON',addB);
     b.querySelector('#bwN').onclick=()=>openFormModal('新建世界书',[{key:'n',label:'世界书名称',value:'新世界书'}],d=>{if(d.n&&d.n.trim()){const bk={id:'bk_'+Date.now(),name:d.n.trim(),entries:[]};S.worldBooks.unshift(bk);getCurSess().boundWbIds.push(bk.id);saveState(true);openBackendWbEntries(bk);}});
+    b.querySelectorAll('.bw-rn').forEach(el=>el.onclick=()=>{const bk=S.worldBooks.find(x=>x.id===el.dataset.id);if(!bk)return;openFormModal('修改世界书名称',[{key:'n',label:'世界书名称',value:bk.name}],d=>{if(d.n&&d.n.trim()){bk.name=d.n.trim();saveState(true);openBackendWb();toast('世界书名称已更新');}});});
     b.querySelectorAll('.bw-o').forEach(el=>el.onclick=()=>{const bk=S.worldBooks.find(x=>x.id===el.dataset.id);if(bk)openBackendWbEntries(bk);});
     b.querySelectorAll('.bw-d').forEach(el=>el.onclick=()=>confirmBox('删除世界书','确定从后台永久删除此世界书？',()=>{const id=el.dataset.id;S.worldBooks=S.worldBooks.filter(x=>x.id!==id);S.sessions.forEach(x=>{x.boundWbIds=(x.boundWbIds||[]).filter(k=>k!==id);});saveState(true);openBackendWb();}));
   }
   function openBackendWbEntries(bk){
     const b=$('storyDrawerBody');setDrawerHead(`${bk.name} (${bk.entries.length}条)`,openBackendWb);
     b.innerHTML=`
-      <div style="display:flex;gap:6px;margin-bottom:10px;"><button class="btn" id="bweAdd" style="flex:1;padding:8px;font-size:12px;">新增条目</button><button class="bmini" id="bweSo">排序</button><button class="bmini" id="bweEx">导出</button></div>
+      <div style="display:flex;gap:6px;margin-bottom:10px;"><button class="btn" id="bweAdd" style="flex:1;padding:8px;font-size:12px;">新增条目</button><button class="bmini" id="bweRn">改书名</button><button class="bmini" id="bweSo">排序</button><button class="bmini" id="bweEx">导出</button></div>
       ${bk.entries.map(e=>`<div class="card" style="padding:10px;${!e.disable?'':'opacity:.5;'}"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><div class="bwe-ed" data-id="${e.id}" style="display:flex;align-items:center;flex:1;overflow:hidden;cursor:pointer;"><span class="bdot ${e.disable?'off':(e.constant?'const':'key')}"></span><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(e.comment)}</span></div><span style="font-size:10px;color:var(--gold);">P:${e.order}</span><input type="checkbox" class="bwe-tg" data-id="${e.id}" ${!e.disable?'checked':''} style="width:16px;height:16px;accent-color:var(--gold);"></div><div style="font-size:11px;color:var(--sub);margin-top:4px;">${e.constant?'常驻':'关键词: '+(e.key||[]).slice(0,3).join(',')}</div><div style="display:flex;justify-content:flex-end;gap:6px;margin-top:6px;"><button class="bmini bwe-ed" data-id="${e.id}">编辑</button><button class="bmini danger bwe-dl" data-id="${e.id}">删</button></div></div>`).join('')}`;
     b.querySelector('#bweAdd').onclick=()=>{const ne={uid:bk.entries.length,id:'e_'+Date.now(),comment:'新条目',key:[],keysecondary:[],content:'',constant:true,selective:false,order:100,position:0,disable:false,probability:100,useProbability:true,depth:4};bk.entries.unshift(ne);saveState(true);openBackendWbEdit(bk,ne);};
+    b.querySelector('#bweRn').onclick=()=>openFormModal('修改世界书名称',[{key:'n',label:'世界书名称',value:bk.name}],d=>{if(d.n&&d.n.trim()){bk.name=d.n.trim();saveState(true);openBackendWbEntries(bk);toast('世界书名称已更新');}});
     b.querySelector('#bweSo').onclick=()=>{bk.entries.sort((a,b)=>(!b.disable?1:0)-(!a.disable?1:0)||(Number(b.order)||0)-(Number(a.order)||0));saveState(true);openBackendWbEntries(bk);};
     b.querySelector('#bweEx').onclick=()=>{const out={entries:{}};bk.entries.forEach((e,i)=>out.entries[String(i)]={uid:i,key:e.key,keysecondary:e.keysecondary,comment:e.comment,content:e.content,constant:e.constant,selective:e.selective,order:e.order,position:e.position,disable:e.disable,probability:e.probability,useProbability:e.useProbability,depth:e.depth});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));a.download=bk.name+'.json';a.click();};
     b.querySelectorAll('.bwe-tg').forEach(el=>el.onchange=ev=>{const it=bk.entries.find(x=>x.id===el.dataset.id);if(it){it.disable=!ev.target.checked;saveState(true);openBackendWbEntries(bk);}});
@@ -1480,6 +1515,7 @@ window.StoryBridge=(function(){
           </select>
         </div>
         <label style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding:6px 0;border-top:1px solid var(--b-light);"><span>开启状态卡渲染（自动识别世界书栏目）</span><input type="checkbox" id="wsStCard" ${sess.statusCardEnabled!==false?'checked':''} style="width:18px;height:18px;accent-color:var(--gold);"></label>
+        <label style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding:6px 0;border-top:1px solid var(--b-light);"><span>开启剧情行动选项渲染（含 CG 剧场）</span><input type="checkbox" id="wsChEn" ${sess.choicesEnabled!==false?'checked':''} style="width:18px;height:18px;accent-color:var(--gold);"></label>
         <label style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding-top:6px;border-top:1px solid var(--b-light);"><span>允许本窗口使用 MCP 调用手机与AI编写</span><input type="checkbox" id="wsMcp" ${sess.mcpEnabled!==false?'checked':''} style="width:18px;height:18px;accent-color:var(--ok);"></label>
       </div>
 
@@ -1523,6 +1559,7 @@ window.StoryBridge=(function(){
       cfg.temp=Number(b.querySelector('#wsTp').value)??1;cfg.topP=Number(b.querySelector('#wsPP').value)??0.95;cfg.maxTurns=Math.max(4,parseInt(b.querySelector('#wsTr').value)||500);
       sess.stream=b.querySelector('#wsStrMode').value==='1';
       sess.statusCardEnabled=b.querySelector('#wsStCard').checked;
+      sess.choicesEnabled=b.querySelector('#wsChEn').checked;
       sess.mcpEnabled=b.querySelector('#wsMcp').checked;
       sess.imgEnabled=b.querySelector('#wsIgEn').checked;sess.imgProviderId=b.querySelector('#wsIp').value;sess.imgModel=b.querySelector('#wsIm').value;sess.imgSysPrompt=b.querySelector('#wsIgSys').value.trim();sess.imgUsePromptLLM=b.querySelector('#wsIgP').checked;
       sess.sysPrompt=b.querySelector('#wsSys').value.trim();sess.wbScanDepth=Math.max(1,parseInt(b.querySelector('#wsDepth').value)||6);
@@ -1594,17 +1631,19 @@ window.StoryBridge=(function(){
 
   function renderStory(keep){
     previewHtmlList=[];
-    const sess=getCurSess(),sid=sess.id,ms=sess.messages,feed=$('storyFeed'),prev=feed.scrollTop,rich=!!S.uiTheme.stRenderHtml;
+    const sess=getCurSess(),sid=sess.id,ms=sess.messages,prev=feedEl.scrollTop,rich=!!S.uiTheme.stRenderHtml;
     const job=runningGens[sid],curBusy=!!job;
     syncSendBtn();
     $('storyNavFab').style.display=ms.length?'flex':'none';
     if(!ms.length){
-      feed.innerHTML=`<div style="margin:auto;text-align:center;color:var(--sub);font-size:13px;padding:30px 18px;line-height:1.85;">当前窗口：<b style="color:var(--gold);">${escHtml(sess.title)}</b> ${sess.id===S.phoneLinkedSessionId?'(已绑手机)':''}<br>已勾选 <b>${getActiveBooksForSess(sess).length}</b> 世界书 · <b>${getBoundCardsForSess(sess).length}</b> 角色卡 · 状态卡：<b>${sess.statusCardEnabled!==false?'开':'关'}</b><br>点左上角菜单可切换存档、多窗口并发对话与管理后台库。</div>`;
+      $('storyNavFab').classList.remove('show');
+      feedEl.innerHTML=`<div style="margin:auto;text-align:center;color:var(--sub);font-size:13px;padding:30px 18px;line-height:1.85;">当前窗口：<b style="color:var(--gold);">${escHtml(sess.title)}</b> ${sess.id===S.phoneLinkedSessionId?'(已绑手机)':''}<br>已勾选 <b>${getActiveBooksForSess(sess).length}</b> 世界书 · <b>${getBoundCardsForSess(sess).length}</b> 角色卡 · 状态卡：<b>${sess.statusCardEnabled!==false?'开':'关'}</b><br>点左上角菜单可切换存档、多窗口并发对话与管理后台库。</div>`;
       return;
     }
-    const firstStatName=getActiveStatsForSess(sess)[0]?.name||'好感度',lastIdx=ms.length-1,showStatusCard=sess.statusCardEnabled!==false;
-    feed.innerHTML=ms.map((m,i)=>{
+    const firstStatName=getActiveStatsForSess(sess)[0]?.name||'好感度',lastIdx=ms.length-1,showStatusCard=sess.statusCardEnabled!==false,showChoices=sess.choicesEnabled!==false;
+    feedEl.innerHTML=ms.map((m,i)=>{
       const ai=m.role==='assistant',sw=Array.isArray(m.swipes)?m.swipes:null,si=sw?(m.swipeIdx||0):0,st=sw?sw.length:1,curSw=sw?sw[si]:null,cm=ai&&curSw?.model?curSw.model:'';
+      const tsStr=fmtMsgTime(curSw?.ts||m.ts);
       const swH=`<div style="display:flex;align-items:center;gap:6px;">${cm?`<span class="swipe-model-tag">${escHtml(cm)}</span>`:''}${st>1?`<div class="swipe-bar"><button class="swipe-btn s-prev" data-idx="${i}" ${si<=0?'disabled':''}>‹</button><span class="swipe-info">${si+1}/${st}</span><button class="swipe-btn s-next" data-idx="${i}" ${si>=st-1?'disabled':''}>›</button></div>`:''}</div>`;
       const hasHtml=!!extractFirstHtmlCode(m.content);
       const atts=Array.isArray(curSw?.attachments)?curSw.attachments:(Array.isArray(m.attachments)?m.attachments:[]);
@@ -1618,41 +1657,41 @@ window.StoryBridge=(function(){
       const dispText=ai&&parsedOld?parsedOld.text:m.content;
       const stCard=ai&&showStatusCard?(curSw?.statusCard||parsedOld?.statusCard||null):null;
       const stFields=normalizeStatusFields(stCard);
-      const choices=ai?((Array.isArray(curSw?.choices)&&curSw.choices.length)?curSw.choices:(parsedOld?.choices||[])):[];
+      const choices=ai&&showChoices?((Array.isArray(curSw?.choices)&&curSw.choices.length)?curSw.choices:(parsedOld?.choices||[])):[];
 
       const statusCardHtml=stFields.length?`<div class="status-pill-card s-st-card" data-mi="${i}"><div class="status-pill-main"><div class="status-pill-t">${escHtml(stFields[0].v)}</div><div class="status-pill-s">${escHtml(stFields.slice(1,3).map(x=>`${x.k}: ${x.v}`).join(' · ')||`共 ${stFields.length} 项状态栏目`)}</div></div><span class="status-pill-tag">状态卡 (${stFields.length}) ›</span></div>`:'';
       const isGenHere=curBusy&&job.aiIdx===i;
       const isInterrupted=ai&&!isGenHere&&!!curSw?.interrupted;
       const interruptHtml=isInterrupted?`<div class="interrupt-banner"><span>输出曾中断，已保留当前正文</span><button class="btn s-cont" data-idx="${i}" style="width:auto;padding:5px 12px;font-size:11.5px;">一键续写</button></div>`:'';
-      const choicesHtml=(ai&&i===lastIdx&&!curBusy&&!isInterrupted&&choices.length)?`<div class="story-choices-wrap">${choices.slice(0,3).map((ch,ci)=>`<div class="story-opt-row"><button class="story-opt-btn s-opt-go" data-mi="${i}" data-ci="${ci}"><span class="story-opt-num">${ci+1}</span><span style="flex:1;">${escHtml(cleanOptTxt(ch))}</span></button><button class="story-opt-cp s-opt-cp" data-mi="${i}" data-ci="${ci}" title="复制此选项">${ic('copy',14)}</button></div>`).join('')}</div>`:'';
+      const choicesHtml=(ai&&showChoices&&i===lastIdx&&!curBusy&&!isInterrupted&&choices.length)?`<div class="story-choices-wrap">${choices.slice(0,3).map((ch,ci)=>`<div class="story-opt-row"><button class="story-opt-btn s-opt-go" data-mi="${i}" data-ci="${ci}"><span class="story-opt-num">${ci+1}</span><span style="flex:1;">${escHtml(cleanOptTxt(ch))}</span></button><button class="story-opt-cp s-opt-cp" data-mi="${i}" data-ci="${ci}" title="复制此选项">${ic('copy',14)}</button></div>`).join('')}</div>`:'';
 
-      return `<div class="s-msg ${m.role}" data-idx="${i}"><div class="s-meta"><span>${ai?'剧情':'我'} · #${i+1}</span>${swH}</div><div class="s-bubble ${rich?'rendered':'plain'}" id="sb_${i}">${isGenHere&&!dispText?`[${escHtml(cm||'模型')}] 生成中...`:(rich?renderRichContent(dispText):escHtml(dispText))}${attHtml}</div>${interruptHtml}${genImgHtml}${statusCardHtml}${avStripHtml}${choicesHtml}<div class="s-actions"><button class="s-act s-copy" data-idx="${i}" title="复制">${ic('copy',13)}</button><button class="s-act s-edit" data-idx="${i}" title="编辑">${ic('edit',13)}</button><button class="s-act s-fork" data-idx="${i}" title="从此条创建分支窗口">${ic('fork',13)}</button>${hasHtml?`<button class="s-act eye s-eye" data-idx="${i}" title="预览HTML">${ic('eye',13)}</button>`:''}${ai?`<button class="s-act imgb s-genimg" data-idx="${i}" title="生成竖屏CG">${ic('image',13)}</button>`:''}${ai?`<button class="s-act gold s-roll" data-idx="${i}" title="原地重Roll此楼">${ic('refresh',13)}</button>`:''}${ai&&!isGenHere?`<button class="s-act s-cont" data-idx="${i}" title="从此处无缝续写">${ic('play',13)}</button>`:''}${isGenHere?`<button class="s-act stop-on s-stop" title="暂停输出">${ic('pause',13)}</button>`:''}${!ai?`<button class="s-act gold s-uroll" data-idx="${i}" title="修改并重Roll下方回复">${ic('refresh',13)}</button>`:''}${st>1?`<button class="s-act s-ds" data-idx="${i}" title="删此页">${ic('x',13)}</button>`:''}<button class="s-act s-del" data-idx="${i}" title="删整楼">${ic('trash',13)}</button></div></div>`;
+      return `<div class="s-msg ${m.role}" data-idx="${i}"><div class="s-meta"><span>${ai?'剧情':'我'} · #${i+1}${tsStr?` · ${tsStr}`:''}</span>${swH}</div><div class="s-bubble ${rich?'rendered':'plain'}" id="sb_${i}">${isGenHere&&!dispText?`[${escHtml(cm||'模型')}] 生成中...`:(rich?renderRichContent(dispText):escHtml(dispText))}${attHtml}</div>${interruptHtml}${genImgHtml}${statusCardHtml}${avStripHtml}${choicesHtml}<div class="s-actions"><button class="s-act s-copy" data-idx="${i}" title="复制">${ic('copy',13)}</button><button class="s-act s-edit" data-idx="${i}" title="编辑">${ic('edit',13)}</button><button class="s-act s-fork" data-idx="${i}" title="从此条创建分支窗口">${ic('fork',13)}</button>${hasHtml?`<button class="s-act eye s-eye" data-idx="${i}" title="预览HTML">${ic('eye',13)}</button>`:''}${ai?`<button class="s-act imgb s-genimg" data-idx="${i}" title="生成竖屏CG">${ic('image',13)}</button>`:''}${ai?`<button class="s-act gold s-roll" data-idx="${i}" title="原地重Roll此楼">${ic('refresh',13)}</button>`:''}${ai&&!isGenHere?`<button class="s-act s-cont" data-idx="${i}" title="从此处无缝续写">${ic('play',13)}</button>`:''}${isGenHere?`<button class="s-act stop-on s-stop" title="暂停输出">${ic('pause',13)}</button>`:''}${!ai?`<button class="s-act gold s-uroll" data-idx="${i}" title="修改并重Roll下方回复">${ic('refresh',13)}</button>`:''}${st>1?`<button class="s-act s-ds" data-idx="${i}" title="删此页">${ic('x',13)}</button>`:''}<button class="s-act s-del" data-idx="${i}" title="删整楼">${ic('trash',13)}</button></div></div>`;
     }).join('');
-    hydrateCachedVideos(feed);
-    feed.querySelectorAll('.zoom-img').forEach(img=>img.onclick=()=>openImgView(img.src));
-    feed.querySelectorAll('.s-st-card').forEach(el=>el.onclick=()=>{const m=getCurSess().messages[Number(el.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],sc=sw?.statusCard||stripMetaAndChoices(m?.content||'').statusCard;if(sc)openStatusCreamCard(sc);});
-    feed.querySelectorAll('.s-opt-go').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],chs=(Array.isArray(sw?.choices)&&sw.choices.length)?sw.choices:stripMetaAndChoices(m?.content||'').choices,txt=chs[Number(b.dataset.ci)];if(txt)sendChoiceDirect(txt);});
-    feed.querySelectorAll('.s-opt-cp').forEach(b=>b.onclick=e=>{e.stopPropagation();const m=getCurSess().messages[Number(b.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],chs=(Array.isArray(sw?.choices)&&sw.choices.length)?sw.choices:stripMetaAndChoices(m?.content||'').choices,txt=cleanOptTxt(chs[Number(b.dataset.ci)]||'');if(txt)copyText(txt);});
-    feed.querySelectorAll('.g-gal').forEach(el=>el.onclick=()=>{const m=getCurSess().messages[Number(el.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],gi=sw?.genImgs?.[Number(el.dataset.gi)];if(gi)openGalTheater({src:gi.src,videoUrl:gi.videoUrl||'',videoId:gi.videoId||'',storyText:sw.text||m.content||'',choices:sw.choices||[],readOnly:false});});
-    feed.querySelectorAll('.g-anim').forEach(b=>b.onclick=()=>animateCgImage(Number(b.dataset.mi),Number(b.dataset.gi)));
-    feed.querySelectorAll('.g-col').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],gi=sw?.genImgs?.[Number(b.dataset.gi)];if(gi)saveToCollections(gi.src,gi.videoUrl||'',gi.videoId||'',sw.text||m.content||'');});
-    feed.querySelectorAll('.g-del').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0];if(sw&&Array.isArray(sw.genImgs)){sw.genImgs.splice(Number(b.dataset.gi),1);saveState(true);renderStory(true);}});
-    feed.querySelectorAll('.s-genimg').forEach(b=>b.onclick=()=>generateTurnImage(Number(b.dataset.idx)));
-    feed.querySelectorAll('.s-fork').forEach(b=>b.onclick=()=>forkSessionAt(Number(b.dataset.idx)));
-    feed.querySelectorAll('.char-av-chip').forEach(el=>el.onclick=()=>{const m=getCurSess().messages[Number(el.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],cc=sw?.charCards?.[Number(el.dataset.ci)];if(cc)openCreamCard(cc,getCurSess());});
-    feed.querySelectorAll('.html-eye-btn').forEach(b=>b.onclick=()=>{const c=previewHtmlList[Number(b.dataset.pid)];if(c!==undefined)openHtmlPreview(c);});
-    feed.querySelectorAll('.html-cp-btn').forEach(b=>b.onclick=()=>{const c=previewHtmlList[Number(b.dataset.pid)];if(c!==undefined)copyText(c);});
-    feed.querySelectorAll('.s-eye').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)],c=extractFirstHtmlCode(m?.content);if(c)openHtmlPreview(c);});
-    feed.querySelectorAll('.s-copy').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)];if(m)copyText(m.content);});
-    feed.querySelectorAll('.s-prev').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)];if(m&&m.swipes&&m.swipeIdx>0){m.swipeIdx--;m.content=m.swipes[m.swipeIdx].text;saveState(true);renderStory(true);}});
-    feed.querySelectorAll('.s-next').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)];if(m&&m.swipes&&m.swipeIdx<m.swipes.length-1){m.swipeIdx++;m.content=m.swipes[m.swipeIdx].text;saveState(true);renderStory(true);}});
-    feed.querySelectorAll('.s-edit').forEach(b=>b.onclick=()=>{const idx=Number(b.dataset.idx),m=getCurSess().messages[idx];if(!m)return;openEditModal(`编辑 #${idx+1}`,m.content,nv=>{m.content=nv;if(m.swipes&&m.swipes[m.swipeIdx]){m.swipes[m.swipeIdx].text=nv;m.swipes[m.swipeIdx].interrupted=false;}saveState(true);renderStory(true);toast('已保存修改');});});
-    feed.querySelectorAll('.s-ds').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)];if(!m||!m.swipes||m.swipes.length<=1)return;m.swipes.splice(m.swipeIdx,1);m.swipeIdx=Math.max(0,Math.min(m.swipeIdx,m.swipes.length-1));m.content=m.swipes[m.swipeIdx].text;saveState(true);renderStory(true);toast('已删此页');});
-    feed.querySelectorAll('.s-del').forEach(b=>b.onclick=()=>{const ss=getCurSess();if(isSessBusy(ss.id))stopStoryGen(ss.id);ss.messages.splice(Number(b.dataset.idx),1);saveState(true);renderStory(true);});
-    feed.querySelectorAll('.s-roll').forEach(b=>b.onclick=()=>{const ss=getCurSess();if(!isSessBusy(ss.id))runStoryGen(Number(b.dataset.idx),false,false);else toast('本窗口正在输出中，请先暂停');});
-    feed.querySelectorAll('.s-cont').forEach(b=>b.onclick=()=>{const ss=getCurSess();if(!isSessBusy(ss.id))runStoryGen(Number(b.dataset.idx),false,true);else toast('本窗口正在输出中');});
-    feed.querySelectorAll('.s-stop').forEach(b=>b.onclick=()=>stopStoryGen(getCurSess().id));
-    feed.querySelectorAll('.s-uroll').forEach(b=>b.onclick=()=>{
+    hydrateCachedVideos(feedEl);
+    feedEl.querySelectorAll('.zoom-img').forEach(img=>img.onclick=()=>openImgView(img.src));
+    feedEl.querySelectorAll('.s-st-card').forEach(el=>el.onclick=()=>{const m=getCurSess().messages[Number(el.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],sc=sw?.statusCard||stripMetaAndChoices(m?.content||'').statusCard;if(sc)openStatusCreamCard(sc);});
+    feedEl.querySelectorAll('.s-opt-go').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],chs=(Array.isArray(sw?.choices)&&sw.choices.length)?sw.choices:stripMetaAndChoices(m?.content||'').choices,txt=chs[Number(b.dataset.ci)];if(txt)sendChoiceDirect(txt);});
+    feedEl.querySelectorAll('.s-opt-cp').forEach(b=>b.onclick=e=>{e.stopPropagation();const m=getCurSess().messages[Number(b.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],chs=(Array.isArray(sw?.choices)&&sw.choices.length)?sw.choices:stripMetaAndChoices(m?.content||'').choices,txt=cleanOptTxt(chs[Number(b.dataset.ci)]||'');if(txt)copyText(txt);});
+    feedEl.querySelectorAll('.g-gal').forEach(el=>el.onclick=()=>{const ss=getCurSess(),m=ss.messages[Number(el.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],gi=sw?.genImgs?.[Number(el.dataset.gi)];if(gi)openGalTheater({src:gi.src,videoUrl:gi.videoUrl||'',videoId:gi.videoId||'',storyText:sw.text||m.content||'',choices:sw.choices||[],readOnly:false,hideChoices:ss.choicesEnabled===false});});
+    feedEl.querySelectorAll('.g-anim').forEach(b=>b.onclick=()=>animateCgImage(Number(b.dataset.mi),Number(b.dataset.gi)));
+    feedEl.querySelectorAll('.g-col').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],gi=sw?.genImgs?.[Number(b.dataset.gi)];if(gi)saveToCollections(gi.src,gi.videoUrl||'',gi.videoId||'',sw.text||m.content||'');});
+    feedEl.querySelectorAll('.g-del').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0];if(sw&&Array.isArray(sw.genImgs)){sw.genImgs.splice(Number(b.dataset.gi),1);saveState(true);renderStory(true);}});
+    feedEl.querySelectorAll('.s-genimg').forEach(b=>b.onclick=()=>generateTurnImage(Number(b.dataset.idx)));
+    feedEl.querySelectorAll('.s-fork').forEach(b=>b.onclick=()=>forkSessionAt(Number(b.dataset.idx)));
+    feedEl.querySelectorAll('.char-av-chip').forEach(el=>el.onclick=()=>{const m=getCurSess().messages[Number(el.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],cc=sw?.charCards?.[Number(el.dataset.ci)];if(cc)openCreamCard(cc,getCurSess());});
+    feedEl.querySelectorAll('.html-eye-btn').forEach(b=>b.onclick=()=>{const c=previewHtmlList[Number(b.dataset.pid)];if(c!==undefined)openHtmlPreview(c);});
+    feedEl.querySelectorAll('.html-cp-btn').forEach(b=>b.onclick=()=>{const c=previewHtmlList[Number(b.dataset.pid)];if(c!==undefined)copyText(c);});
+    feedEl.querySelectorAll('.s-eye').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)],c=extractFirstHtmlCode(m?.content);if(c)openHtmlPreview(c);});
+    feedEl.querySelectorAll('.s-copy').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)];if(m)copyText(m.content);});
+    feedEl.querySelectorAll('.s-prev').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)];if(m&&m.swipes&&m.swipeIdx>0){m.swipeIdx--;m.content=m.swipes[m.swipeIdx].text;saveState(true);renderStory(true);}});
+    feedEl.querySelectorAll('.s-next').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)];if(m&&m.swipes&&m.swipeIdx<m.swipes.length-1){m.swipeIdx++;m.content=m.swipes[m.swipeIdx].text;saveState(true);renderStory(true);}});
+    feedEl.querySelectorAll('.s-edit').forEach(b=>b.onclick=()=>{const idx=Number(b.dataset.idx),m=getCurSess().messages[idx];if(!m)return;openEditModal(`编辑 #${idx+1}`,m.content,nv=>{m.content=nv;if(m.swipes&&m.swipes[m.swipeIdx]){m.swipes[m.swipeIdx].text=nv;m.swipes[m.swipeIdx].interrupted=false;}saveState(true);renderStory(true);toast('已保存修改');});});
+    feedEl.querySelectorAll('.s-ds').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)];if(!m||!m.swipes||m.swipes.length<=1)return;m.swipes.splice(m.swipeIdx,1);m.swipeIdx=Math.max(0,Math.min(m.swipeIdx,m.swipes.length-1));m.content=m.swipes[m.swipeIdx].text;saveState(true);renderStory(true);toast('已删此页');});
+    feedEl.querySelectorAll('.s-del').forEach(b=>b.onclick=()=>{const ss=getCurSess();if(isSessBusy(ss.id))stopStoryGen(ss.id);ss.messages.splice(Number(b.dataset.idx),1);saveState(true);renderStory(true);});
+    feedEl.querySelectorAll('.s-roll').forEach(b=>b.onclick=()=>{const ss=getCurSess();if(!isSessBusy(ss.id))runStoryGen(Number(b.dataset.idx),false,false);else toast('本窗口正在输出中，请先暂停');});
+    feedEl.querySelectorAll('.s-cont').forEach(b=>b.onclick=()=>{const ss=getCurSess();if(!isSessBusy(ss.id))runStoryGen(Number(b.dataset.idx),false,true);else toast('本窗口正在输出中');});
+    feedEl.querySelectorAll('.s-stop').forEach(b=>b.onclick=()=>stopStoryGen(getCurSess().id));
+    feedEl.querySelectorAll('.s-uroll').forEach(b=>b.onclick=()=>{
       const ss=getCurSess();if(isSessBusy(ss.id)){toast('请先暂停本窗口');return;}
       const i=Number(b.dataset.idx),m=ss.messages[i];if(!m)return;
       openEditModal('修改行动并原地重Roll下方回复',m.content,nv=>{
@@ -1664,7 +1703,8 @@ window.StoryBridge=(function(){
         else{const nm={id:'m_'+Date.now(),role:'assistant',content:'',swipes:[{text:'',model:'',ts:Date.now(),charCards:[],genImgs:[],statusCard:null,choices:[]}],swipeIdx:0,ts:Date.now()};ss.messages.splice(i+1,0,nm);saveState(true);renderStory(true);runStoryGen(i+1,true,false);}
       });
     });
-    feed.scrollTop=keep?prev:feed.scrollHeight;
+    if(keep)setFeedScroll(prev);
+    else{userAtBottom=true;setFeedScroll(feedEl.scrollHeight);}
   }
 
   async function runStoryGen(targetIdx=-1,freshInserted=false,isContinue=false){
@@ -1708,10 +1748,11 @@ window.StoryBridge=(function(){
     const savedMem=savedEntries.length?`【后台永久存档·各角色当前数值】：\n`+savedEntries.map(([nm,v])=>`- ${nm}: `+Object.entries(v.stats||{}).map(([k,o])=>`${k}=${o.val===null?'未解锁':o.val}${o.label?`(${o.label})`:''}`).join('，')).join('\n'):'';
     const activeStats=getActiveStatsForSess(sess);
     const statFieldsDesc=activeStats.map(sd=>`"${sd.name}":{"val":数字或null,"delta":"+2或空","label":"等级/阶段"}（上限${sd.max}，${sd.desc||'按世界书计算'}）`).join('，');
-    const stCardOn=sess.statusCardEnabled!==false;
+    const stCardOn=sess.statusCardEnabled!==false,chOn=sess.choicesEnabled!==false;
+    const chJsonPart=chOn?',"choices":["选项1具体行动（纯文本不要星号）","选项2具体行动","选项3具体行动"]':'';
     const metaProto=stCardOn
-      ?`【前端卡片与选项渲染协议（最高优先级）】：\n1. 正文部分只写纯净细腻的剧情正文，严禁在正文末尾输出任何 \`\`\`text 代码框、分隔符 ***、状态面板文字或 1. 2. 3. 选项列表！\n2. 回复最末尾必须另起一行附加以下两个隐藏标签：\n<story_meta>{"时空节点":"当前时间","当前地点":"具体地点","角色档案":"档案","当前状态":"衣着或状态","随身物品":"携带物品","choices":["选项1具体行动（纯文本不要星号）","选项2具体行动","选项3具体行动"]}</story_meta>\n（若世界书有额外状态栏目，请直接作为键写进 <story_meta> JSON 里。）\n<char_cards>[{"name":"角色全名","role":"学校或身份","stats":{${statFieldsDesc}},"thought":"角色第一人称1~3句真实心声","new_memory":"若本轮有值得铭记的新互动用一句简练话总结；若无留空"}]</char_cards>`
-      :`【前端选项与角色卡协议】：\n1. 本窗口已关闭状态卡，严禁输出任何状态面板或 \`\`\`text 代码框，也不要在正文末尾输出 1. 2. 3. 选项列表！\n2. 回复最末尾请另起一行附加隐藏标签：\n<story_meta>{"choices":["选项1具体行动","选项2具体行动","选项3具体行动"]}</story_meta>\n<char_cards>[{"name":"角色全名","role":"学校或身份","stats":{${statFieldsDesc}},"thought":"角色第一人称1~3句真实心声","new_memory":"若本轮有值得铭记的新互动用一句简练话总结；若无留空"}]</char_cards>`;
+      ?`【前端卡片与选项渲染协议（最高优先级）】：\n1. 正文部分只写纯净细腻的剧情正文，严禁在正文末尾输出任何 \`\`\`text 代码框、分隔符 ***、状态面板文字或 1. 2. 3. 选项列表！${chOn?'':'\n本窗口已关闭行动选项，无需提供任何行动选项！'}\n2. 回复最末尾必须另起一行附加以下隐藏标签：\n<story_meta>{"时空节点":"当前时间","当前地点":"具体地点","角色档案":"档案","当前状态":"衣着或状态","随身物品":"携带物品"${chJsonPart}}</story_meta>\n（若世界书有额外状态栏目，请直接作为键写进 <story_meta> JSON 里。）\n<char_cards>[{"name":"角色全名","role":"学校或身份","stats":{${statFieldsDesc}},"thought":"角色第一人称1~3句真实心声","new_memory":"若本轮有值得铭记的新互动用一句简练话总结；若无留空"}]</char_cards>`
+      :`【前端卡片与选项协议】：\n1. 本窗口已关闭状态卡，严禁输出任何状态面板或 \`\`\`text 代码框，也不要在正文末尾输出 1. 2. 3. 选项列表！${chOn?'':'本窗口已关闭行动选项，无需提供任何行动选项！'}\n2. 回复最末尾请另起一行附加隐藏标签：\n${chOn?'<story_meta>{"choices":["选项1具体行动","选项2具体行动","选项3具体行动"]}</story_meta>\n':''}<char_cards>[{"name":"角色全名","role":"学校或身份","stats":{${statFieldsDesc}},"thought":"角色第一人称1~3句真实心声","new_memory":"若本轮有值得铭记的新互动用一句简练话总结；若无留空"}]</char_cards>`;
     const phoneProto=isPh?`【手机联动协议】：若剧情中角色给用户发微信或打电话，在末尾附加：\n发微信：<phone_msg from="角色名">消息</phone_msg>\n打电话：<phone_call from="角色名">开场台词</phone_call>`:'';
     const mcpProto=buildMcpPrompt(sess);
     const fullSys=[sess.sysPrompt,lmBlock,locBlock,cBlk,savedMem,pMem,metaProto,phoneProto,mcpProto].filter(Boolean).join('\n\n');
@@ -1748,7 +1789,7 @@ window.StoryBridge=(function(){
                 if(S.activeSessionId===sid){
                   const bub=$('sb_'+aiIdx);
                   if(bub)bub.textContent=cleanStreamView(ns.text);
-                  if(!isMiddle)$('storyFeed').scrollTop=$('storyFeed').scrollHeight;
+                  if(!isMiddle&&userAtBottom)setFeedScroll(feedEl.scrollHeight);
                 }
               }
             }catch(_){}
@@ -1760,10 +1801,10 @@ window.StoryBridge=(function(){
         ns.text=prefixText+appended;
       }
       const out=procStoryOutput(ns.text,sess,triggeredCards);
-      ns.text=out.text;ns.charCards=out.charCards;ns.statusCard=stCardOn?out.statusCard:null;ns.choices=out.choices;ns.generating=false;ns.interrupted=false;tm.content=out.text;
+      ns.text=out.text;ns.charCards=out.charCards;ns.statusCard=stCardOn?out.statusCard:null;ns.choices=chOn?out.choices:[];ns.generating=false;ns.interrupted=false;tm.content=out.text;
       if(isPh)sess.lastSyncTs=Date.now();
       delete runningGens[sid];updateWakeLock();saveState(true);
-      if(S.activeSessionId===sid){syncSendBtn();renderStory(isMiddle);}
+      if(S.activeSessionId===sid){syncSendBtn();renderStory(isMiddle||!userAtBottom);}
       else toast(`后台窗口【${sess.title}】已生成完毕`);
     }catch(err){
       const userAborted=job.userAborted||ctrl.signal.aborted;
@@ -1771,7 +1812,7 @@ window.StoryBridge=(function(){
       const hasPartial=!!(ns.text&&ns.text.trim());
       if(hasPartial){
         const out=procStoryOutput(ns.text,sess,triggeredCards);
-        ns.text=out.text;ns.charCards=out.charCards;ns.statusCard=stCardOn?out.statusCard:null;ns.choices=out.choices;ns.interrupted=true;tm.content=out.text;
+        ns.text=out.text;ns.charCards=out.charCards;ns.statusCard=stCardOn?out.statusCard:null;ns.choices=chOn?out.choices:[];ns.interrupted=true;tm.content=out.text;
         saveState(true);
         if(S.activeSessionId===sid){syncSendBtn();renderStory(true);}
         toast(userAborted?'已暂停，已保留当前内容':`【${sess.title}】连接中断，可点「一键续写」继续`);
@@ -2339,7 +2380,7 @@ window.StoryBridge=(function(){
       const wasActive=callEl.classList.contains('active'),dur=`${String(Math.floor(cSec/60)).padStart(2,'0')}:${String(cSec%60).padStart(2,'0')}`;
       stopTts();if(rec){try{rec.stop();}catch(e){}rec=null;}if(cTimer){clearInterval(cTimer);cTimer=null;}
       c.querySelector('#cAv').classList.remove('spk');callEl.classList.remove('active');
-      if(wasActive&&cur){S.chats[cur.id]=S.chats[cur.id]||[];S.chats[cur.id].push({isCallEnd:true,text:`语音通话已结束（时长 ${dur}）`,ts:Date.now()});cur.last=`[通话已结束 ${dur}]`;saveState(true);drawMsgs();}
+            if(wasActive&&cur){S.chats[cur.id]=S.chats[cur.id]||[];S.chats[cur.id].push({isCallEnd:true,text:`语音通话已结束（时长 ${dur}）`,ts:Date.now()});cur.last=`[通话已结束 ${dur}]`;saveState(true);drawMsgs();}
     }
     callCleanup=endCall;
     async function startCall(incomingText){
