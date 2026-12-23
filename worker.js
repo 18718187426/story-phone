@@ -24,6 +24,10 @@ function b64uToBuf(str) {
   return out;
 }
 
+function cleanWxText(t) {
+  return String(t || '').replace(/（[\s\S]*?）/g, '').replace(/\([\s\S]*?\)/g, '').replace(/\*[^*]*\*/g, '').replace(/[「」『』]/g, '').replace(/\s+/g, ' ').trim();
+}
+
 async function getVapidKeys(env) {
   let saved = await env.KV.get('sys:vapid', 'json');
   if (saved && saved.pub && saved.privJwk) return saved;
@@ -193,18 +197,20 @@ async function generateAndPushForUser(env, uid, cfg) {
   }
   const ct = cfg.contacts[Math.floor(Math.random() * cfg.contacts.length)];
   const ownerName = cfg.ownerName || '你';
-  const sysParts = [];
+  const sysParts = [
+    '【最高优先级·微信格式铁律】：你现在是在手机微信上给对方发文字消息！严禁出现任何旁白、环境描写、动作/心理描写、括号（）以及引号「」『』！直接输出1~2句自然日常中文微信口语，字数15~55字。'
+  ];
   if (cfg.storySummary) sysParts.push(`【主剧情背景】：\n${cfg.storySummary}`);
   if (ct.prompt) sysParts.push(`【你的角色设定】：\n${ct.prompt}`);
-  sysParts.push(`你正在用手机微信主动给「${ownerName}」发一条简短自然的日常中文微信（15~55字），符合你的人设，不要加旁白、不要加动作描写、不要加引号，直接输出微信文字本身。`);
 
   const msgs = [{ role: 'system', content: sysParts.join('\n\n') }];
   (ct.recentMsgs || []).slice(-6).forEach(m => {
     if (m && m.content) msgs.push({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content) });
   });
-  msgs.push({ role: 'user', content: '（此刻你突然想起对方，请主动发一条微信问候或搭话）' });
+  msgs.push({ role: 'user', content: `（此刻你突然想起${ownerName}，请主动发一条微信问候或搭话，严禁旁白和括号）` });
 
-  const reply = await callSimpleLLM(cfg.api, msgs, 0.95);
+  const raw = await callSimpleLLM(cfg.api, msgs, 0.95);
+  const reply = cleanWxText(raw) || raw.trim();
   const msgObj = {
     id: 'pm_' + Date.now() + '_' + Math.floor(Math.random() * 999),
     cid: ct.id,
@@ -385,7 +391,7 @@ export default {
           const r = await sendWebPush(env, sub, {
             title: String(body.title || '联动手机提醒').slice(0, 50),
             body: String(body.body || '').slice(0, 160),
-            cid: ''
+            cid: String(body.cid || '')
           });
           return jsonRes({ ok: !r.expired, expired: !!r.expired });
         }
@@ -430,6 +436,50 @@ export default {
           return jsonRes({ ok: true });
         }
 
+        if (p === '/api/push/wechat_reply') {
+          const jobId = String(body.jobId || ('wx_' + Date.now())).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+          const jKey = `sj:${uid}:${jobId}`;
+          await env.KV.put(jKey, JSON.stringify({ status: 'running', ts: Date.now() }), { expirationTtl: 1800 });
+
+          ctx.waitUntil((async () => {
+            try {
+              const apiCfg = body.api || exist?.api;
+              const raw = await callSimpleLLM(apiCfg, body.messages || [], 0.9);
+              const isVoice = !!body.isVoice;
+              const parts = raw.split('|||').map(s => isVoice ? s.trim() : cleanWxText(s)).filter(Boolean).slice(0, 3);
+              const list = parts.length ? parts : [isVoice ? raw.trim() : (cleanWxText(raw) || raw.trim())];
+              const now = Date.now();
+              const msgObjs = list.map((tx, idx) => ({
+                id: `${jobId}_${idx}`,
+                cid: String(body.cid || ''),
+                fromName: String(body.fromName || '好友'),
+                text: tx,
+                isVoiceReply: isVoice,
+                voiceLang: String(body.voiceLang || 'zh'),
+                ts: now + idx
+              }));
+
+              const qKey = 'q:' + uid;
+              const queue = (await env.KV.get(qKey, 'json')) || [];
+              queue.push(...msgObjs);
+              await env.KV.put(qKey, JSON.stringify(queue.slice(-50)));
+              await env.KV.put(jKey, JSON.stringify({ status: 'done', messages: msgObjs, ts: Date.now() }), { expirationTtl: 1800 });
+
+              if (exist?.subscription && exist?.enabled) {
+                await sendWebPush(env, exist.subscription, {
+                  title: String(body.fromName || '微信新消息'),
+                  body: list.join(' '),
+                  cid: String(body.cid || '')
+                }).catch(() => {});
+              }
+            } catch (err) {
+              await env.KV.put(jKey, JSON.stringify({ status: 'error', error: err.message || '云端回复失败', ts: Date.now() }), { expirationTtl: 1800 });
+            }
+          })());
+
+          return jsonRes({ ok: true, jobId });
+        }
+
         if (p === '/api/push/story_run') {
           const jobId = String(body.jobId || ('sj_' + Date.now())).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
           const jKey = `sj:${uid}:${jobId}`;
@@ -456,12 +506,22 @@ export default {
                 : (d?.choices?.[0]?.message?.content || '');
               if (!text) throw new Error('模型返回为空');
               await env.KV.put(jKey, JSON.stringify({ status: 'done', text, ts: Date.now() }), { expirationTtl: 3600 });
+
               if (exist?.subscription && exist?.enabled) {
-                await sendWebPush(env, exist.subscription, {
-                  title: '剧情回复已生成',
-                  body: `【${String(body.sessionTitle || '剧情窗口').slice(0, 20)}】已写好，点击回来看。`,
-                  cid: ''
-                }).catch(() => {});
+                const pm = text.match(/<phone_msg\s+from=["']([^"']+)["']>([\s\S]*?)<\/phone_msg>/i);
+                if (pm) {
+                  await sendWebPush(env, exist.subscription, {
+                    title: pm[1].trim(),
+                    body: cleanWxText(pm[2]) || pm[2].trim(),
+                    cid: ''
+                  }).catch(() => {});
+                } else {
+                  await sendWebPush(env, exist.subscription, {
+                    title: '剧情回复已生成',
+                    body: `【${String(body.sessionTitle || '剧情窗口').slice(0, 20)}】已写好，点击回来看。`,
+                    cid: ''
+                  }).catch(() => {});
+                }
               }
             } catch (err) {
               await env.KV.put(jKey, JSON.stringify({ status: 'error', error: err.message || '云端生成失败', ts: Date.now() }), { expirationTtl: 3600 });

@@ -19,7 +19,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     book:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
     card:'<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><line x1="13" y1="10" x2="19" y2="10"/><line x1="13" y1="14" x2="17" y2="14"/>',
     palette:'<circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><circle cx="12" cy="15" r="1"/>',
-    chevron:'<polyline points="9 18 15 12 9 6"/>',    up:'<polyline points="18 15 12 9 6 15"/>',
+    chevron:'<polyline points="9 18 15 12 9 6"/>',
+    up:'<polyline points="18 15 12 9 6 15"/>',
     chat:'<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
     forum:'<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>',
     star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
@@ -313,6 +314,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   const mcpConfirmQueue=[];let mcpSecCur=null;
   const ttsPlayer=new Audio();let lastAudioUrl='',lastAudioText='';
   $('storyInput').value='';
+
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.addEventListener('message',e=>{
+      if(e.data&&(e.data.type==='PUSH_PULL_NOW'||e.data.type==='PUSH_OPEN_WECHAT')){
+        setTimeout(()=>{if(wcCtx){if(wcCtx.getActiveId())wcCtx.renderMessages();else wcCtx.renderChats();}},750);
+      }
+    });
+  }
 
   const estTokens=str=>{const s=String(str||'');if(!s)return 0;let cjk=0,oth=0;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);if((c>=0x4E00&&c<=0x9FFF)||(c>=0x3000&&c<=0x30FF)||(c>=0xFF00&&c<=0xFFEF))cjk++;else oth++;}return Math.ceil(cjk*1.15+oth*0.35);};
   const fmtNum=n=>n>=1000000?(n/1000000).toFixed(2)+'M':(n>=10000?(n/1000).toFixed(1)+'k':Number(n||0).toLocaleString());
@@ -765,7 +774,7 @@ window.StoryBridge=(function(){
     return JSON.parse(txt);
   }
 
-  function executeMcpCalls(calls,sess){
+  function executeMcpCalls(calls,sess,fromCloud){
     if(!calls.length)return;
     const isPh=sess&&sess.id===S.phoneLinkedSessionId,logs=[];
     calls.forEach(({name,args})=>{
@@ -827,8 +836,8 @@ window.StoryBridge=(function(){
           }
         });
       }else if(isPh&&S.mcp.builtin?.[name]){
-        if(name==='send_wechat_msg'){const ct=findOrCreateCt(args.from||args.name||'未知'),tx=cleanWxText(args.text||args.msg||'');if(ct&&tx){S.chats[ct.id]=S.chats[ct.id]||[];S.chats[ct.id].push({from:'them',text:tx,ts:Date.now()});ct.last=tx;S.story.unreadPhone++;updatePhoneUnread();showWxBanner(ct,tx,false);logs.push(`微信(${ct.name.split(' ')[0]})`);}}
-        else if(name==='make_voice_call'){const ct=findOrCreateCt(args.from||args.name||'未知'),tx=String(args.text||'喂？').trim();if(ct){showIncomingCall(ct,tx);logs.push(`来电(${ct.name.split(' ')[0]})`);}}
+        if(name==='send_wechat_msg'){const ct=findOrCreateCt(args.from||args.name||'未知'),tx=cleanWxText(args.text||args.msg||'');if(ct&&tx){S.chats[ct.id]=S.chats[ct.id]||[];S.chats[ct.id].push({from:'them',text:tx,ts:Date.now()});ct.last=tx;S.story.unreadPhone++;updatePhoneUnread();showWxBanner(ct,tx,false);if(!fromCloud&&window.StoryPush&&window.StoryPush.isPushEnabled())window.StoryPush.notifyNow(ct.name,tx,ct.id).catch(()=>{});logs.push(`微信(${ct.name.split(' ')[0]})`);}}
+        else if(name==='make_voice_call'){const ct=findOrCreateCt(args.from||args.name||'未知'),tx=String(args.text||'喂？').trim();if(ct){showIncomingCall(ct,tx);if(!fromCloud&&window.StoryPush&&window.StoryPush.isPushEnabled())window.StoryPush.notifyNow(`${ct.name} · 语音来电`,tx,ct.id).catch(()=>{});logs.push(`来电(${ct.name.split(' ')[0]})`);}}
         else if(name==='post_moment'){const au=String(args.author||args.from||'好友').trim(),tx=String(args.text||args.content||'').trim();if(tx){S.moments.unshift({id:Date.now()+Math.floor(Math.random()*99),author:au,av:au.slice(0,1),isUser:false,time:'刚刚',text:tx,likes:1,liked:false,cmts:[]});logs.push(`朋友圈(${au})`);}}
         else if(name==='add_todo'){const tx=String(args.text||args.content||'').trim();if(tx){S.todos.unshift({id:Date.now()+Math.floor(Math.random()*99),text:tx,done:false});logs.push('备忘录');}}
         else if(name==='wallet_transfer'){const amt=Number(args.amount)||0,tt=String(args.title||args.note||'剧情转账').trim();if(amt!==0){S.wallet.bal+=amt;S.wallet.tx.unshift({t:tt,a:amt,time:'刚刚'});logs.push(`财富支付(${amt>0?'+':''}${amt})`);}}
@@ -1108,7 +1117,7 @@ window.StoryBridge=(function(){
     return out;
   }
 
-  function procStoryOutput(raw,sess,triggeredCards){
+  function procStoryOutput(raw,sess,triggeredCards,fromCloud){
     let d=String(raw||''),msgTr=null,callTr=null,ok=sess&&sess.id===S.phoneLinkedSessionId,cards=[],memAdded=0,mcpCalls=[];
     const activeStats=getActiveStatsForSess(sess);
     d=d.replace(/<phone_msg\s+from=["']([^"']+)["']>([\s\S]*?)<\/phone_msg>/gi,(_,f,bd)=>{if(!ok)return '';const ct=findOrCreateCt(f),t=cleanWxText(bd);if(ct&&t){S.chats[ct.id]=S.chats[ct.id]||[];S.chats[ct.id].push({from:'them',text:t,ts:Date.now()});ct.last=t;S.story.unreadPhone++;msgTr={ct,t};}return '';});
@@ -1141,10 +1150,16 @@ window.StoryBridge=(function(){
         if(ks.some(kw=>kw&&d.includes(kw))){const sv=sess.charStats[k.name];finalCards.push({name:k.name,role:sv?.role||'',stats:sv?.stats||{},thought:sv?.thought||'（本轮未单独输出心声）'});}
       }
     });
-    if(mcpCalls.length)executeMcpCalls(mcpCalls,sess);
+    if(mcpCalls.length)executeMcpCalls(mcpCalls,sess,fromCloud);
     if(memAdded>0)toast(`已自动收录 ${memAdded} 条角色记忆`);
-    if(callTr)showIncomingCall(callTr.ct,callTr.t);
-    else if(msgTr){updatePhoneUnread();showWxBanner(msgTr.ct,msgTr.t,false);}
+    if(callTr){
+      showIncomingCall(callTr.ct,callTr.t);
+      if(!fromCloud&&window.StoryPush&&window.StoryPush.isPushEnabled())window.StoryPush.notifyNow(`${callTr.ct.name} · 语音来电`,callTr.t,callTr.ct.id).catch(()=>{});
+    }else if(msgTr){
+      updatePhoneUnread();
+      showWxBanner(msgTr.ct,msgTr.t,false);
+      if(!fromCloud&&window.StoryPush&&window.StoryPush.isPushEnabled())window.StoryPush.notifyNow(msgTr.ct.name,msgTr.t,msgTr.ct.id).catch(()=>{});
+    }
     return{text:d.trim(),charCards:finalCards,statusCard:metaOut.statusCard,choices:metaOut.choices};
   }
 
@@ -1826,7 +1841,7 @@ window.StoryBridge=(function(){
           ns.text=prefixText+appended;
         }
       }
-      const out=procStoryOutput(ns.text,sess,triggeredCards);
+      const out=procStoryOutput(ns.text,sess,triggeredCards,useCloud);
       ns.text=out.text;ns.charCards=out.charCards;ns.statusCard=stCardOn?out.statusCard:null;ns.choices=chOn?out.choices:[];ns.generating=false;ns.interrupted=false;tm.content=out.text;
       if(isPh)sess.lastSyncTs=Date.now();
       delete runningGens[sid];updateWakeLock();saveState(true);
@@ -1837,7 +1852,7 @@ window.StoryBridge=(function(){
       delete runningGens[sid];updateWakeLock();ns.generating=false;
       const hasPartial=!!(ns.text&&ns.text.trim());
       if(hasPartial){
-        const out=procStoryOutput(ns.text,sess,triggeredCards);
+        const out=procStoryOutput(ns.text,sess,triggeredCards,useCloud);
         ns.text=out.text;ns.charCards=out.charCards;ns.statusCard=stCardOn?out.statusCard:null;ns.choices=chOn?out.choices:[];ns.interrupted=true;tm.content=out.text;
         saveState(true);
         if(S.activeSessionId===sid){syncSendBtn();renderStory(true);}
@@ -1911,6 +1926,7 @@ window.StoryBridge=(function(){
   function startProactiveLoop(){
     if(proTimer)clearInterval(proTimer);
     proTimer=setInterval(async()=>{
+      if(window.StoryPush&&window.StoryPush.isPushEnabled())return;
       const pool=(S.contacts||[]).filter(ct=>ct.proactive);
       if(!pool.length||!S.api.enabled||!S.api.key.trim())return;
       const ct=pool[Math.floor(Math.random()*pool.length)];
@@ -2035,7 +2051,7 @@ window.StoryBridge=(function(){
     c.querySelector('#vr').oninput=e=>{S.set.vol=e.target.value;c.querySelector('#vv').textContent=e.target.value+'%';saveState();};
     c.querySelector('#goApi').onclick=()=>rApi(c);
   }
-  function rApi(c){
+    function rApi(c){
     $('wTitle').textContent='手机 API 与音色';
     c.innerHTML=`<div style="padding:14px;"><div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:6px;">一、手机独立对话 API</div><div class="card" style="display:flex;justify-content:space-between;"><span>启用手机 API</span><input type="checkbox" id="aEn" ${S.api.enabled?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div><div class="card"><div class="ctitle">API Key</div><input class="inp" type="password" id="aKey" value="${S.api.key}"></div><div class="card"><div class="ctitle">Base Url / 路径</div><div style="display:grid;grid-template-columns:1.5fr 1fr;gap:6px;"><input class="inp" id="aBase" value="${S.api.base}"><input class="inp" id="aPath" value="${S.api.path}"></div></div><div class="card"><div class="ctitle"><span>模型</span><span style="color:var(--gold);cursor:pointer;font-size:11px;" id="aFetch">拉取模型</span></div><select class="sel" id="aMod" style="margin-bottom:6px;">${S.api.models.map(m=>`<option value="${m}" ${m===S.api.model?'selected':''}>${m}</option>`).join('')}</select><div style="display:flex;gap:6px;"><input class="inp" id="aMan" placeholder="手填模型名..." style="padding:7px;font-size:12px;"><button class="bmini" id="aManB">用</button></div></div><button class="bmini" id="aTest" style="width:100%;padding:9px;margin-bottom:14px;">测试连通性</button><div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:6px;">二、MiniMax 语音 API（支持中文 / 粤语 / 英文 / 日文）</div><div class="card" style="display:flex;justify-content:space-between;"><span>启用 MiniMax</span><input type="checkbox" id="mEn" ${S.mm.enabled?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div><div class="card"><div class="ctitle">MiniMax API Key</div><input class="inp" type="password" id="mKey" value="${S.mm.key}"></div><div class="card"><div class="ctitle">Group ID (可选)</div><input class="inp" id="mGrp" value="${S.mm.group}"></div><div class="card"><div class="ctitle"><span>地址</span><span><span class="bmini" id="mCn">国内</span> <span class="bmini" id="mIo">海外</span></span></div><input class="inp" id="mUrl" value="${S.mm.url}"></div><div class="card"><div class="ctitle"><span>模型 / 默认 Voice ID</span><span class="bmini" id="m26">切2.6-hd</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><input class="inp" id="mMod" value="${S.mm.model}"><input class="inp" id="mVid" value="${S.mm.voice}"></div></div><div class="card" style="display:flex;justify-content:space-between;"><span>本地语音兜底</span><input type="checkbox" id="mFb" ${S.mm.fallback?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div><div class="card"><div class="ctitle">好友专属 Voice ID</div>${S.contacts.map(ct=>`<div style="display:flex;gap:6px;margin-bottom:6px;align-items:center;"><span style="width:72px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${ct.name.split(' ')[0]}</span><input class="inp ctv" data-cid="${ct.id}" value="${ct.voice||''}" style="padding:6px;font-size:12px;flex:1;"><button class="bmini ctt" data-cid="${ct.id}">${ic('play',12)}</button></div>`).join('')||'<div style="font-size:11px;color:var(--sub);">暂无好友</div>'}</div><button class="btn" id="aSav">保存手机配置</button></div>`;
     const sv=()=>{S.api.enabled=c.querySelector('#aEn').checked;S.api.key=c.querySelector('#aKey').value.trim();S.api.base=c.querySelector('#aBase').value.trim().replace(/\/+$/,'');S.api.path=c.querySelector('#aPath').value.trim();S.api.model=c.querySelector('#aMod').value;S.mm.enabled=c.querySelector('#mEn').checked;S.mm.key=c.querySelector('#mKey').value.trim();S.mm.group=c.querySelector('#mGrp').value.trim();S.mm.url=c.querySelector('#mUrl').value.trim();S.mm.model=c.querySelector('#mMod').value.trim();S.mm.voice=c.querySelector('#mVid').value.trim();S.mm.fallback=c.querySelector('#mFb').checked;c.querySelectorAll('.ctv').forEach(el=>{const ct=S.contacts.find(x=>x.id===el.dataset.cid);if(ct)ct.voice=el.value.trim();});saveState(true);};
@@ -2272,12 +2288,38 @@ window.StoryBridge=(function(){
       cur.last=extraObj?.isSticker?'[表情包]':(extraObj?.isGift?(extraObj.giftType==='ask'?'[索取] ':'[赠送] ')+extraObj.giftName:(isV?`[语音] ${tx}`:(img?(tx?`[图片] ${tx}`:'[图片]'):tx)));
       saveState(true);drawMsgs();
       const tC=cur,vr=!!tC.voiceReply,vl=tC.voiceLang||'zh',lm=getLangMeta(vl),{hist,ctxNote}=buildHist(tC.id,16);
+      const modePrompt=vr
+        ?`你正在给${S.owner.name}发微信【语音消息】。\n【语音语言铁律】：${lm.rule}\n可以连续发1~2条短语音，用 ||| 分隔，不要序号。`
+        :`【最高优先级·微信格式铁律】：你正在与${S.owner.name}进行【手机微信文字聊天】，完全覆盖世界书里的小说叙事规则！严禁出现任何旁白、环境描写、动作/心理描写、括号（）以及引号「」『』！像真人发微信一样直接输出 1~3 条简短自然中文口语，用 ||| 分隔，不要序号。`;
+      const fullSys=`${modePrompt}\n${ctxNote}\n${getContactCardPrompt(tC)}`;
+      const useWxCloud=!!(window.StoryPush&&window.StoryPush.isPushEnabled()&&S.api.enabled&&S.api.key.trim());
+      if(useWxCloud){
+        toast(vr?`云端生成${lm.label}语音中（可切后台或锁屏）...`:'对方正在输入（可切后台或锁屏）...');
+        try{
+          const payloadMsgs=buildMessages(fullSys,hist,tx,getPhoneSess());
+          const resMsgs=await window.StoryPush.sendWechatCloud({
+            cid:tC.id,fromName:tC.name,messages:payloadMsgs,
+            api:{base:S.api.base,path:S.api.path,key:S.api.key,model:S.api.model},
+            isVoice:vr,voiceLang:vl
+          });
+          resMsgs.forEach((item,i)=>setTimeout(()=>{
+            if(!item||!item.text)return;
+            S.chats[tC.id]=S.chats[tC.id]||[];
+            if(S.chats[tC.id].some(m=>m.pushId&&m.pushId===item.id))return;
+            S.chats[tC.id].push({from:'them',text:item.text,isVoiceReply:!!item.isVoiceReply,voiceLang:item.voiceLang||vl,ts:item.ts||Date.now(),pushId:item.id});
+            tC.last=(item.isVoiceReply?'[语音] ':'')+stripParen(item.text);
+            saveState(true);
+            if(cur&&cur.id===tC.id)drawMsgs();else drawChats();
+          },i*550));
+          return;
+        }catch(e){
+          if(document.visibilityState==='visible')alertBox('云端回复失败',e.message);
+          return;
+        }
+      }
       toast(vr?`正在生成${lm.label}语音回复...`:'请求手机模型...');
       try{
-        const modePrompt=vr
-          ?`你正在给${S.owner.name}发微信【语音消息】。\n【语音语言铁律】：${lm.rule}\n可以连续发1~2条短语音，用 ||| 分隔，不要序号。`
-          :`【最高优先级·微信格式铁律】：你正在与${S.owner.name}进行【手机微信文字聊天】，完全覆盖世界书里的小说叙事规则！严禁出现任何旁白、环境描写、动作/心理描写、括号（）以及引号「」『』！像真人发微信一样直接输出 1~3 条简短自然中文口语，用 ||| 分隔，不要序号。`;
-        const raw=await callPhoneLLM(`${modePrompt}\n${ctxNote}\n${getContactCardPrompt(tC)}`,hist,tx);
+        const raw=await callPhoneLLM(fullSys,hist,tx);
         raw.split('|||').map(s=>vr?s.trim():cleanWxText(s)).filter(Boolean).slice(0,3).forEach((p,i)=>setTimeout(()=>{S.chats[tC.id].push({from:'them',text:p,isVoiceReply:vr,voiceLang:vl,ts:Date.now()});tC.last=(vr?'[语音] ':'')+stripParen(p);saveState(true);if(cur&&cur.id===tC.id)drawMsgs();else drawChats();},i*650));
       }catch(e){alertBox('回复失败',e.message);}
     }

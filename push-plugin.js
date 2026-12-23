@@ -108,8 +108,8 @@
             }
             S.chats[ct.id]=S.chats[ct.id]||[];
             if(S.chats[ct.id].some(m=>m.pushId&&m.pushId===item.id))return;
-            S.chats[ct.id].push({from:'them',text:item.text,ts:item.ts||Date.now(),pushId:item.id});
-            ct.last=item.text;
+            S.chats[ct.id].push({from:'them',text:item.text,isVoiceReply:!!item.isVoiceReply,voiceLang:item.voiceLang||ct.voiceLang||'zh',ts:item.ts||Date.now(),pushId:item.id});
+            ct.last=(item.isVoiceReply?'[语音] ':'')+item.text;
             S.story.unreadPhone=(S.story.unreadPhone||0)+1;
             added++;
           });
@@ -198,7 +198,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <div>
               <b style="color:${cfg.enabled?'#389e0d':'var(--gold)'};">${cfg.enabled?'云端推送运行中（全存档共用）':'云端推送未开启'}</b>
-              <div style="font-size:11px;color:var(--sub);margin-top:2px;">锁屏/切后台收微信内容弹窗、自定义软件惊喜提醒</div>
+              <div style="font-size:11px;color:var(--sub);margin-top:2px;">锁屏/切后台收微信回复、主动消息与惊喜提醒</div>
             </div>
             <span class="sess-badge ${cfg.enabled?'ph':'cur'}">${cfg.enabled?'已开启':'未开启'}</span>
           </div>
@@ -220,7 +220,7 @@
         <div class="card">
           <div class="ctitle"><b>微信主动推送频率与免打扰</b></div>
           <div style="margin-bottom:9px;">
-            <div style="font-size:11.5px;color:var(--sub);margin-bottom:4px;">最短间隔（超过该时间后云端自动抽签发消息）</div>
+            <div style="font-size:11.5px;color:var(--sub);margin-bottom:4px;">最短间隔（超过该时间后云端每5分钟巡检触发）</div>
             <select class="sel" id="ppInt">
               ${[15,30,45,60,90,120,180].map(m=>`<option value="${m}" ${Number(cfg.intervalMin)===m?'selected':''}>每 ${m} 分钟</option>`).join('')}
             </select>
@@ -304,7 +304,6 @@
       };
     }
 
-    /* === 挂到「后台全局设置」里（所有存档统一入口） === */
     if(App.onBackendHub){
       App.onBackendHub(addItem=>{
         const statusText=cfg.enabled?(cfg.storyCloud?'推送+代跑开':'推送已开'):(cfg.storyCloud?'仅代跑开':'未开启');
@@ -312,9 +311,38 @@
       });
     }
 
-    /* === 暴露云端接口给 app.js（主剧情后台代跑 + StoryBridge 自定义软件惊喜弹窗） === */
     window.StoryPush={
+      isPushEnabled:()=>!!cfg.enabled,
       isStoryCloudEnabled:()=>!!cfg.storyCloud,
+      async sendWechatCloud({cid,fromName,messages,api,isVoice,voiceLang}){
+        const jobId='wx_'+Date.now()+'_'+Math.floor(Math.random()*999);
+        const r=await fetch('/api/push/wechat_reply',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({uid:auth.uid,token:auth.token,jobId,cid,fromName,messages,api,isVoice:!!isVoice,voiceLang:voiceLang||'zh'})
+        });
+        const d=await r.json();
+        if(!r.ok||!d.ok)throw new Error(d.error||'云端微信请求失败');
+
+        const deadline=Date.now()+90000;
+        while(Date.now()<deadline){
+          await new Promise(res=>setTimeout(res,1500));
+          try{
+            const pr=await fetch('/api/push/story_poll',{
+              method:'POST',
+              headers:{'Content-Type':'application/json'},
+              body:JSON.stringify({uid:auth.uid,token:auth.token,jobId,ack:true})
+            });
+            if(!pr.ok)continue;
+            const pd=await pr.json();
+            if(pd.status==='done')return pd.messages||[];
+            if(pd.status==='error')throw new Error(pd.error||'云端回复失败');
+          }catch(err){
+            if(err.message&&err.message.includes('云端'))throw err;
+          }
+        }
+        throw new Error('云端回复超时');
+      },
       async runStoryCloud({url,headers,bodyObj,isClaude,sessionTitle,signal}){
         const jobId='sj_'+Date.now()+'_'+Math.floor(Math.random()*999);
         const submitBody={...bodyObj,stream:false};
@@ -347,16 +375,17 @@
         }
         throw new Error('云端等待超时，请重试');
       },
-      async notifyNow(title,body){
+      async notifyNow(title,body,cid){
+        if(!cfg.enabled)return;
         const reg=await ensureSW();
         const sub=reg&&reg.pushManager?await reg.pushManager.getSubscription():null;
         const r=await fetch('/api/push/notify',{
           method:'POST',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({uid:auth.uid,token:auth.token,subscription:sub?sub.toJSON():null,title,body})
+          body:JSON.stringify({uid:auth.uid,token:auth.token,subscription:sub?sub.toJSON():null,title,body,cid:cid||''})
         });
         const d=await r.json();
-        if(!d.ok)throw new Error(d.error||'请先在后台全局设置开启云端锁屏推送');
+        if(!d.ok)throw new Error(d.error||'发送通知失败');
         return d;
       },
       async scheduleEvent(opts){
