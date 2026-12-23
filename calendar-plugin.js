@@ -1,5 +1,5 @@
 (function(){
-  const CAL_DB='StoryPhoneCalDB',CAL_STORE='kv',CFG_KEY='cal_cfg_v1',API_KEY='cal_api_v1';
+  const CAL_DB='StoryPhoneCalDB',CAL_STORE='kv',CFG_KEY='cal_cfg_v1',API_KEY='cal_api_v1',AUTH_KEY='story_push_auth_v1';
 
   const calDB={
     open(){
@@ -30,6 +30,14 @@
       }catch(_){}
     }
   };
+
+  function getDeviceAuth(){
+    try{const d=JSON.parse(localStorage.getItem(AUTH_KEY)||'null');if(d&&d.uid&&d.token)return d;}catch(_){}
+    const rnd=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');};
+    const d={uid:'u_'+rnd(8),token:rnd(16)};
+    try{localStorage.setItem(AUTH_KEY,JSON.stringify(d));}catch(_){}
+    return d;
+  }
 
   const VISUAL_PRESETS={
     auto:'根据节日氛围与角色性格，自主设计最契合的 3D 粒子/星光交互场景与可点击核心元素。',
@@ -83,12 +91,13 @@
   async function initCalendarPlugin(){
     const App=window.StoryApp;
     if(!App)return;
-    const {ic,escHtml,toast,alertBox,confirmBox,openFormModal}=App.ui;
+    const {escHtml,toast,alertBox,confirmBox,openFormModal}=App.ui;
 
     let calData=await calDB.get(CFG_KEY);
-    if(!calData||typeof calData!=='object')calData={events:DEFAULT_EVENTS(),gifts:[]};
+    if(!calData||typeof calData!=='object')calData={events:DEFAULT_EVENTS(),gifts:[],pendingJobs:[]};
     if(!Array.isArray(calData.events))calData.events=DEFAULT_EVENTS();
     if(!Array.isArray(calData.gifts))calData.gifts=[];
+    if(!Array.isArray(calData.pendingJobs))calData.pendingJobs=[];
 
     let calApi=await calDB.get(API_KEY);
     if(!calApi||typeof calApi!=='object')calApi=DEFAULT_API();
@@ -96,7 +105,7 @@
 
     const saveCal=()=>calDB.put(CFG_KEY,calData);
     const saveApi=()=>calDB.put(API_KEY,calApi);
-    let genBusy=false;
+    let activeRenderCal=null,pollTimer=null,pollingNow=false;
 
     function getActivePhoneSess(){
       const S=App.getState();
@@ -126,7 +135,7 @@
       return pool.length?[pool[0]]:[];
     }
 
-    async function callCalendarLLM(sysPrompt,userPrompt){
+    function getCalendarRequestSpec(sysPrompt,userPrompt){
       const S=App.getState(),sess=getActivePhoneSess();
       let vendor=calApi.vendor||'openai',base=calApi.base,path=calApi.path,key=calApi.key,model=calApi.model;
       if(calApi.useStoryApi){
@@ -143,12 +152,7 @@
       const bodyObj=isClaude
         ?{model,max_tokens:8192,system:sysPrompt,messages:[{role:'user',content:userPrompt}],temperature:0.85,stream:false}
         :{model,messages:[{role:'system',content:sysPrompt},{role:'user',content:userPrompt}],temperature:0.85,stream:false};
-      const r=await fetch(url,{method:'POST',headers,body:JSON.stringify(bodyObj)});
-      if(!r.ok){const tx=await r.text().catch(()=>'');throw new Error(`HTTP ${r.status}: ${tx.slice(0,140)}`);}
-      const d=await r.json();
-      const out=isClaude?(d?.content?.map(x=>x.text||'').join('')||''):(d?.choices?.[0]?.message?.content||'');
-      if(!out)throw new Error('模型返回为空');
-      return out;
+      return{url,headers,bodyObj,isClaude};
     }
 
     function buildSurprisePrompts(ev,card){
@@ -185,76 +189,209 @@ ${visualGuide}
       return{sysPrompt,userPrompt};
     }
 
+    function syncCustomIconDom(appObj,remove){
+      const g1=document.getElementById('g1');
+      if(!g1)return;
+      const old=g1.querySelector(`.app[data-id="${CSS.escape(appObj.id)}"]`);
+      if(remove){if(old)old.remove();return;}
+      if(old){
+        const icEl=old.querySelector('.aicon span'),tEl=old.querySelector('.atitle');
+        if(icEl)icEl.textContent=appObj.icon||appObj.name.slice(0,1);
+        if(tEl)tEl.textContent=appObj.name;
+        return;
+      }
+      const el=document.createElement('div');
+      el.className='app';
+      el.dataset.id=appObj.id;
+      el.dataset.custom='1';
+      el.innerHTML=`<div class="aicon custom-app"><span style="font-size:16px;font-weight:700;">${escHtml(appObj.icon||appObj.name.slice(0,1))}</span></div><span class="atitle">${escHtml(appObj.name)}</span>`;
+      g1.appendChild(el);
+    }
+
     function installGiftToPhone(gift){
       const S=App.getState();
       const appId='gift_'+gift.id.replace(/[^a-zA-Z0-9_]/g,'').slice(-18);
       const shortName=`${gift.evTitle}`.slice(0,6);
       const iconChar=gift.charName.slice(0,1)||'礼';
-      const exist=S.customApps.find(a=>a.id===appId);
-      if(exist){exist.name=shortName;exist.icon=iconChar;exist.html=gift.html;exist.updatedAt=Date.now();}
-      else S.customApps.push({id:appId,name:shortName,icon:iconChar,html:gift.html,updatedAt:Date.now()});
+      let appObj=S.customApps.find(a=>a.id===appId);
+      if(appObj){appObj.name=shortName;appObj.icon=iconChar;appObj.html=gift.html;appObj.updatedAt=Date.now();}
+      else{appObj={id:appId,name:shortName,icon:iconChar,html:gift.html,updatedAt:Date.now()};S.customApps.push(appObj);}
       gift.installedAppId=appId;
       App.saveState(true);
       saveCal();
+      syncCustomIconDom(appObj,false);
       injectCalDesktopIcon();
     }
 
     function removeGiftFromPhone(gift){
       if(!gift.installedAppId)return;
       const S=App.getState();
-      S.customApps=S.customApps.filter(a=>a.id!==gift.installedAppId);
+      const rmId=gift.installedAppId;
+      S.customApps=S.customApps.filter(a=>a.id!==rmId);
       gift.installedAppId='';
       App.saveState(true);
       saveCal();
+      syncCustomIconDom({id:rmId},true);
       injectCalDesktopIcon();
     }
 
+    async function finalizeGiftFromRaw(meta,rawText,silent){
+      const html=extractHtmlFromLLM(rawText);
+      if(!html)throw new Error('模型未返回有效 HTML 代码，请重试');
+      const unlocked=Date.now()>=Number(meta.unlockAt||0);
+      const gift={
+        id:'gf_'+Date.now()+'_'+Math.floor(Math.random()*999),
+        evId:meta.evId,
+        evTitle:meta.evTitle,
+        year:meta.year,
+        charName:meta.charName,
+        unlockAt:Number(meta.unlockAt||Date.now()),
+        unlocked,
+        html,
+        installedAppId:'',
+        createdAt:Date.now()
+      };
+      calData.gifts=calData.gifts.filter(g=>!(g.evId===meta.evId&&g.year===meta.year&&g.charName===meta.charName));
+      calData.gifts.unshift(gift);
+      if(unlocked&&meta.autoInstall!==false)installGiftToPhone(gift);
+      await saveCal();
+
+      if(!unlocked&&window.StoryPush&&window.StoryPush.isPushEnabled()){
+        window.StoryPush.scheduleEvent({
+          id:`cal_${meta.evId}_${meta.year}_${meta.charName.slice(0,4)}`,
+          appId:'calendar',
+          title:`${meta.evTitle} · 特别惊喜`,
+          runAt:Number(meta.unlockAt),
+          mode:'text',
+          body:`${meta.charName}在你的小手机桌面留了一份「${meta.evTitle}」专属礼物，点击查收！`
+        }).catch(()=>{});
+      }
+      if(!silent)toast(unlocked?`【${meta.charName}】的「${meta.evTitle}」惊喜已送达桌面！`:`【${meta.charName}】已悄悄备好惊喜，到点自动拆封`);
+      if(activeRenderCal)activeRenderCal(true);
+      return gift;
+    }
+
+    async function pollPendingJobs(manual){
+      if(pollingNow||!calData.pendingJobs.length)return;
+      pollingNow=true;
+      const auth=getDeviceAuth();
+      let changed=false;
+      try{
+        const jobs=calData.pendingJobs.slice();
+        for(const j of jobs){
+          if(Date.now()-(j.createdAt||0)>3500000){
+            calData.pendingJobs=calData.pendingJobs.filter(x=>x.jobId!==j.jobId);
+            changed=true;
+            continue;
+          }
+          try{
+            const r=await fetch('/api/push/story_poll',{
+              method:'POST',
+              headers:{'Content-Type':'application/json'},
+              body:JSON.stringify({uid:auth.uid,token:auth.token,jobId:j.jobId,ack:true})
+            });
+            if(!r.ok)continue;
+            const d=await r.json();
+            if(d.status==='done'){
+              calData.pendingJobs=calData.pendingJobs.filter(x=>x.jobId!==j.jobId);
+              changed=true;
+              try{
+                await finalizeGiftFromRaw(j,d.text||'',false);
+              }catch(err){
+                alertBox(`【${j.evTitle}】解析失败`,err.message);
+              }
+            }else if(d.status==='error'||d.status==='missing'){
+              calData.pendingJobs=calData.pendingJobs.filter(x=>x.jobId!==j.jobId);
+              changed=true;
+              const msg=d.status==='missing'?'云端任务已超时或过期（若模型太慢，建议在日历 API 换响应更快的模型）':(d.error||'云端生成失败');
+              if(manual||document.visibilityState==='visible')alertBox(`【${j.evTitle}】生成失败`,msg);
+            }
+          }catch(_){}
+        }
+        if(changed){
+          await saveCal();
+          if(activeRenderCal)activeRenderCal();
+        }
+      }finally{
+        pollingNow=false;
+        if(calData.pendingJobs.length)schedulePollLoop();
+        else{clearInterval(pollTimer);pollTimer=null;}
+      }
+    }
+
+    function schedulePollLoop(){
+      if(pollTimer)return;
+      pollTimer=setInterval(()=>pollPendingJobs(false),3000);
+    }
+
     async function generateGiftForEvent(ev,card,year,unlockAtTs,silent){
-      if(genBusy)return null;
-      genBusy=true;
-      if(!silent)toast(`正在让【${card.name}】筹备「${ev.title}」专属动画惊喜...`);
+      const alreadyPending=calData.pendingJobs.some(x=>x.evId===ev.id&&x.charName===card.name);
+      if(alreadyPending){
+        if(!silent)toast('该惊喜正在云端筹备中，请稍候...');
+        return null;
+      }
+      const meta={evId:ev.id,evTitle:ev.title,year,charName:card.name,unlockAt:unlockAtTs,autoInstall:ev.autoInstall!==false};
+      let spec=null;
       try{
         const {sysPrompt,userPrompt}=buildSurprisePrompts(ev,card);
-        const raw=await callCalendarLLM(sysPrompt,userPrompt);
-        const html=extractHtmlFromLLM(raw);
-        if(!html)throw new Error('模型未返回有效 HTML 代码，请重试');
-        const unlocked=Date.now()>=unlockAtTs;
-        const gift={
-          id:'gf_'+Date.now()+'_'+Math.floor(Math.random()*999),
-          evId:ev.id,
-          evTitle:ev.title,
-          year,
-          charName:card.name,
-          unlockAt:unlockAtTs,
-          unlocked,
-          html,
-          installedAppId:'',
-          createdAt:Date.now()
-        };
-        calData.gifts=calData.gifts.filter(g=>!(g.evId===ev.id&&g.year===year&&g.charName===card.name));
-        calData.gifts.unshift(gift);
-        if(unlocked&&ev.autoInstall)installGiftToPhone(gift);
-        await saveCal();
-
-        if(!unlocked&&window.StoryPush&&window.StoryPush.isPushEnabled()){
-          window.StoryPush.scheduleEvent({
-            id:`cal_${ev.id}_${year}_${card.name.slice(0,4)}`,
-            appId:'calendar',
-            title:`${ev.title} · 特别惊喜`,
-            runAt:unlockAtTs,
-            mode:'text',
-            body:`${card.name}在你的小手机桌面留了一份「${ev.title}」专属礼物，点击查收！`
-          }).catch(()=>{});
-        }
-        if(!silent)toast(unlocked?`【${card.name}】的「${ev.title}」惊喜已送达桌面！`:`【${card.name}】已悄悄备好惊喜，将在到点时自动拆封`);
-        return gift;
+        spec=getCalendarRequestSpec(sysPrompt,userPrompt);
       }catch(e){
-        if(!silent)alertBox('惊喜生成失败',e.message);
+        if(!silent)alertBox('配置缺失',e.message);
         return null;
-      }finally{genBusy=false;}
+      }
+
+      const auth=getDeviceAuth();
+      const jobId='cg_'+Date.now()+'_'+Math.floor(Math.random()*999);
+      let cloudSubmitted=false;
+      try{
+        const r=await fetch('/api/push/story_run',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({
+            uid:auth.uid,
+            token:auth.token,
+            jobId,
+            url:spec.url,
+            headers:spec.headers,
+            bodyObj:spec.bodyObj,
+            isClaude:spec.isClaude,
+            sessionTitle:`${ev.title}·${card.name}惊喜`
+          })
+        });
+        const d=await r.json();
+        if(r.ok&&d.ok){
+          cloudSubmitted=true;
+          calData.pendingJobs.unshift({...meta,jobId,createdAt:Date.now()});
+          await saveCal();
+          if(activeRenderCal)activeRenderCal();
+          if(!silent)toast(`已交由云端筹备【${card.name}】的惊喜，可放心切后台或锁屏！`);
+          schedulePollLoop();
+          return null;
+        }
+      }catch(_){}
+
+      if(!cloudSubmitted){
+        if(!silent)toast(`正在本地让【${card.name}】筹备惊喜（请勿清后台）...`);
+        try{
+          const r=await fetch(spec.url,{method:'POST',headers:spec.headers,body:JSON.stringify(spec.bodyObj)});
+          if(!r.ok){const tx=await r.text().catch(()=>'');throw new Error(`HTTP ${r.status}: ${tx.slice(0,140)}`);}
+          const d=await r.json();
+          const out=spec.isClaude?(d?.content?.map(x=>x.text||'').join('')||''):(d?.choices?.[0]?.message?.content||'');
+          if(!out)throw new Error('模型返回为空');
+          return await finalizeGiftFromRaw(meta,out,silent);
+        }catch(e){
+          if(!silent)alertBox('惊喜生成失败',e.message);
+          return null;
+        }
+      }
+      return null;
     }
 
     async function checkScheduleAuto(){
+      if(calData.pendingJobs.length){
+        pollPendingJobs(false);
+        schedulePollLoop();
+      }
       const now=Date.now();
       let unlockedAny=false;
       for(const g of calData.gifts){
@@ -270,7 +407,7 @@ ${visualGuide}
         toast('你有一份日历特别惊喜已拆封，快去小手机桌面查看！');
       }
 
-      if(genBusy)return;
+      if(calData.pendingJobs.length)return;
       for(const ev of calData.events){
         if(!ev.enabled)continue;
         const {ts,year}=getNextTriggerTs(ev,now);
@@ -291,8 +428,10 @@ ${visualGuide}
     function openGiftViewer(gift){
       const win=document.getElementById('win'),wTitle=document.getElementById('wTitle'),wBody=document.getElementById('wBody'),wRight=document.getElementById('wRight');
       if(!win||!wBody)return;
+      activeRenderCal=null;
       wTitle.textContent=`${gift.evTitle} · ${gift.charName}`;
-      wRight.innerHTML='';
+      wRight.innerHTML=`<button class="bmini" id="gvBackCal" style="padding:4px 8px;">日历</button>`;
+      wRight.querySelector('#gvBackCal').onclick=openCalendarApp;
       wBody.classList.add('noscroll');
       wBody.innerHTML=`<iframe style="width:100%;height:100%;border:none;background:#07080d;" sandbox="allow-scripts allow-forms allow-modals allow-same-origin"></iframe>`;
       wBody.querySelector('iframe').srcdoc=gift.html||'';
@@ -419,7 +558,9 @@ ${visualGuide}
         },'保存日程');
       }
 
-      function renderCal(){
+      function renderCal(switchToGift){
+        if(!win.classList.contains('open')||wTitle.textContent!=='纪念日日历')return;
+        if(switchToGift)tab='gift';
         wRight.innerHTML=`<button class="bmini" id="calAddTop" style="padding:4px 9px;">+ 日程</button>`;
         wRight.querySelector('#calAddTop').onclick=()=>openEventForm(null);
 
@@ -445,10 +586,22 @@ ${visualGuide}
           gridCells+=`<div style="height:36px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:10px;font-size:12.5px;${isToday?'background:var(--gold);color:#111;font-weight:700;':''}"><span>${d}</span>${hasEv?`<span style="width:5px;height:5px;border-radius:50%;background:${isToday?'#111':'var(--gold)'};margin-top:1px;"></span>`:''}</div>`;
         }
 
+        const pendingHtml=calData.pendingJobs.length?`<div class="card" style="border-color:rgba(64,169,255,.55);background:rgba(64,169,255,.08);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <b style="color:#40a9ff;font-size:13px;">云端正在筹备惊喜 (${calData.pendingJobs.length})</b>
+            <button class="bmini" id="cpPollNow" style="padding:3px 8px;">查收进度</button>
+          </div>
+          ${calData.pendingJobs.map(j=>`<div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;padding:4px 0;border-top:1px solid var(--b-light);">
+            <span><b>${escHtml(j.evTitle)}</b> · ${escHtml(j.charName)}（可锁屏/清后台等待）</span>
+            <button class="bmini danger cp-can" data-jid="${j.jobId}" style="padding:2px 6px;font-size:10px;">取消</button>
+          </div>`).join('')}
+        </div>`:'';
+
         const tabBar=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;"><button class="${tab==='cal'?'btn':'bmini'}" id="ctCal" style="padding:8px;">日程表 (${calData.events.length})</button><button class="${tab==='gift'?'btn':'bmini'}" id="ctGift" style="padding:8px;">惊喜礼盒 (${calData.gifts.length})</button></div>`;
 
         if(tab==='cal'){
           wBody.innerHTML=`<div style="padding:14px;">
+            ${pendingHtml}
             ${tabBar}
             <div class="card" style="border-color:var(--b-gold);">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -491,10 +644,11 @@ ${visualGuide}
             const targets=resolveTargetChars(ev);
             if(!targets.length){alertBox('找不到角色','请先在后台添加至少 1 张角色卡（或降低该日程的好感度门槛）。');return;}
             const g=await generateGiftForEvent(ev,targets[0],now.getFullYear(),Date.now(),false);
-            if(g){tab='gift';renderCal();}
+            if(g)renderCal(true);
           });
         }else{
           wBody.innerHTML=`<div style="padding:14px;">
+            ${pendingHtml}
             ${tabBar}
             ${calData.gifts.length?calData.gifts.map(g=>{
               const locked=!g.unlocked&&Date.now()<Number(g.unlockAt||0);
@@ -524,15 +678,19 @@ ${visualGuide}
           wBody.querySelectorAll('.cg-dl').forEach(b=>b.onclick=()=>confirmBox('删除惊喜','确定永久删除这份惊喜？',async()=>{const g=calData.gifts.find(x=>x.id===b.dataset.id);if(g)removeGiftFromPhone(g);calData.gifts=calData.gifts.filter(x=>x.id!==b.dataset.id);await saveCal();renderCal();}));
         }
 
+        const pBtn=wBody.querySelector('#cpPollNow');
+        if(pBtn)pBtn.onclick=()=>{toast('正在向云端查收进度...');pollPendingJobs(true);};
+        wBody.querySelectorAll('.cp-can').forEach(b=>b.onclick=async()=>{calData.pendingJobs=calData.pendingJobs.filter(x=>x.jobId!==b.dataset.jid);await saveCal();renderCal();toast('已取消该等待任务');});
         wBody.querySelector('#ctCal').onclick=()=>{tab='cal';renderCal();};
         wBody.querySelector('#ctGift').onclick=()=>{tab='gift';renderCal();};
       }
 
+      activeRenderCal=renderCal;
       renderCal();
       win.classList.add('open');
+      if(calData.pendingJobs.length)pollPendingJobs(false);
     }
 
-    /* === 自动把「日历」图标挂到小手机桌面（无需修改 app.js） === */
     function injectCalDesktopIcon(){
       const g1=document.getElementById('g1');
       if(!g1||g1.querySelector('[data-cal-app="1"]'))return;
@@ -550,8 +708,9 @@ ${visualGuide}
       injectCalDesktopIcon();
     }
 
-    setTimeout(()=>checkScheduleAuto(),4000);
+    setTimeout(()=>checkScheduleAuto(),2500);
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkScheduleAuto();});
+    window.addEventListener('focus',()=>{if(calData.pendingJobs.length)pollPendingJobs(false);});
   }
 
   if(window.StoryApp)initCalendarPlugin();
