@@ -134,6 +134,59 @@ function buildApiUrl(base, path) {
   return b + p;
 }
 
+async function callSimpleLLM(apiCfg, messages, temp = 0.9) {
+  if (!apiCfg?.key || !apiCfg?.base) throw new Error('未配置模型 API');
+  const url = buildApiUrl(apiCfg.base, apiCfg.path);
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiCfg.key.trim()}`
+    },
+    body: JSON.stringify({ model: apiCfg.model || 'deepseek-chat', messages, temperature: temp })
+  });
+  if (!res.ok) {
+    const t = await res.text().catch(() => '');
+    throw new Error(`模型接口 HTTP ${res.status}: ${t.slice(0, 100)}`);
+  }
+  const data = await res.json();
+  const reply = String(data?.choices?.[0]?.message?.content || '').trim();
+  if (!reply) throw new Error('模型返回为空');
+  return reply;
+}
+
+async function callSimpleImage(imgCfg, prompt) {
+  if (!imgCfg?.key || !imgCfg?.base) return '';
+  const url = buildApiUrl(imgCfg.base, imgCfg.path || (imgCfg.mode === 'chat' ? '/v1/chat/completions' : '/v1/images/generations'));
+  if (imgCfg.mode === 'chat') {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${imgCfg.key.trim()}` },
+      body: JSON.stringify({ model: imgCfg.model || 'gpt-image-1', messages: [{ role: 'user', content: `Generate a vertical illustration image based on:\n${prompt}` }] })
+    });
+    if (!r.ok) return '';
+    const d = await r.json();
+    const msg = d?.choices?.[0]?.message;
+    if (msg?.images?.[0]?.image_url?.url) return msg.images[0].image_url.url;
+    if (typeof msg?.content === 'string') {
+      const m = msg.content.match(/https?:\/\/[^\s)"'<>]+/);
+      if (m) return m[0];
+    }
+    return '';
+  }
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${imgCfg.key.trim()}` },
+    body: JSON.stringify({ model: imgCfg.model || 'dall-e-3', prompt, n: 1, size: imgCfg.size || '1024x1792' })
+  });
+  if (!r.ok) return '';
+  const d = await r.json();
+  const item = d?.data?.[0] || d?.images?.[0] || d;
+  if (item?.url) return item.url;
+  if (item?.b64_json) return `data:image/png;base64,${item.b64_json}`;
+  return '';
+}
+
 async function generateAndPushForUser(env, uid, cfg) {
   if (!cfg.subscription || !cfg.api?.key || !cfg.api?.base || !Array.isArray(cfg.contacts) || !cfg.contacts.length) {
     return { skipped: '配置不完整或未开启任何主动发消息的角色' };
@@ -151,23 +204,7 @@ async function generateAndPushForUser(env, uid, cfg) {
   });
   msgs.push({ role: 'user', content: '（此刻你突然想起对方，请主动发一条微信问候或搭话）' });
 
-  const url = buildApiUrl(cfg.api.base, cfg.api.path);
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${cfg.api.key.trim()}`
-    },
-    body: JSON.stringify({ model: cfg.api.model || 'deepseek-chat', messages: msgs, temperature: 0.95 })
-  });
-  if (!res.ok) {
-    const t = await res.text().catch(() => '');
-    throw new Error(`模型接口 HTTP ${res.status}: ${t.slice(0, 100)}`);
-  }
-  const data = await res.json();
-  const reply = String(data?.choices?.[0]?.message?.content || '').trim();
-  if (!reply) throw new Error('模型返回为空');
-
+  const reply = await callSimpleLLM(cfg.api, msgs, 0.95);
   const msgObj = {
     id: 'pm_' + Date.now() + '_' + Math.floor(Math.random() * 999),
     cid: ct.id,
@@ -193,6 +230,59 @@ async function generateAndPushForUser(env, uid, cfg) {
   return { ok: true, msg: msgObj, expired: !!pushRes.expired };
 }
 
+async function processUserEvents(env, uid, cfg) {
+  const evKey = 'ev:' + uid;
+  const events = (await env.KV.get(evKey, 'json')) || [];
+  if (!events.length) return;
+  const now = Date.now();
+  let changed = false, ran = 0;
+
+  for (const ev of events) {
+    if (ev.done || Number(ev.runAt) > now || ran >= 2) continue;
+    ran++;
+    ev.done = true;
+    changed = true;
+    try {
+      let text = String(ev.body || '你设定的特别日程时间到啦！');
+      let imgUrl = '';
+      if (ev.mode === 'ai_surprise' && cfg.api?.key) {
+        const sys = `你是特别纪念日惊喜策划助手。请严格按照用户设定的角色人设与要求，写一段温暖走心、贴合角色性格的惊喜文案（80~260字），直接输出正文，不要多余解释。`;
+        const usr = `${cfg.storySummary ? '【背景】：\n' + cfg.storySummary + '\n\n' : ''}【日程标题】：${ev.title || '特别的日子'}\n【惊喜要求】：${ev.prompt || ev.body || '给对方准备一份惊喜祝福'}`;
+        text = await callSimpleLLM(cfg.api, [{ role: 'system', content: sys }, { role: 'user', content: usr }], 0.95);
+        if (ev.withImage && cfg.imgApi?.key) {
+          try {
+            const imgPrompt = `anime illustration, romantic warm festive atmosphere, ${ev.prompt || ev.title || 'special celebration gift'}`;
+            imgUrl = await callSimpleImage(cfg.imgApi, imgPrompt);
+          } catch (_) {}
+        }
+      }
+      const resKey = 'evres:' + uid;
+      const results = (await env.KV.get(resKey, 'json')) || [];
+      results.unshift({
+        id: ev.id,
+        appId: ev.appId || '',
+        title: ev.title || '特别惊喜',
+        text,
+        imgUrl,
+        ts: Date.now()
+      });
+      await env.KV.put(resKey, JSON.stringify(results.slice(0, 30)));
+
+      if (cfg.subscription) {
+        await sendWebPush(env, cfg.subscription, {
+          title: ev.title || '特别惊喜提醒',
+          body: text.slice(0, 90),
+          cid: ''
+        });
+      }
+    } catch (_) {}
+  }
+
+  if (changed) {
+    await env.KV.put(evKey, JSON.stringify(events.slice(-40)));
+  }
+}
+
 function isInDnd(cfg) {
   const start = Number(cfg.dndStart ?? 23);
   const end = Number(cfg.dndEnd ?? 8);
@@ -208,7 +298,7 @@ const jsonRes = (obj, status = 200) => new Response(JSON.stringify(obj), {
 });
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const p = url.pathname;
 
@@ -245,6 +335,7 @@ export default {
             tzOffset: Number(body.tzOffset ?? -480),
             ownerName: String(body.ownerName || '我').slice(0, 24),
             api: body.api || exist?.api || null,
+            imgApi: body.imgApi || exist?.imgApi || null,
             storySummary: String(body.storySummary || '').slice(0, 900),
             contacts: Array.isArray(body.contacts) ? body.contacts.slice(0, 12) : [],
             lastPushTs: exist?.lastPushTs || 0,
@@ -288,6 +379,109 @@ export default {
           return jsonRes(r);
         }
 
+        if (p === '/api/push/notify') {
+          const sub = body.subscription || exist?.subscription;
+          if (!sub) return jsonRes({ ok: false, error: '尚未开启云端推送' }, 400);
+          const r = await sendWebPush(env, sub, {
+            title: String(body.title || '联动手机提醒').slice(0, 50),
+            body: String(body.body || '').slice(0, 160),
+            cid: ''
+          });
+          return jsonRes({ ok: !r.expired, expired: !!r.expired });
+        }
+
+        if (p === '/api/push/event/add') {
+          const evKey = 'ev:' + uid;
+          const list = (await env.KV.get(evKey, 'json')) || [];
+          const ev = {
+            id: String(body.id || ('ev_' + Date.now() + '_' + Math.floor(Math.random() * 999))),
+            appId: String(body.appId || ''),
+            title: String(body.title || '定时提醒').slice(0, 60),
+            runAt: Number(body.runAt) || (Date.now() + 600000),
+            mode: body.mode === 'ai_surprise' ? 'ai_surprise' : 'text',
+            body: String(body.body || '').slice(0, 300),
+            prompt: String(body.prompt || '').slice(0, 800),
+            withImage: !!body.withImage,
+            done: false,
+            createdAt: Date.now()
+          };
+          const idx = list.findIndex(x => x.id === ev.id);
+          if (idx >= 0) list[idx] = ev;
+          else list.push(ev);
+          await env.KV.put(evKey, JSON.stringify(list.slice(-40)));
+          return jsonRes({ ok: true, event: ev });
+        }
+
+        if (p === '/api/push/event/list') {
+          const events = (await env.KV.get('ev:' + uid, 'json')) || [];
+          const results = (await env.KV.get('evres:' + uid, 'json')) || [];
+          const appId = String(body.appId || '');
+          return jsonRes({
+            ok: true,
+            events: appId ? events.filter(x => !x.appId || x.appId === appId) : events,
+            results: appId ? results.filter(x => !x.appId || x.appId === appId) : results
+          });
+        }
+
+        if (p === '/api/push/event/del') {
+          const evKey = 'ev:' + uid;
+          const list = (await env.KV.get(evKey, 'json')) || [];
+          await env.KV.put(evKey, JSON.stringify(list.filter(x => x.id !== body.id)));
+          return jsonRes({ ok: true });
+        }
+
+        if (p === '/api/push/story_run') {
+          const jobId = String(body.jobId || ('sj_' + Date.now())).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+          const jKey = `sj:${uid}:${jobId}`;
+          await env.KV.put(jKey, JSON.stringify({ status: 'running', ts: Date.now() }), { expirationTtl: 3600 });
+
+          ctx.waitUntil((async () => {
+            try {
+              const reqUrl = String(body.url || '');
+              const headers = body.headers || {};
+              const payload = body.bodyObj || {};
+              const isClaude = !!body.isClaude;
+              const r = await fetch(reqUrl, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(payload)
+              });
+              if (!r.ok) {
+                const tx = await r.text().catch(() => '');
+                throw new Error(`HTTP ${r.status}: ${tx.slice(0, 140)}`);
+              }
+              const d = await r.json();
+              const text = isClaude
+                ? (d?.content?.map(x => x.text || '').join('') || '')
+                : (d?.choices?.[0]?.message?.content || '');
+              if (!text) throw new Error('模型返回为空');
+              await env.KV.put(jKey, JSON.stringify({ status: 'done', text, ts: Date.now() }), { expirationTtl: 3600 });
+              if (exist?.subscription && exist?.enabled) {
+                await sendWebPush(env, exist.subscription, {
+                  title: '剧情回复已生成',
+                  body: `【${String(body.sessionTitle || '剧情窗口').slice(0, 20)}】已写好，点击回来看。`,
+                  cid: ''
+                }).catch(() => {});
+              }
+            } catch (err) {
+              await env.KV.put(jKey, JSON.stringify({ status: 'error', error: err.message || '云端生成失败', ts: Date.now() }), { expirationTtl: 3600 });
+            }
+          })());
+
+          return jsonRes({ ok: true, jobId });
+        }
+
+        if (p === '/api/push/story_poll') {
+          const jobId = String(body.jobId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+          const jKey = `sj:${uid}:${jobId}`;
+          const data = await env.KV.get(jKey, 'json');
+          if (!data) return jsonRes({ ok: false, status: 'missing' });
+          if (body.ack && (data.status === 'done' || data.status === 'error')) {
+            await env.KV.delete(jKey);
+          }
+          return jsonRes({ ok: true, ...data });
+        }
+
         return jsonRes({ ok: false, error: '未知接口' }, 404);
       } catch (e) {
         return jsonRes({ ok: false, error: e.message }, 500);
@@ -302,11 +496,13 @@ export default {
     for (const k of listed.keys) {
       try {
         const cfg = await env.KV.get(k.name, 'json');
-        if (!cfg || !cfg.enabled || !cfg.subscription || !cfg.api?.key || !cfg.contacts?.length) continue;
+        if (!cfg) continue;
+        const uid = k.name.slice(2);
+        await processUserEvents(env, uid, cfg);
+        if (!cfg.enabled || !cfg.subscription || !cfg.api?.key || !cfg.contacts?.length) continue;
         if (isInDnd(cfg)) continue;
         const intervalMs = Math.max(10, Number(cfg.intervalMin) || 45) * 60000;
         if (Date.now() - (cfg.lastPushTs || 0) < intervalMs) continue;
-        const uid = k.name.slice(2);
         await generateAndPushForUser(env, uid, cfg);
       } catch (_) {}
     }

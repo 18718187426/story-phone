@@ -19,8 +19,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     book:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
     card:'<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><line x1="13" y1="10" x2="19" y2="10"/><line x1="13" y1="14" x2="17" y2="14"/>',
     palette:'<circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><circle cx="12" cy="15" r="1"/>',
-    chevron:'<polyline points="9 18 15 12 9 6"/>',
-    up:'<polyline points="18 15 12 9 6 15"/>',
+    chevron:'<polyline points="9 18 15 12 9 6"/>',    up:'<polyline points="18 15 12 9 6 15"/>',
     chat:'<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
     forum:'<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>',
     star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
@@ -128,7 +127,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     {id:'write_diary',scope:'phone',name:'写入角色日记',desc:'角色在手机日记本里写下一篇私密日记',schema:'{"author":"角色名","title":"日记标题","text":"日记正文"}'},
     {id:'save_worldbook',scope:'global',name:'编写/保存后台世界书',desc:'新建或向指定后台世界书追加/替换条目（需用户弹窗确认）',schema:'{"book_name":"世界书名称","mode":"append","entries":[{"comment":"条目标题","constant":false,"key":["关键词1"],"content":"正文内容","order":100}]}'},
     {id:'save_character_card',scope:'global',name:'编写/保存后台角色卡',desc:'新建或更新后台角色卡（需用户弹窗确认）',schema:'{"name":"角色全名","triggerMode":"keyword","keys":["关键词"],"description":"外貌与基础设定","personality":"性格与口癖","scenario":"背景","system_prompt":"专属指令","first_mes":"开场白"}'},
-    {id:'save_phone_app',scope:'global',name:'创建/编辑小手机新软件',desc:'用单文件HTML在小手机桌面创建或更新软件（内置window.StoryBridge数据桥梁，可读写钱包/好感度/发剧情消息）',schema:'{"id":"英文标识如fortune","name":"软件名","icon":"单字或简标","html":"<!DOCTYPE html>...完整可运行HTML源码..."}'}
+    {id:'save_phone_app',scope:'global',name:'创建/编辑小手机新软件',desc:'用单文件HTML在小手机桌面创建或更新软件（内置window.StoryBridge数据桥梁，可读写钱包/好感度/发剧情消息/发锁屏弹窗与定时AI惊喜）',schema:'{"id":"英文标识如calendar","name":"软件名","icon":"单字或简标","html":"<!DOCTYPE html>...完整可运行HTML源码..."}'}
   ];
   const DEFAULT_MCP=()=>({enabled:true,builtin:{send_wechat_msg:true,make_voice_call:true,post_moment:true,add_todo:true,wallet_transfer:true,write_diary:true,save_worldbook:true,save_character_card:true,save_phone_app:true},servers:[]});
   const DEFAULT_STORY_PROV=()=>({id:'sp_default',name:'默认剧情线路',vendor:'openai',key:'',base:'https://api.deepseek.com',path:'/v1/chat/completions',models:['deepseek-chat','deepseek-reasoner','gpt-4o','claude-3-5-sonnet-20241022','gemini-2.5-pro'],enabledModels:['deepseek-chat','deepseek-reasoner','gpt-4o','claude-3-5-sonnet-20241022','gemini-2.5-pro'],model:'deepseek-chat'});
@@ -280,7 +279,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   normalizeData();
 
   let saveTimer=null;
-  const pluginHooks={onSave:[],onSidebarTop:[]};
+  const pluginHooks={onSave:[],onSidebarTop:[],onBackendHub:[]};
   function saveState(imm){
     const doSave=()=>{
       storage.saveSync(S);
@@ -321,6 +320,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const fmtMsgTime=ts=>{if(!ts)return '';const d=new Date(ts);if(isNaN(d.getTime()))return '';const n=new Date(),p=v=>String(v).padStart(2,'0'),hm=`${p(d.getHours())}:${p(d.getMinutes())}`;return (d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()&&d.getDate()===n.getDate())?hm:`${p(d.getMonth()+1)}-${p(d.getDate())} ${hm}`;};
   const escHtml=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const cleanOptTxt=s=>String(s||'').replace(/\*\*/g,'').replace(/__/g,'').replace(/^\s*[-•]\s*/,'').trim();
+  const cleanWxText=t=>String(t||'').replace(/（[\s\S]*?）/g,'').replace(/\([\s\S]*?\)/g,'').replace(/\*[^*]*\*/g,'').replace(/[「」『』]/g,'').replace(/\s+/g,' ').trim();
   const hexRgba=(hex,a)=>{const h=String(hex||'#ffffff').replace('#','');return `rgba(${parseInt(h.slice(0,2),16)||0},${parseInt(h.slice(2,4),16)||0},${parseInt(h.slice(4,6),16)||0},${Math.max(0,Math.min(1,(Number(a)??82)/100))})`;};
   const isLightHex=hex=>{const h=String(hex||'#0b0c10').replace('#','');if(h.length!==6)return false;return (0.299*(parseInt(h.slice(0,2),16)||0)+0.587*(parseInt(h.slice(2,4),16)||0)+0.114*(parseInt(h.slice(4,6),16)||0))>155;};
   const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>el.classList.remove('show'),2600);};
@@ -381,7 +381,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     img.onerror=()=>done(dataUrl);img.src=dataUrl;
   }
 
-  /* === 自定义软件数据桥梁 (StoryBridge) === */
+  /* === 自定义软件数据桥梁 (StoryBridge，含云端锁屏弹窗与AI惊喜定时任务) === */
   const BRIDGE_SDK=`<script>
 window.StoryBridge=(function(){
   const pending={};let seq=1;
@@ -394,7 +394,7 @@ window.StoryBridge=(function(){
     return new Promise(function(res,rej){
       const id='sb_'+(seq++);pending[id]={res:res,rej:rej};
       window.parent.postMessage({__sb:'req',id:id,act:act,payload:payload||{}},'*');
-      setTimeout(function(){if(pending[id]){delete pending[id];rej(new Error('timeout'));}},5000);
+      setTimeout(function(){if(pending[id]){delete pending[id];rej(new Error('timeout'));}},12000);
     });
   }
   return{
@@ -403,7 +403,11 @@ window.StoryBridge=(function(){
     getStats:function(){return call('getStats');},
     getContext:function(){return call('getContext');},
     sendStory:function(text){return call('sendStory',{text:String(text||'')});},
-    toast:function(text){return call('toast',{text:String(text||'')});}
+    toast:function(text){return call('toast',{text:String(text||'')});},
+    notifyNow:function(title,body){return call('notifyNow',{title:String(title||'提醒'),body:String(body||'')});},
+    scheduleEvent:function(opts){return call('scheduleEvent',opts||{});},
+    listEvents:function(appId){return call('listEvents',{appId:String(appId||'')});},
+    delEvent:function(id){return call('delEvent',{id:String(id||'')});}
   };
 })();
 <\/script>`;
@@ -413,7 +417,7 @@ window.StoryBridge=(function(){
     if(/<html[^>]*>/i.test(s))return s.replace(/<html[^>]*>/i,m=>m+'<head>'+BRIDGE_SDK+'</head>');
     return BRIDGE_SDK+s;
   }
-  window.addEventListener('message',e=>{
+  window.addEventListener('message',async e=>{
     const d=e.data;if(!d||d.__sb!=='req'||!e.source)return;
     const reply=(data,err)=>{try{e.source.postMessage({__sb:'res',id:d.id,data,err:err||null},'*');}catch(_){}};
     try{
@@ -429,7 +433,19 @@ window.StoryBridge=(function(){
         const tx=String(d.payload?.text||'').trim();if(!tx){reply(null,'内容为空');return;}
         reply({ok:true});sendChoiceDirect(tx);
       }else if(d.act==='toast'){toast(String(d.payload?.text||''));reply({ok:true});}
-      else reply(null,'未知桥梁接口');
+      else if(d.act==='notifyNow'){
+        if(!window.StoryPush)throw new Error('云端推送插件未加载');
+        reply(await window.StoryPush.notifyNow(d.payload?.title,d.payload?.body));
+      }else if(d.act==='scheduleEvent'){
+        if(!window.StoryPush)throw new Error('云端推送插件未加载');
+        reply(await window.StoryPush.scheduleEvent(d.payload));
+      }else if(d.act==='listEvents'){
+        if(!window.StoryPush)throw new Error('云端推送插件未加载');
+        reply(await window.StoryPush.listEvents(d.payload?.appId));
+      }else if(d.act==='delEvent'){
+        if(!window.StoryPush)throw new Error('云端推送插件未加载');
+        reply(await window.StoryPush.delEvent(d.payload?.id));
+      }else reply(null,'未知桥梁接口');
     }catch(err){reply(null,err.message);}
   });
 
@@ -736,7 +752,7 @@ window.StoryBridge=(function(){
     });
     if(!lines.length)return '';
     const existingApps=(S.customApps||[]).length?`\n当前小手机已有自定义软件：${S.customApps.map(a=>`${a.name}(id:${a.id})`).join('、')}（编辑现有软件时沿用对应id即可更新）。`:'';
-    const bridgeHint=`\n【自定义软件数据桥梁 window.StoryBridge】：编写 save_phone_app 的 HTML 时，可直接调用异步方法：await StoryBridge.getWallet() 读取余额账单、await StoryBridge.transfer(amount,title) 增减余额、await StoryBridge.getStats() 读取角色好感度/爱慕值、await StoryBridge.getContext() 读取当前窗口与地点、await StoryBridge.sendStory(text) 一键发送剧情消息。`;
+    const bridgeHint=`\n【自定义软件数据桥梁 window.StoryBridge】：编写 save_phone_app 的 HTML 时，可直接调用异步方法：await StoryBridge.getWallet() 读取余额账单、await StoryBridge.transfer(amount,title) 增减余额、await StoryBridge.getStats() 读取角色好感度/爱慕值、await StoryBridge.getContext() 读取当前窗口与地点、await StoryBridge.sendStory(text) 一键发送剧情消息；还支持锁屏系统弹窗与云端定时AI惊喜：await StoryBridge.notifyNow(title,body) 立即发送手机锁屏系统弹窗、await StoryBridge.scheduleEvent({appId,title,runAt:毫秒时间戳,mode:'text'|'ai_surprise',body,prompt,withImage:true/false}) 注册云端定时任务（到点后即使锁屏或关软件也会自动调AI写惊喜文案/生图并弹锁屏通知）、await StoryBridge.listEvents(appId) 读取已设定时任务和云端生成好的惊喜结果 {events,results}、await StoryBridge.delEvent(id) 删除定时任务。`;
     return `【MCP 工具与后台创作调用协议】：当剧情需要操作手机软件，或用户明确要求你编写/修改后台世界书、角色卡、小手机自定义HTML软件时，在回复末尾附加隐藏调用标签（可附多个）：\n<mcp_call name="工具名">{"参数":"值"}</mcp_call>${existingApps}${bridgeHint}\n可用工具：\n${lines.join('\n')}`;
   }
 
@@ -811,7 +827,7 @@ window.StoryBridge=(function(){
           }
         });
       }else if(isPh&&S.mcp.builtin?.[name]){
-        if(name==='send_wechat_msg'){const ct=findOrCreateCt(args.from||args.name||'未知'),tx=String(args.text||args.msg||'').trim();if(ct&&tx){S.chats[ct.id]=S.chats[ct.id]||[];S.chats[ct.id].push({from:'them',text:tx,ts:Date.now()});ct.last=tx;S.story.unreadPhone++;updatePhoneUnread();showWxBanner(ct,tx,false);logs.push(`微信(${ct.name.split(' ')[0]})`);}}
+        if(name==='send_wechat_msg'){const ct=findOrCreateCt(args.from||args.name||'未知'),tx=cleanWxText(args.text||args.msg||'');if(ct&&tx){S.chats[ct.id]=S.chats[ct.id]||[];S.chats[ct.id].push({from:'them',text:tx,ts:Date.now()});ct.last=tx;S.story.unreadPhone++;updatePhoneUnread();showWxBanner(ct,tx,false);logs.push(`微信(${ct.name.split(' ')[0]})`);}}
         else if(name==='make_voice_call'){const ct=findOrCreateCt(args.from||args.name||'未知'),tx=String(args.text||'喂？').trim();if(ct){showIncomingCall(ct,tx);logs.push(`来电(${ct.name.split(' ')[0]})`);}}
         else if(name==='post_moment'){const au=String(args.author||args.from||'好友').trim(),tx=String(args.text||args.content||'').trim();if(tx){S.moments.unshift({id:Date.now()+Math.floor(Math.random()*99),author:au,av:au.slice(0,1),isUser:false,time:'刚刚',text:tx,likes:1,liked:false,cmts:[]});logs.push(`朋友圈(${au})`);}}
         else if(name==='add_todo'){const tx=String(args.text||args.content||'').trim();if(tx){S.todos.unshift({id:Date.now()+Math.floor(Math.random()*99),text:tx,done:false});logs.push('备忘录');}}
@@ -1095,7 +1111,7 @@ window.StoryBridge=(function(){
   function procStoryOutput(raw,sess,triggeredCards){
     let d=String(raw||''),msgTr=null,callTr=null,ok=sess&&sess.id===S.phoneLinkedSessionId,cards=[],memAdded=0,mcpCalls=[];
     const activeStats=getActiveStatsForSess(sess);
-    d=d.replace(/<phone_msg\s+from=["']([^"']+)["']>([\s\S]*?)<\/phone_msg>/gi,(_,f,bd)=>{if(!ok)return '';const ct=findOrCreateCt(f),t=bd.trim();if(ct&&t){S.chats[ct.id]=S.chats[ct.id]||[];S.chats[ct.id].push({from:'them',text:t,ts:Date.now()});ct.last=t;S.story.unreadPhone++;msgTr={ct,t};}return '';});
+    d=d.replace(/<phone_msg\s+from=["']([^"']+)["']>([\s\S]*?)<\/phone_msg>/gi,(_,f,bd)=>{if(!ok)return '';const ct=findOrCreateCt(f),t=cleanWxText(bd);if(ct&&t){S.chats[ct.id]=S.chats[ct.id]||[];S.chats[ct.id].push({from:'them',text:t,ts:Date.now()});ct.last=t;S.story.unreadPhone++;msgTr={ct,t};}return '';});
     d=d.replace(/<phone_call\s+from=["']([^"']+)["']>([\s\S]*?)<\/phone_call>/gi,(_,f,bd)=>{if(!ok)return '';const ct=findOrCreateCt(f),t=bd.trim();if(ct&&t)callTr={ct,t};return '';});
     d=d.replace(/<mcp_call\s+name=["']([^"']+)["']>([\s\S]*?)<\/mcp_call>/gi,(_,nm,bd)=>{let args={};try{args=extractJson(bd);}catch(_){args={text:bd.trim()};}mcpCalls.push({name:String(nm||'').trim(),args});return '';});
     d=d.replace(/<char_cards>([\s\S]*?)<\/char_cards>/gi,(_,inner)=>{try{const arr=extractJson(inner);if(Array.isArray(arr))cards.push(...arr);else if(arr&&typeof arr==='object')cards.push(arr);}catch(_){}return '';});
@@ -1188,6 +1204,8 @@ window.StoryBridge=(function(){
     const b=$('storyDrawerBody'),mcpOnCnt=Object.values(S.mcp?.builtin||{}).filter(Boolean).length+(S.mcp?.servers||[]).filter(s=>s.enabled).length;
     setDrawerHead('后台全局设置',null);
     const mkRow=(id,icon,title,val)=>`<div class="set-row" id="${id}"><span class="set-row-ic">${ic(icon,17)}</span><span class="set-row-t">${escHtml(title)}</span>${val?`<span class="set-row-v">${escHtml(val)}</span>`:''}<span class="set-row-arr">${ic('chevron',15)}</span></div>`;
+    const pluginItems=[];
+    pluginHooks.onBackendHub.forEach(fn=>{try{fn((icon,title,val,onClick)=>pluginItems.push({icon,title,val,onClick}));}catch(_){}});
     b.innerHTML=`
       <div class="set-sec-lbl">通用设置</div>
       <div class="set-group">
@@ -1197,6 +1215,7 @@ window.StoryBridge=(function(){
 
       <div class="set-sec-lbl">模型与服务</div>
       <div class="set-group">
+        ${pluginItems.map((it,i)=>mkRow(`hbPlg_${i}`,it.icon,it.title,it.val)).join('')}
         ${mkRow('hbStoryApi','globe','剧情 API 线路',`${S.storyProviders.length} 条线路`)}
         ${mkRow('hbImgApi','image','生图 API 线路',`${S.imgProviders.length} 条线路`)}
         ${mkRow('hbCgApi','film','动态 CG (MiniMax)',S.cgApi?.model||'I2V-01-live')}
@@ -1217,6 +1236,7 @@ window.StoryBridge=(function(){
         ${mkRow('hbImp','download','导入全量存档','覆盖当前存档')}
       </div>
       <div style="font-size:11px;color:var(--sub);padding:0 6px 10px;">存储引擎：${getPR()?'Aru 原生持久化':'浏览器 IndexedDB'}</div>`;
+    pluginItems.forEach((it,i)=>{const el=b.querySelector(`#hbPlg_${i}`);if(el&&it.onClick)el.onclick=it.onClick;});
     b.querySelector('#hbStoryApi').onclick=openBackendStoryApi;
     b.querySelector('#hbImgApi').onclick=openBackendImgApi;
     b.querySelector('#hbMcp').onclick=openBackendMcp;
@@ -1236,11 +1256,10 @@ window.StoryBridge=(function(){
     const b=$('storyDrawerBody');setDrawerHead(`小手机自定义软件 (${S.customApps.length}款)`,openBackendHub);
     b.innerHTML=`
       <div class="card" style="border-color:rgba(64,169,255,.5);">
-        <div style="font-size:12px;color:var(--sub);line-height:1.6;margin-bottom:8px;">已内置 StoryBridge 数据桥梁：AI 创建的软件可直接读取钱包余额、角色好感度，并一键发送剧情消息。</div>
+        <div style="font-size:12px;color:var(--sub);line-height:1.6;margin-bottom:8px;">已内置 StoryBridge 数据桥梁：AI 创建的软件可直接读取钱包余额、角色好感度，支持发送锁屏弹窗与定时 AI 惊喜。</div>
         <button class="btn" id="caNew">手动新建自定义软件</button>
       </div>
-      ${S.customApps.length?S.customApps.map((a,i)=>`<div class="card"><div style="display:flex
-;align-items:center;justify-content:space-between;gap:8px;"><div style="display:flex;align-items:center;gap:10px;"><div style="width:38px;height:38px;border-radius:10px;background:rgba(212,175,55,.16);border:1px solid var(--b-gold);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;">${escHtml(a.icon||a.name.slice(0,1)||'A')}</div><div><b>${escHtml(a.name)}</b><div style="font-size:10.5px;color:var(--sub);">ID: ${escHtml(a.id)} · ${(a.html||'').length} 字符</div></div></div><div style="display:flex;gap:5px;"><button class="bmini ca-pv" data-i="${i}">${ic('eye',13)}</button><button class="bmini ca-ed" data-i="${i}">源码</button><button class="bmini danger ca-dl" data-i="${i}">删</button></div></div></div>`).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂未安装自定义软件</div>'}`;
+      ${S.customApps.length?S.customApps.map((a,i)=>`<div class="card"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><div style="display:flex;align-items:center;gap:10px;"><div style="width:38px;height:38px;border-radius:10px;background:rgba(212,175,55,.16);border:1px solid var(--b-gold);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;">${escHtml(a.icon||a.name.slice(0,1)||'A')}</div><div><b>${escHtml(a.name)}</b><div style="font-size:10.5px;color:var(--sub);">ID: ${escHtml(a.id)} · ${(a.html||'').length} 字符</div></div></div><div style="display:flex;gap:5px;"><button class="bmini ca-pv" data-i="${i}">${ic('eye',13)}</button><button class="bmini ca-ed" data-i="${i}">源码</button><button class="bmini danger ca-dl" data-i="${i}">删</button></div></div></div>`).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂未安装自定义软件</div>'}`;
     b.querySelector('#caNew').onclick=()=>openFormModal('新建小手机自定义软件',[{key:'name',label:'软件名称（4字内最佳）',placeholder:'例如：每日运势'},{key:'icon',label:'图标单字（1~2字）',value:'运'},{key:'html',label:'完整 HTML 源码',type:'textarea',value:'<!DOCTYPE html><html><body style="font-family:sans-serif;padding:20px;"><h2>我的新软件</h2><button onclick="StoryBridge.getWallet().then(w=>alert(\'余额:\'+w.bal))">读取钱包</button></body></html>'}],d=>{
       if(!d.name||!d.name.trim())return;
       S.customApps.push({id:'app_'+Date.now(),name:d.name.trim(),icon:(d.icon||d.name.trim().slice(0,1)).trim().slice(0,2),html:d.html||'',updatedAt:Date.now()});
@@ -1712,6 +1731,7 @@ window.StoryBridge=(function(){
     if(isSessBusy(sid)){toast('当前窗口正在生成中');return;}
     if(!prov||!prov.key.trim()){alertBox('未配置 API Key','请在「后台全局设置 -> 剧情 API 线路」填写 Key');return;}
     const activeMs=getProvActiveModels(prov),model=activeMs.includes(sess.storyModel)?sess.storyModel:activeMs[0],useStream=sess.stream!==false;
+    const useCloud=!!(window.StoryPush&&window.StoryPush.isStoryCloudEnabled());
     const ctrl=new AbortController();
 
     let tm=null,pi=0,aiIdx=-1,isReroll=false,ns=null,prefixText='';
@@ -1761,7 +1781,7 @@ window.StoryBridge=(function(){
     if(S.activeSessionId===sid){
       renderStory(isMiddle);
       const bub=$('sb_'+aiIdx);
-      if(bub&&!prefixText)bub.textContent=`[${prov.name} · ${model}${useStream?'':' · 非流式'}] 生成中...`;
+      if(bub&&!prefixText)bub.textContent=useCloud?`[云端后台代跑 · ${model}] 生成中（可切后台或锁屏）...`:`[${prov.name} · ${model}${useStream?'':' · 非流式'}] 生成中...`;
     }
 
     let lastFlush=Date.now(),appended='';
@@ -1770,35 +1790,41 @@ window.StoryBridge=(function(){
       const isClaude=prov.vendor==='claude';
       const url=apiUrl(prov.base,prov.path||(isClaude?'/v1/messages':'/v1/chat/completions'));
       const headers=isClaude?{'Content-Type':'application/json','x-api-key':prov.key.trim(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}:{'Content-Type':'application/json','Authorization':`Bearer ${prov.key.trim()}`};
-      const bodyObj=isClaude?convertToClaudePayload(payload,model,cfg.temp,cfg.topP,useStream):{model,messages:payload,temperature:Number(cfg.temp)??1.0,top_p:Number(cfg.topP)??0.95,stream:!!useStream};
-      const res=await fetch(url,{method:'POST',signal:ctrl.signal,headers,body:JSON.stringify(bodyObj)});
-      if(!res.ok){const tx=await res.text().catch(()=>'');throw new Error(`HTTP ${res.status}: ${tx.slice(0,140)}`);}
-      if(useStream&&res.body){
-        const rd=res.body.getReader(),dec=new TextDecoder('utf-8');let buf='';
-        while(true){
-          const{done,value}=await rd.read();if(done)break;
-          buf+=dec.decode(value,{stream:true});const ls=buf.split('\n');buf=ls.pop();
-          for(const ln of ls){
-            const l=ln.trim();if(!l.startsWith('data:'))continue;
-            const ds=l.slice(5).trim();if(ds==='[DONE]')continue;
-            try{
-              const obj=JSON.parse(ds),dl=isClaude?(obj?.delta?.text||''):(obj?.choices?.[0]?.delta?.content||'');
-              if(dl){
-                appended+=dl;ns.text=prefixText+appended;tm.content=ns.text;
-                if(Date.now()-lastFlush>2000){lastFlush=Date.now();saveState(true);}
-                if(S.activeSessionId===sid){
-                  const bub=$('sb_'+aiIdx);
-                  if(bub)bub.textContent=cleanStreamView(ns.text);
-                  if(!isMiddle&&userAtBottom)setFeedScroll(feedEl.scrollHeight);
-                }
-              }
-            }catch(_){}
-          }
-        }
-      }else{
-        const d=await res.json();
-        appended=isClaude?(d?.content?.map(x=>x.text||'').join('')||''):(d?.choices?.[0]?.message?.content||'');
+      const bodyObj=isClaude?convertToClaudePayload(payload,model,cfg.temp,cfg.topP,useCloud?false:useStream):{model,messages:payload,temperature:Number(cfg.temp)??1.0,top_p:Number(cfg.topP)??0.95,stream:useCloud?false:!!useStream};
+
+      if(useCloud){
+        appended=await window.StoryPush.runStoryCloud({url,headers,bodyObj,isClaude,sessionTitle:sess.title,signal:ctrl.signal});
         ns.text=prefixText+appended;
+      }else{
+        const res=await fetch(url,{method:'POST',signal:ctrl.signal,headers,body:JSON.stringify(bodyObj)});
+        if(!res.ok){const tx=await res.text().catch(()=>'');throw new Error(`HTTP ${res.status}: ${tx.slice(0,140)}`);}
+        if(useStream&&res.body){
+          const rd=res.body.getReader(),dec=new TextDecoder('utf-8');let buf='';
+          while(true){
+            const{done,value}=await rd.read();if(done)break;
+            buf+=dec.decode(value,{stream:true});const ls=buf.split('\n');buf=ls.pop();
+            for(const ln of ls){
+              const l=ln.trim();if(!l.startsWith('data:'))continue;
+              const ds=l.slice(5).trim();if(ds==='[DONE]')continue;
+              try{
+                const obj=JSON.parse(ds),dl=isClaude?(obj?.delta?.text||''):(obj?.choices?.[0]?.delta?.content||'');
+                if(dl){
+                  appended+=dl;ns.text=prefixText+appended;tm.content=ns.text;
+                  if(Date.now()-lastFlush>2000){lastFlush=Date.now();saveState(true);}
+                  if(S.activeSessionId===sid){
+                    const bub=$('sb_'+aiIdx);
+                    if(bub)bub.textContent=cleanStreamView(ns.text);
+                    if(!isMiddle&&userAtBottom)setFeedScroll(feedEl.scrollHeight);
+                  }
+                }
+              }catch(_){}
+            }
+          }
+        }else{
+          const d=await res.json();
+          appended=isClaude?(d?.content?.map(x=>x.text||'').join('')||''):(d?.choices?.[0]?.message?.content||'');
+          ns.text=prefixText+appended;
+        }
       }
       const out=procStoryOutput(ns.text,sess,triggeredCards);
       ns.text=out.text;ns.charCards=out.charCards;ns.statusCard=stCardOn?out.statusCard:null;ns.choices=chOn?out.choices:[];ns.generating=false;ns.interrupted=false;tm.content=out.text;
@@ -1891,10 +1917,15 @@ window.StoryBridge=(function(){
       const ph=getPhoneSess(),sc=(ph.messages||[]).slice(-4).map(m=>`${m.role==='user'?'用户':'剧情'}: ${m.content.slice(0,180)}`).join('\n');
       const hist=(S.chats[ct.id]||[]).filter(m=>!m.isCallEnd).slice(-8).map(m=>({role:m.from==='me'?'user':'assistant',content:m.text||'[图片]'}));
       try{
-        const raw=await callPhoneLLM(`${sc?`【主剧情背景】：\n${sc}\n`:''}设定：\n${getContactCardPrompt(ct)}\n主动给${S.owner.name}发一条简短自然中文微信。`,hist.concat([{role:'user',content:'(主动发消息)'}]),ct.name);
-        S.chats[ct.id]=S.chats[ct.id]||[];S.chats[ct.id].push({from:'them',text:raw.trim(),ts:Date.now()});ct.last=raw.trim();saveState(true);
+        const wxRule='【最高优先级·微信格式铁律】：你现在是在手机微信上给对方发文字消息，完全覆盖任何世界书的小说叙事要求！严禁出现任何旁白、时间地点说明、手机震动描写、动作或心理描写、括号（）内容以及引号「」『』！像真人发微信一样直接输出1~2句自然中文口语，多条用 ||| 分隔。';
+        const raw=await callPhoneLLM(`${wxRule}\n${sc?`【主剧情背景】：\n${sc}\n`:''}设定：\n${getContactCardPrompt(ct)}\n主动给${S.owner.name}发一条简短自然中文微信。`,hist.concat([{role:'user',content:'(主动发一条微信，严禁旁白和括号)'}]),ct.name);
+        const parts=raw.split('|||').map(cleanWxText).filter(Boolean).slice(0,2);
+        const finalList=parts.length?parts:[cleanWxText(raw)||raw.trim()];
+        S.chats[ct.id]=S.chats[ct.id]||[];
+        finalList.forEach(tx=>{S.chats[ct.id].push({from:'them',text:tx,ts:Date.now()});ct.last=tx;});
+        saveState(true);
         if(wcCtx){if(wcCtx.getActiveId()===ct.id)wcCtx.renderMessages();else wcCtx.renderChats();}
-        showWxBanner(ct,raw.trim(),false);
+        showWxBanner(ct,finalList[finalList.length-1],false);
       }catch(_){}
     },Math.max(20,Number(S.wcSet?.interval)||45)*1000);
   }
@@ -2223,10 +2254,10 @@ window.StoryBridge=(function(){
         const ph=getPhoneSess(),sc=(ph.messages||[]).slice(-4).map(m=>`${m.role==='user'?'用户':'剧情'}: ${m.content.slice(0,150)}`).join('\n');
         const memInfo=mems.map(ct=>`【${ct.name}】\n${getContactCardPrompt(ct).slice(0,600)}`).join('\n\n---\n\n');
         const hist=(S.chats[tg.id]||[]).filter(m=>!m.isCallEnd).slice(-16).map(m=>({role:m.from==='me'?'user':'assistant',content:m.from==='me'?`${S.owner.name}: ${m.isSticker?'[表情包]':(m.text||'[图片]')}`:`${m.senderName}: ${m.text||'[图片]'}`,img:m.img||''}));
-        const raw=await callPhoneLLM(`你是微信群聊【${tg.name}】模拟引擎。群成员有：${mems.map(x=>x.name).join('、')} 以及用户「${S.owner.name}」。\n${sc?'【主剧情背景】：\n'+sc+'\n':''}【群成员人设】：\n${memInfo}\n\n【回复要求】：\n1. 根据群内最新发言，挑选 2~4 位合适成员接力聊天；\n2. 使用自然日常中文微信口语聊天；\n3. name 必须严格使用上述群成员原名；\n4. 只输出 JSON 数组：[{"name":"成员原名","text":"消息内容"}]`,hist,tx);
+        const raw=await callPhoneLLM(`你是微信群聊【${tg.name}】模拟引擎。群成员有：${mems.map(x=>x.name).join('、')} 以及用户「${S.owner.name}」。\n${sc?'【主剧情背景】：\n'+sc+'\n':''}【群成员人设】：\n${memInfo}\n\n【回复要求】：\n1. 根据群内最新发言，挑选 2~4 位合适成员接力聊天；\n2. 严禁任何旁白、括号动作描写或引号，像真人发微信一样直接写聊天文字；\n3. name 必须严格使用上述群成员原名；\n4. 只输出 JSON 数组：[{"name":"成员原名","text":"消息内容"}]`,hist,tx);
         let arr=[];try{const ps=extractJson(raw);arr=Array.isArray(ps)?ps:(ps?.messages||[]);}catch(_){raw.split('\n').forEach(ln=>{const mt=ln.match(/^([^：:]+)[：:]\s*(.+)$/);if(mt)arr.push({name:mt[1].trim(),text:mt[2].trim()});});}
         if(!arr.length)arr=[{name:mems[0].name,text:raw.trim()}];
-        arr.slice(0,5).forEach((item,i)=>setTimeout(()=>{const sn=String(item.name||mems[0].name).trim(),txt=String(item.text||'').trim();if(!txt)return;const matchCt=mems.find(x=>x.name===sn||x.name.includes(sn)||sn.includes(x.name.split(' ')[0]))||mems[0];S.chats[tg.id].push({from:'them',senderId:matchCt.id,senderName:matchCt.name,text:txt,ts:Date.now()});tg.last=`${matchCt.name.split(' ')[0]}: ${stripParen(txt)}`;saveState(true);if(curGroup&&curGroup.id===tg.id)drawMsgs();else drawChats();},i*650));
+        arr.slice(0,5).forEach((item,i)=>setTimeout(()=>{const sn=String(item.name||mems[0].name).trim(),txt=cleanWxText(item.text||'');if(!txt)return;const matchCt=mems.find(x=>x.name===sn||x.name.includes(sn)||sn.includes(x.name.split(' ')[0]))||mems[0];S.chats[tg.id].push({from:'them',senderId:matchCt.id,senderName:matchCt.name,text:txt,ts:Date.now()});tg.last=`${matchCt.name.split(' ')[0]}: ${stripParen(txt)}`;saveState(true);if(curGroup&&curGroup.id===tg.id)drawMsgs();else drawChats();},i*650));
       }catch(e){alertBox('群聊回复失败',e.message);}
     }
 
@@ -2245,9 +2276,9 @@ window.StoryBridge=(function(){
       try{
         const modePrompt=vr
           ?`你正在给${S.owner.name}发微信【语音消息】。\n【语音语言铁律】：${lm.rule}\n可以连续发1~2条短语音，用 ||| 分隔，不要序号。`
-          :`你正在与${S.owner.name}进行【普通微信文字聊天】。\n请使用自然日常中文回复，连续发 1~3 条短消息，用 ||| 分隔，不要序号。`;
+          :`【最高优先级·微信格式铁律】：你正在与${S.owner.name}进行【手机微信文字聊天】，完全覆盖世界书里的小说叙事规则！严禁出现任何旁白、环境描写、动作/心理描写、括号（）以及引号「」『』！像真人发微信一样直接输出 1~3 条简短自然中文口语，用 ||| 分隔，不要序号。`;
         const raw=await callPhoneLLM(`${modePrompt}\n${ctxNote}\n${getContactCardPrompt(tC)}`,hist,tx);
-        raw.split('|||').map(s=>s.trim()).filter(Boolean).slice(0,3).forEach((p,i)=>setTimeout(()=>{S.chats[tC.id].push({from:'them',text:p,isVoiceReply:vr,voiceLang:vl,ts:Date.now()});tC.last=(vr?'[语音] ':'')+stripParen(p);saveState(true);if(cur&&cur.id===tC.id)drawMsgs();else drawChats();},i*650));
+        raw.split('|||').map(s=>vr?s.trim():cleanWxText(s)).filter(Boolean).slice(0,3).forEach((p,i)=>setTimeout(()=>{S.chats[tC.id].push({from:'them',text:p,isVoiceReply:vr,voiceLang:vl,ts:Date.now()});tC.last=(vr?'[语音] ':'')+stripParen(p);saveState(true);if(cur&&cur.id===tC.id)drawMsgs();else drawChats();},i*650));
       }catch(e){alertBox('回复失败',e.message);}
     }
 
@@ -2342,8 +2373,8 @@ window.StoryBridge=(function(){
         toast(`${responder.name.split(' ')[0]} 正在回复评论...`);
         try{
           const oldC=m.cmts.slice(-8).map(x=>`${x.a}${x.to?` 回复 ${x.to}`:''}: ${x.t}`).join('\n');
-          const rep=await callPhoneLLM(`你是${responder.name}，正在微信朋友圈评论区回复${S.owner.name}的评论。\n${getContactCardPrompt(responder)}\n要求：10~45字自然中文微信口语，直接输出回复正文。`,[{role:'user',content:`【发布者】：${m.author}\n【动态】：${m.text||'[图片]'}\n【评论】：\n${oldC}\n请直接回复：${tx}`,img:m.img||''}],tx);
-          m.cmts.push({a:responder.name.split(' ')[0],to:S.owner.name,t:rep.trim()});saveState(true);drawMoments();
+          const rep=await callPhoneLLM(`你是${responder.name}，正在微信朋友圈评论区回复${S.owner.name}的评论。\n${getContactCardPrompt(responder)}\n要求：10~45字自然中文微信口语，直接输出回复正文，不要旁白和括号。`,[{role:'user',content:`【发布者】：${m.author}\n【动态】：${m.text||'[图片]'}\n【评论】：\n${oldC}\n请直接回复：${tx}`,img:m.img||''}],tx);
+          m.cmts.push({a:responder.name.split(' ')[0],to:S.owner.name,t:cleanWxText(rep)||rep.trim()});saveState(true);drawMoments();
         }catch(e){alertBox('评论回复失败',e.message);}
       };
       area.querySelectorAll('.m-rg').forEach(b=>b.onclick=()=>sendMomReply(b.dataset.mid));
@@ -2352,18 +2383,18 @@ window.StoryBridge=(function(){
         if(!S.contacts.length){toast('请先添加微信好友');return;}
         const ct=S.contacts[Math.floor(Math.random()*S.contacts.length)];toast('正在刷新新动态与好友评论...');
         try{
-          const t=await callPhoneLLM(`设定：\n${getContactCardPrompt(ct)}\n发一条15~60字中文微信朋友圈纯文本。`,[{role:'user',content:'发朋友圈'}],ct.name);
+          const t=await callPhoneLLM(`设定：\n${getContactCardPrompt(ct)}\n发一条15~60字中文微信朋友圈纯文本，不要旁白。`,[{role:'user',content:'发朋友圈'}],ct.name);
           const oldList=S.moments.slice(0,4);
-          S.moments.unshift({id:Date.now(),author:ct.name,av:ct.av,isUser:false,time:'刚刚',text:t.trim(),likes:Math.floor(Math.random()*20)+1,liked:false,cmts:[]});
+          S.moments.unshift({id:Date.now(),author:ct.name,av:ct.av,isUser:false,time:'刚刚',text:cleanWxText(t)||t.trim(),likes:Math.floor(Math.random()*20)+1,liked:false,cmts:[]});
           if(oldList.length){
             const friendsDesc=S.contacts.map(f=>`${f.name}（${(getContactCardPrompt(f)||'').slice(0,80).replace(/\n/g,' ')}）`).join('\n');
             const postsDesc=oldList.map(pm=>`[ID:${pm.id}] ${pm.author}: ${pm.text||'[图片]'}`).join('\n');
-            try{const cRaw=await callPhoneLLM(`你是微信朋友圈互动引擎。允许发言的好友名单（严禁名单外陌生人）：\n${friendsDesc}\n挑选1~2条旧动态留1~3条简短中文评论。只输出JSON数组：[{"id":帖子ID,"author":"好友名","text":"评论"}]`,[{role:'user',content:postsDesc}],'朋友圈评论');const arr=extractJson(cRaw);if(Array.isArray(arr))arr.slice(0,3).forEach(it=>{const pm=S.moments.find(x=>String(x.id)===String(it.id));if(!pm||!it.text)return;const f=S.contacts.find(x=>x.name===it.author||x.name.includes(it.author)||String(it.author||'').includes(x.name.split(' ')[0]));if(!f)return;pm.cmts=pm.cmts||[];pm.cmts.push({a:f.name.split(' ')[0],to:'',t:String(it.text).trim()});});}catch(_){}
+            try{const cRaw=await callPhoneLLM(`你是微信朋友圈互动引擎。允许发言的好友名单（严禁名单外陌生人）：\n${friendsDesc}\n挑选1~2条旧动态留1~3条简短中文评论。只输出JSON数组：[{"id":帖子ID,"author":"好友名","text":"评论"}]`,[{role:'user',content:postsDesc}],'朋友圈评论');const arr=extractJson(cRaw);if(Array.isArray(arr))arr.slice(0,3).forEach(it=>{const pm=S.moments.find(x=>String(x.id)===String(it.id));if(!pm||!it.text)return;const f=S.contacts.find(x=>x.name===it.author||x.name.includes(it.author)||String(it.author||'').includes(x.name.split(' ')[0]));if(!f)return;pm.cmts=pm.cmts||[];pm.cmts.push({a:f.name.split(' ')[0],to:'',t:cleanWxText(it.text)||String(it.text).trim()});});}catch(_){}
           }
           saveState(true);drawMoments();toast('已刷新朋友圈');
         }catch(e){alertBox('刷新失败',e.message);}
       };
-      area.querySelectorAll('.mCmt').forEach(b=>b.onclick=async()=>{if(!S.contacts.length)return;const m=S.moments.find(x=>x.id===Number(b.dataset.id));if(!m)return;m.cmts=m.cmts||[];toast('刷新好友评论...');try{for(const ct of S.contacts.slice().sort(()=>Math.random()-.5).slice(0,2)){const r=await callPhoneLLM(`设定：\n${getContactCardPrompt(ct)}\n评论${S.owner.name}的朋友圈，10~35字直接输出。`,[{role:'user',content:m.text||'请看配图',img:m.img||''}],m.text||'');m.cmts.push({a:ct.name.split(' ')[0],to:'',t:r.trim()});}saveState(true);drawMoments();}catch(e){alertBox('失败',e.message);}});
+      area.querySelectorAll('.mCmt').forEach(b=>b.onclick=async()=>{if(!S.contacts.length)return;const m=S.moments.find(x=>x.id===Number(b.dataset.id));if(!m)return;m.cmts=m.cmts||[];toast('刷新好友评论...');try{for(const ct of S.contacts.slice().sort(()=>Math.random()-.5).slice(0,2)){const r=await callPhoneLLM(`设定：\n${getContactCardPrompt(ct)}\n评论${S.owner.name}的朋友圈，10~35字直接输出，不要旁白。`,[{role:'user',content:m.text||'请看配图',img:m.img||''}],m.text||'');m.cmts.push({a:ct.name.split(' ')[0],to:'',t:cleanWxText(r)||r.trim()});}saveState(true);drawMoments();}catch(e){alertBox('失败',e.message);}});
       area.querySelectorAll('.mLk').forEach(b=>b.onclick=()=>{const m=S.moments.find(x=>x.id===Number(b.dataset.id));if(m){m.liked=!m.liked;m.likes+=m.liked?1:-1;saveState(true);drawMoments();}});
     }
 
@@ -2380,7 +2411,7 @@ window.StoryBridge=(function(){
       const wasActive=callEl.classList.contains('active'),dur=`${String(Math.floor(cSec/60)).padStart(2,'0')}:${String(cSec%60).padStart(2,'0')}`;
       stopTts();if(rec){try{rec.stop();}catch(e){}rec=null;}if(cTimer){clearInterval(cTimer);cTimer=null;}
       c.querySelector('#cAv').classList.remove('spk');callEl.classList.remove('active');
-            if(wasActive&&cur){S.chats[cur.id]=S.chats[cur.id]||[];S.chats[cur.id].push({isCallEnd:true,text:`语音通话已结束（时长 ${dur}）`,ts:Date.now()});cur.last=`[通话已结束 ${dur}]`;saveState(true);drawMsgs();}
+      if(wasActive&&cur){S.chats[cur.id]=S.chats[cur.id]||[];S.chats[cur.id].push({isCallEnd:true,text:`语音通话已结束（时长 ${dur}）`,ts:Date.now()});cur.last=`[通话已结束 ${dur}]`;saveState(true);drawMsgs();}
     }
     callCleanup=endCall;
     async function startCall(incomingText){
@@ -2622,12 +2653,15 @@ window.StoryBridge=(function(){
     saveState,
     refreshAllUI,
     openSessSidebar,
+    openBackendHub,
+    setDrawerHead,
     stopAllGens,
     makeSess,
     defaults:{UI:DEFAULT_UI,FORUM:DEFAULT_FORUM,BROWSER:DEFAULT_BROWSER},
     ui:{ic,escHtml,toast,alertBox,confirmBox,openFormModal},
     onSave:fn=>pluginHooks.onSave.push(fn),
-    onSidebarTop:fn=>pluginHooks.onSidebarTop.push(fn)
+    onSidebarTop:fn=>pluginHooks.onSidebarTop.push(fn),
+    onBackendHub:fn=>pluginHooks.onBackendHub.push(fn)
   };
   window.dispatchEvent(new Event('StoryAppReady'));
 });
