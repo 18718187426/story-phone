@@ -135,6 +135,30 @@
       return pool.length?[pool[0]]:[];
     }
 
+    async function registerCloudAlarmForEvent(ev){
+      if(!ev||!ev.enabled||!window.StoryPush||!window.StoryPush.isPushEnabled())return false;
+      const now=Date.now();
+      const {ts,year}=getNextTriggerTs(ev,now);
+      if(ts<=now-600000)return false;
+      const targets=resolveTargetChars(ev);
+      const who=targets.length?targets.map(x=>x.name).join('、'):'特别的人';
+      const alarmId=`cal_al_${ev.id}_${year}`;
+      try{
+        await window.StoryPush.scheduleEvent({
+          id:alarmId,
+          appId:'calendar',
+          title:`${ev.title} · 特别惊喜`,
+          runAt:ts,
+          mode:'text',
+          body:`${who}在小手机里为你准备了「${ev.title}」的专属惊喜，点击打开查收！`
+        });
+        ev.cloudAlarmId=alarmId;
+        ev.cloudAlarmTs=ts;
+        await saveCal();
+        return true;
+      }catch(_){return false;}
+    }
+
     function getCalendarRequestSpec(sysPrompt,userPrompt){
       const S=App.getState(),sess=getActivePhoneSess();
       let vendor=calApi.vendor||'openai',base=calApi.base,path=calApi.path,key=calApi.key,model=calApi.model;
@@ -256,16 +280,6 @@ ${visualGuide}
       if(unlocked&&meta.autoInstall!==false)installGiftToPhone(gift);
       await saveCal();
 
-      if(!unlocked&&window.StoryPush&&window.StoryPush.isPushEnabled()){
-        window.StoryPush.scheduleEvent({
-          id:`cal_${meta.evId}_${meta.year}_${meta.charName.slice(0,4)}`,
-          appId:'calendar',
-          title:`${meta.evTitle} · 特别惊喜`,
-          runAt:Number(meta.unlockAt),
-          mode:'text',
-          body:`${meta.charName}在你的小手机桌面留了一份「${meta.evTitle}」专属礼物，点击查收！`
-        }).catch(()=>{});
-      }
       if(!silent)toast(unlocked?`【${meta.charName}】的「${meta.evTitle}」惊喜已送达桌面！`:`【${meta.charName}】已悄悄备好惊喜，到点自动拆封`);
       if(activeRenderCal)activeRenderCal(true);
       return gift;
@@ -407,22 +421,26 @@ ${visualGuide}
         toast('你有一份日历特别惊喜已拆封，快去小手机桌面查看！');
       }
 
-      if(calData.pendingJobs.length)return;
       for(const ev of calData.events){
         if(!ev.enabled)continue;
         const {ts,year}=getNextTriggerTs(ev,now);
         const diff=ts-now;
+        if(diff>-600000&&diff<=30*86400*1000&&Number(ev.cloudAlarmTs)!==ts){
+          await registerCloudAlarmForEvent(ev);
+        }
+        if(calData.pendingJobs.length)continue;
         if(diff<=72*3600*1000&&diff>=-24*3600*1000){
           const targets=resolveTargetChars(ev);
           for(const card of targets){
             const exists=calData.gifts.some(g=>g.evId===ev.id&&g.year===year&&g.charName===card.name);
             if(!exists){
               await generateGiftForEvent(ev,card,year,ts,true);
-              return;
+              break;
             }
           }
         }
       }
+      if(activeRenderCal)activeRenderCal();
     }
 
     function openGiftViewer(gift){
@@ -551,11 +569,22 @@ ${visualGuide}
             preset:d.preset||'auto',
             customPrompt:String(d.customPrompt||'').trim(),
             autoInstall:true,
-            enabled:true
+            enabled:true,
+            cloudAlarmId:'',
+            cloudAlarmTs:0
           };
-          if(isEdit){const i=calData.events.findIndex(x=>x.id===ev.id);if(i>=0)calData.events[i]=obj;}
-          else calData.events.unshift(obj);
-          await saveCal();renderCal();toast('日程已保存');
+          if(isEdit){
+            if(ev.cloudAlarmId&&window.StoryPush)window.StoryPush.delEvent(ev.cloudAlarmId).catch(()=>{});
+            const i=calData.events.findIndex(x=>x.id===ev.id);
+            if(i>=0)calData.events[i]=obj;
+          }else{
+            calData.events.unshift(obj);
+          }
+          await saveCal();
+          const synced=await registerCloudAlarmForEvent(obj);
+          renderCal();
+          toast(synced?'日程已保存，已登记云端准点弹窗（到点后5分钟内弹出）':'日程已保存（未开启云端锁屏推送）');
+          checkScheduleAuto();
         },'保存日程');
       }
 
@@ -619,10 +648,14 @@ ${visualGuide}
               const {ts}=getNextTriggerTs(ev,Date.now());
               const daysLeft=Math.ceil((ts-Date.now())/86400000);
               const leftStr=daysLeft<=0?'就是今天':`${daysLeft} 天后`;
+              const alarmOk=Number(ev.cloudAlarmTs)===ts;
               return `<div class="card">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
                   <div><b>${escHtml(ev.title)}</b> <span style="font-size:10.5px;color:var(--gold);margin-left:4px;">${ev.repeat?`每年 ${ev.md}`:ev.date} ${ev.time}</span></div>
-                  <span class="sess-badge ${daysLeft<=3?'ph':'cur'}">${leftStr}</span>
+                  <div style="display:flex;gap:4px;align-items:center;">
+                    ${alarmOk?'<span class="sess-badge ph">已设云端弹窗</span>':''}
+                    <span class="sess-badge ${daysLeft<=3?'ph':'cur'}">${leftStr}</span>
+                  </div>
                 </div>
                 <div style="font-size:11.5px;color:var(--sub);margin-bottom:8px;">
                   对象：${ev.targetMode==='char'&&ev.charName?escHtml(ev.charName):`好感 ≥ ${ev.minAff}`} · 动画：${escHtml(ev.preset||'auto')}${ev.customPrompt?' · 已填专属指令':''}
@@ -639,7 +672,12 @@ ${visualGuide}
           wBody.querySelector('#cmPrev').onclick=()=>{viewM--;if(viewM<0){viewM=11;viewY--;}renderCal();};
           wBody.querySelector('#cmNext').onclick=()=>{viewM++;if(viewM>11){viewM=0;viewY++;}renderCal();};
           wBody.querySelectorAll('.ce-ed').forEach(b=>b.onclick=()=>{const ev=calData.events.find(x=>x.id===b.dataset.id);if(ev)openEventForm(ev);});
-          wBody.querySelectorAll('.ce-dl').forEach(b=>b.onclick=()=>confirmBox('删除日程','确定删除这条日程？',async()=>{calData.events=calData.events.filter(x=>x.id!==b.dataset.id);await saveCal();renderCal();}));
+          wBody.querySelectorAll('.ce-dl').forEach(b=>b.onclick=()=>confirmBox('删除日程','确定删除这条日程？',async()=>{
+            const ev=calData.events.find(x=>x.id===b.dataset.id);
+            if(ev&&ev.cloudAlarmId&&window.StoryPush)window.StoryPush.delEvent(ev.cloudAlarmId).catch(()=>{});
+            calData.events=calData.events.filter(x=>x.id!==b.dataset.id);
+            await saveCal();renderCal();
+          }));
           wBody.querySelectorAll('.ce-gen').forEach(b=>b.onclick=async()=>{
             const ev=calData.events.find(x=>x.id===b.dataset.id);if(!ev)return;
             const targets=resolveTargetChars(ev);
