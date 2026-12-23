@@ -192,7 +192,7 @@ ${visualGuide}
     function syncCustomIconDom(appObj,remove){
       const g1=document.getElementById('g1');
       if(!g1)return;
-      const old=g1.querySelector(`.app[data-id="${CSS.escape(appObj.id)}"]`);
+      const old=Array.from(g1.querySelectorAll('.app')).find(x=>x.dataset.id===appObj.id);
       if(remove){if(old)old.remove();return;}
       if(old){
         const icEl=old.querySelector('.aicon span'),tEl=old.querySelector('.atitle');
@@ -514,7 +514,8 @@ ${visualGuide}
       dev.classList.add('app-open');dev.classList.remove('glass-full');
       win.classList.remove('hide-outer-head','is-glass');
       wTitle.textContent='纪念日日历';
-      wBody.classList.remove('noscroll');wBody.scrollTop=0;
+      wBody.classList.remove('noscroll');wBody.scrollTop=0;wBody.innerHTML='';
+      win.classList.add('open');
 
       const now=new Date();
       let viewY=now.getFullYear(),viewM=now.getMonth(),tab='cal';
@@ -687,7 +688,6 @@ ${visualGuide}
 
       activeRenderCal=renderCal;
       renderCal();
-      win.classList.add('open');
       if(calData.pendingJobs.length)pollPendingJobs(false);
     }
 
