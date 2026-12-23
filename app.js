@@ -145,9 +145,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(ps.length===1&&/^[\u4e00-\u9fa5]{3,4}$/.test(s)){ks.add(s.slice(0,2));ks.add(s.slice(2));}
     return [...ks];
   };
+
+  let S=null;
   const makeSess=(title,cp)=>{
     let defSpId='sp_default',defSm='',defStream=true,defIpId='ip_default',defIm='',defStatIds=['aff','love'];
-    if(typeof S!=='undefined'&&S){
+    if(S&&typeof S==='object'){
       const curS=(S.sessions||[]).find(x=>x.id===S.activeSessionId)||(S.sessions||[])[0];
       const spList=Array.isArray(S.storyProviders)?S.storyProviders:[];
       const sp=spList.find(p=>p.id===curS?.storyProviderId&&p.key&&p.key.trim())
@@ -202,7 +204,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const initSess=makeSess('窗口 1');
   const DEFAULT_S={uiTheme:JSON.parse(JSON.stringify(DEFAULT_UI)),forum:JSON.parse(JSON.stringify(DEFAULT_FORUM)),browser:JSON.parse(JSON.stringify(DEFAULT_BROWSER)),stickers:[],statDefs:JSON.parse(JSON.stringify(DEFAULT_STATS)),mcp:DEFAULT_MCP(),customApps:[],mapRegions:[],storyProviders:[DEFAULT_STORY_PROV()],imgProviders:[DEFAULT_IMG_PROV()],cgApi:DEFAULT_CG_API(),collections:[],worldBooks:[],sessions:[initSess],activeSessionId:initSess.id,phoneLinkedSessionId:initSess.id,story:{api:{enabled:true,key:'',base:'https://api.deepseek.com',path:'/v1/chat/completions',model:'deepseek-chat',models:['deepseek-chat','deepseek-reasoner','gpt-4o','claude-3-5-sonnet-20241022','gemini-2.5-pro'],temp:1.0,topP:0.95,maxTurns:500,stream:true},unreadPhone:0},owner:{name:'我',avatar:'我',customAv:null,sig:'',pin:'1224',payPin:'1224'},api:{enabled:true,key:'',base:'https://api.deepseek.com',path:'/v1/chat/completions',model:'deepseek-chat',models:['deepseek-chat','deepseek-reasoner','gpt-4o','gemini-2.5-pro']},mm:{enabled:false,key:'',group:'',url:'https://api.minimaxi.com/v1/t2a_v2',model:'speech-2.6-hd',voice:'',speed:1.0,fallback:true},wcSet:{interval:45},cards:[],contacts:[],groups:[],chats:{},moments:[],todos:[],diaries:[],goods:[],wallet:{bal:0,tx:[]},history:[],photos:[],set:{bright:85,vol:80}};
 
-  let S=JSON.parse(JSON.stringify(DEFAULT_S));
+  S=JSON.parse(JSON.stringify(DEFAULT_S));
   const loaded=await storage.load();
   if(loaded&&typeof loaded==='object'){
     S={...S,...loaded,uiTheme:{...DEFAULT_UI,...(loaded.uiTheme||{})},forum:{...DEFAULT_FORUM,...(loaded.forum||{}),profile:{...DEFAULT_FORUM.profile,...(loaded.forum?.profile||{})}},browser:{...DEFAULT_BROWSER,...(loaded.browser||{})},mcp:{...DEFAULT_MCP(),...(loaded.mcp||{}),builtin:{...DEFAULT_MCP().builtin,...(loaded.mcp?.builtin||{})}},cgApi:{...DEFAULT_CG_API(),...(loaded.cgApi||{})},story:{...S.story,...(loaded.story||{}),api:{...S.story.api,...(loaded.story?.api||{})}},owner:{...S.owner,...(loaded.owner||{})},api:{...S.api,...(loaded.api||{})},mm:{...S.mm,...(loaded.mm||{})},wcSet:{...S.wcSet,...(loaded.wcSet||{})},set:{...S.set,...(loaded.set||{})}};
@@ -1304,7 +1306,7 @@ window.StoryBridge=(function(){
     $('creamMask').classList.add('show');
   }
   function openCreamCardByName(name,sessCtx){const sess=sessCtx||getPhoneSess(),k=findCardByName(name),nm=k?k.name:String(name||'').trim(),sv=sess.charStats[nm]||sess.charStats[name]||{};openCreamCard({name:nm,role:sv.role||'',stats:sv.stats||{},thought:sv.thought||''},sess);}
-  $('creamMask').onclick=e=>{if(e.target===$('creamMask'))$('creamMask').classList.remove('show');};   function openBackendHub(){
+  $('creamMask').onclick=e=>{if(e.target===$('creamMask'))$('creamMask').classList.remove('show');};  function openBackendHub(){
     $('sessDrawer').classList.remove('show');
     const b=$('storyDrawerBody'),mcpOnCnt=Object.values(S.mcp?.builtin||{}).filter(Boolean).length+(S.mcp?.servers||[]).filter(s=>s.enabled).length;
     b.dataset.memKey='';
@@ -1659,7 +1661,7 @@ window.StoryBridge=(function(){
       <div class="card"><div class="ctitle">自定义剧情页 CSS</div><textarea class="txt" id="uiSC" style="min-height:66px;font-family:monospace;font-size:11px;">${escHtml(u.stCustomCss||'')}</textarea></div>
       <div style="display:flex;gap:8px;margin-bottom:14px;"><button class="bmini danger" id="uiSR" style="flex:1;padding:10px;">恢复默认</button><button class="btn" id="uiSS" style="flex:2;">保存并应用</button></div>`;
     const lv=()=>{u.appBgColor=b.querySelector('#uiAppBg').value;u.stTopFade=Number(b.querySelector('#uiFade').value);u.stRenderHtml=b.querySelector('#uiRH').checked;u.stBarCol1=b.querySelector('#uiBC1').value;u.stBarCol2=b.querySelector('#uiBC2').value;u.stBarText=b.querySelector('#uiBT').value;u.stBarAlpha=Number(b.querySelector('#uiBA').value);u.stBgColor=b.querySelector('#uiSBC').value;u.stUserColor=b.querySelector('#uiUC').value;u.stUserAlpha=Number(b.querySelector('#uiUA').value);u.stAiColor=b.querySelector('#uiAC').value;u.stAiAlpha=Number(b.querySelector('#uiAA').value);u.stTextColor=b.querySelector('#uiST').value;u.stFontSize=Number(b.querySelector('#uiSF').value);u.stCustomCss=b.querySelector('#uiSC').value;b.querySelector('#uiFadeV').textContent=u.stTopFade+'px';b.querySelector('#uiBAV').textContent=u.stBarAlpha+'%';b.querySelector('#uiUAV').textContent=u.stUserAlpha+'%';b.querySelector('#uiAAV').textContent=u.stAiAlpha+'%';b.querySelector('#uiSFV').textContent=u.stFontSize+'px';applyUiTheme();};
-    b.querySelector('#uiAppBg').oninput=e=>{const c=e.target.value;u.appBgColor=c;u.stBgColor=c;u.wcBgColor=c;u.stBarCol1=c;u.stBarCol2=c;u.stBarText=isLightHex(c)?'#352a24':'#f2f3f7';b.querySelector('#uiSBC').value=c;b.querySelector('#uiBC1').value=c;b.querySelector('#uiBC2').value=c;b.querySelector('#uiBT').value=u.stBarText;applyUiTheme();};
+        b.querySelector('#uiAppBg').oninput=e=>{const c=e.target.value;u.appBgColor=c;u.stBgColor=c;u.wcBgColor=c;u.stBarCol1=c;u.stBarCol2=c;u.stBarText=isLightHex(c)?'#352a24':'#f2f3f7';b.querySelector('#uiSBC').value=c;b.querySelector('#uiBC1').value=c;b.querySelector('#uiBC2').value=c;b.querySelector('#uiBT').value=u.stBarText;applyUiTheme();};
     b.querySelectorAll('.app-pd').forEach(p=>p.onclick=()=>{const c=p.dataset.c,t=p.dataset.txt,ai=p.dataset.ai,pt=p.dataset.pt;u.appBgColor=c;u.stBgColor=c;u.wcBgColor=c;u.stTextColor=t;u.stAiColor=ai;u.phoneTextColor=pt;u.stBarCol1=p.dataset.bc1;u.stBarCol2=p.dataset.bc2;u.stBarText=p.dataset.bt;b.querySelector('#uiAppBg').value=c;b.querySelector('#uiSBC').value=c;b.querySelector('#uiST').value=t;b.querySelector('#uiAC').value=ai;b.querySelector('#uiBC1').value=p.dataset.bc1;b.querySelector('#uiBC2').value=p.dataset.bc2;b.querySelector('#uiBT').value=p.dataset.bt;applyUiTheme();saveState(true);toast('已一键同步全站同色系');});
     ['#uiFade','#uiBC1','#uiBC2','#uiBT','#uiBA','#uiSBC','#uiUC','#uiUA','#uiAC','#uiAA','#uiST','#uiSF'].forEach(s=>b.querySelector(s).oninput=lv);
     b.querySelector('#uiRH').onchange=()=>{lv();renderStory(true);};
@@ -2133,6 +2135,7 @@ window.StoryBridge=(function(){
       try{
         const wxRule='【最高优先级·微信格式铁律】：你现在是在手机微信上给对方发文字消息，完全覆盖任何世界书的小说叙事要求！严禁出现任何旁白、时间地点说明、手机震动描写、动作或心理描写、括号（）内容以及引号「」『』！像真人发微信一样直接输出1~2句自然中文口语，多条用 ||| 分隔。';
         const raw=await callPhoneLLM(`${wxRule}\n${sc?`【主剧情背景】：\n${sc}\n`:''}设定：\n${getContactCardPrompt(ct)}\n主动给${S.owner.name}发一条简短自然中文微信。`,hist.concat([{role:'user',content:'(主动发一条微信，严禁旁白和括号)'}]),ct.name);
+        if(!S.contacts.some(x=>x.id===ct.id))return;
         const parts=raw.split('|||').map(cleanWxText).filter(Boolean).slice(0,2);
         const finalList=parts.length?parts:[cleanWxText(raw)||raw.trim()];
         S.chats[ct.id]=S.chats[ct.id]||[];
@@ -2517,7 +2520,7 @@ window.StoryBridge=(function(){
         const raw=await callPhoneLLM(`你是微信群聊【${tg.name}】模拟引擎。群成员有：${mems.map(x=>x.name).join('、')} 以及用户「${S.owner.name}」。\n${sc?'【主剧情背景】：\n'+sc+'\n':''}【群成员人设】：\n${memInfo}\n\n【回复要求】：\n1. 根据群内最新发言，挑选 2~4 位合适成员接力聊天；\n2. 严禁任何旁白、括号动作描写或引号，像真人发微信一样直接写聊天文字；\n3. name 必须严格使用上述群成员原名；\n4. 只输出 JSON 数组：[{"name":"成员原名","text":"消息内容"}]`,hist,tx);
         let arr=[];try{const ps=extractJson(raw);arr=Array.isArray(ps)?ps:(ps?.messages||[]);}catch(_){raw.split('\n').forEach(ln=>{const mt=ln.match(/^([^：:]+)[：:]\s*(.+)$/);if(mt)arr.push({name:mt[1].trim(),text:mt[2].trim()});});}
         if(!arr.length)arr=[{name:mems[0].name,text:raw.trim()}];
-        arr.slice(0,5).forEach((item,i)=>setTimeout(()=>{const sn=String(item.name||mems[0].name).trim(),txt=cleanWxText(item.text||'');if(!txt)return;const matchCt=mems.find(x=>x.name===sn||x.name.includes(sn)||sn.includes(x.name.split(' ')[0]))||mems[0];S.chats[tg.id].push({from:'them',senderId:matchCt.id,senderName:matchCt.name,text:txt,ts:Date.now()});tg.last=`${matchCt.name.split(' ')[0]}: ${stripParen(txt)}`;saveState(true);if(curGroup&&curGroup.id===tg.id)drawMsgs();else drawChats();},i*650));
+        arr.slice(0,5).forEach((item,i)=>setTimeout(()=>{if(!S.groups.some(x=>x.id===tg.id))return;const sn=String(item.name||mems[0].name).trim(),txt=cleanWxText(item.text||'');if(!txt)return;const matchCt=mems.find(x=>x.name===sn||x.name.includes(sn)||sn.includes(x.name.split(' ')[0]))||mems[0];S.chats[tg.id]=S.chats[tg.id]||[];S.chats[tg.id].push({from:'them',senderId:matchCt.id,senderName:matchCt.name,text:txt,ts:Date.now()});tg.last=`${matchCt.name.split(' ')[0]}: ${stripParen(txt)}`;saveState(true);if(curGroup&&curGroup.id===tg.id)drawMsgs();else drawChats();},i*650));
       }catch(e){alertBox('群聊回复失败',e.message);}
     }
 
