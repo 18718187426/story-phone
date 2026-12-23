@@ -126,7 +126,8 @@
 
     App.onSidebarTop(container=>{
       const cur=meta.slots.find(x=>x.id===meta.activeId)||meta.slots[0];
-      container.innerHTML=`
+      const wrap=document.createElement('div');
+      wrap.innerHTML=`
         <div class="slot-box">
           <div class="slot-head">
             <span style="font-size:12px;font-weight:700;color:var(--gold);display:inline-flex;align-items:center;gap:5px;">${ic('layers',14)} 平行存档 (${meta.slots.length})</span>
@@ -151,19 +152,20 @@
             <button class="bmini" id="slClone" style="padding:7px 4px;">复制当前存档</button>
           </div>
         </div>`;
+      container.prepend(wrap);
 
-      container.querySelectorAll('.slot-row').forEach(row=>row.onclick=e=>{
+      wrap.querySelectorAll('.slot-row').forEach(row=>row.onclick=e=>{
         if(e.target.closest('button'))return;
         switchSlot(row.dataset.slid);
       });
-      container.querySelectorAll('.sl-ren').forEach(btn=>btn.onclick=e=>{
+      wrap.querySelectorAll('.sl-ren').forEach(btn=>btn.onclick=e=>{
         e.stopPropagation();
         const sl=meta.slots.find(x=>x.id===btn.dataset.slid);if(!sl)return;
         openFormModal('重命名存档',[{key:'n',label:'存档名称',value:sl.name}],async d=>{
           if(d.n&&d.n.trim()){sl.name=d.n.trim();await slotDB.put(META_KEY,meta);App.openSessSidebar();toast('存档已改名');}
         });
       });
-      container.querySelectorAll('.sl-del').forEach(btn=>btn.onclick=e=>{
+      wrap.querySelectorAll('.sl-del').forEach(btn=>btn.onclick=e=>{
         e.stopPropagation();
         if(meta.slots.length<=1)return;
         const sl=meta.slots.find(x=>x.id===btn.dataset.slid);if(!sl)return;
@@ -183,7 +185,7 @@
           }
         });
       });
-      container.querySelector('#slNewBlank').onclick=async()=>{
+      wrap.querySelector('#slNewBlank').onclick=async()=>{
         if(switching)return;
         const id='slot_'+Date.now(),name=`存档 ${meta.slots.length+1}`;
         await slotDB.put(id,createBlankSlotData(App));
@@ -191,7 +193,7 @@
         await slotDB.put(META_KEY,meta);
         await switchSlot(id);
       };
-      container.querySelector('#slClone').onclick=async()=>{
+      wrap.querySelector('#slClone').onclick=async()=>{
         if(switching)return;
         const id='slot_'+Date.now(),name=`${cur?.name||'存档'} · 副本`;
         await slotDB.put(id,extractSlotData(App.getState()));

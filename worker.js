@@ -208,7 +208,7 @@ const jsonRes = (obj, status = 200) => new Response(JSON.stringify(obj), {
 });
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const p = url.pathname;
 
@@ -216,6 +216,76 @@ export default {
       try {
         const vapid = await getVapidKeys(env);
         return jsonRes({ ok: true, publicKey: vapid.pub });
+      } catch (e) {
+        return jsonRes({ ok: false, error: e.message }, 500);
+      }
+    }
+
+    if (p === '/api/story/start' && request.method === 'POST') {
+      try {
+        const body = await request.json();
+        const uid = String(body.uid || 'anon').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+        const targetUrl = String(body.url || '').trim();
+        if (!/^https?:\/\//i.test(targetUrl)) return jsonRes({ ok: false, error: '无效的模型接口地址' }, 400);
+
+        const jobId = 'job_' + Date.now() + '_' + Math.floor(Math.random() * 9999);
+        const jKey = `j:${uid}:${jobId}`;
+        await env.KV.put(jKey, JSON.stringify({ status: 'running', ts: Date.now() }), { expirationTtl: 1800 });
+
+        ctx.waitUntil((async () => {
+          try {
+            const payload = { ...(body.payload || {}), stream: false };
+            const res = await fetch(targetUrl, {
+              method: 'POST',
+              headers: body.headers || { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            if (!res.ok) {
+              const t = await res.text().catch(() => '');
+              throw new Error(`HTTP ${res.status}: ${t.slice(0, 140)}`);
+            }
+            const d = await res.json();
+            const text = body.isClaude
+              ? (d?.content?.map(x => x.text || '').join('') || '')
+              : (d?.choices?.[0]?.message?.content || '');
+            if (!text) throw new Error('模型返回为空');
+            await env.KV.put(jKey, JSON.stringify({ status: 'done', text, ts: Date.now() }), { expirationTtl: 1800 });
+
+            // 若用户开启了锁屏推送，顺手发一条完成横幅
+            if (uid && uid !== 'anon') {
+              const uCfg = await env.KV.get('u:' + uid, 'json');
+              if (uCfg && uCfg.enabled && uCfg.subscription) {
+                await sendWebPush(env, uCfg.subscription, {
+                  title: `${body.sessTitle || '主剧情'} · 已生成完毕`,
+                  body: text.replace(/<[^>]+>/g, '').trim().slice(0, 60) || '点击返回查看最新剧情',
+                  cid: ''
+                }).catch(() => {});
+              }
+            }
+          } catch (err) {
+            await env.KV.put(jKey, JSON.stringify({ status: 'error', error: err.message || '云端生成失败', ts: Date.now() }), { expirationTtl: 1800 });
+          }
+        })());
+
+        return jsonRes({ ok: true, jobId });
+      } catch (e) {
+        return jsonRes({ ok: false, error: e.message }, 500);
+      }
+    }
+
+    if (p === '/api/story/poll' && request.method === 'POST') {
+      try {
+        const body = await request.json();
+        const uid = String(body.uid || 'anon').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+        const jobId = String(body.jobId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+        if (!jobId) return jsonRes({ ok: false, status: 'not_found' }, 400);
+        const jKey = `j:${uid}:${jobId}`;
+        const job = await env.KV.get(jKey, 'json');
+        if (!job) return jsonRes({ ok: false, status: 'not_found' });
+        if (job.status === 'done' || job.status === 'error') {
+          await env.KV.delete(jKey);
+        }
+        return jsonRes({ ok: true, ...job });
       } catch (e) {
         return jsonRes({ ok: false, error: e.message }, 500);
       }
