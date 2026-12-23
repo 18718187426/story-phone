@@ -1,7 +1,18 @@
 {
   "name": "story-phone",
+  "main": "worker.js",
   "compatibility_date": "2026-01-01",
   "assets": {
-    "directory": "."
+    "directory": ".",
+    "binding": "ASSETS"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "681266389ff443149dbce38c9df29909"
+    }
+  ],
+  "triggers": {
+    "crons": ["*/10 * * * *"]
   }
 }
