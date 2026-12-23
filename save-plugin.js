@@ -40,6 +40,16 @@
           tx.oncomplete=()=>res(true);tx.onerror=()=>rej(tx.error);
         });
       }catch(_){}
+    },
+    async clear(){
+      try{
+        const db=await this.open();
+        await new Promise((res,rej)=>{
+          const tx=db.transaction(SLOT_STORE,'readwrite');
+          tx.objectStore(SLOT_STORE).clear();
+          tx.oncomplete=()=>res(true);tx.onerror=()=>rej(tx.error);
+        });
+      }catch(_){}
     }
   };
 
@@ -60,7 +70,32 @@
 
   function createBlankSlotData(App){
     const S=App.getState();
+    const curSess=(S.sessions||[]).find(x=>x.id===S.activeSessionId)||(S.sessions||[])[0];
+    const validProv=(S.storyProviders||[]).find(p=>p.id===curSess?.storyProviderId&&p.key&&p.key.trim())
+      ||(S.storyProviders||[]).find(p=>p.key&&p.key.trim())
+      ||(S.storyProviders||[])[0];
+    const validImgProv=(S.imgProviders||[]).find(p=>p.id===curSess?.imgProviderId)||(S.imgProviders||[])[0];
     const s0=App.makeSess('窗口 1');
+    if(validProv){
+      s0.storyProviderId=validProv.id;
+      const ms=(Array.isArray(validProv.enabledModels)&&validProv.enabledModels.length)?validProv.enabledModels:(validProv.models||[]);
+      s0.storyModel=(curSess&&curSess.storyProviderId===validProv.id&&curSess.storyModel&&ms.includes(curSess.storyModel))
+        ?curSess.storyModel
+        :(ms.includes(validProv.model)?validProv.model:(ms[0]||validProv.model||''));
+    }
+    if(curSess){
+      s0.stream=curSess.stream!==false;
+      s0.statusCardEnabled=curSess.statusCardEnabled!==false;
+      s0.choicesEnabled=curSess.choicesEnabled!==false;
+      s0.mcpEnabled=curSess.mcpEnabled!==false;
+      s0.imgEnabled=!!curSess.imgEnabled;
+      s0.imgSysPrompt=curSess.imgSysPrompt||s0.imgSysPrompt;
+      s0.imgUsePromptLLM=curSess.imgUsePromptLLM!==false;
+    }
+    if(validImgProv){
+      s0.imgProviderId=validImgProv.id;
+      s0.imgModel=(curSess&&curSess.imgProviderId===validImgProv.id&&curSess.imgModel)?curSess.imgModel:(validImgProv.model||'');
+    }
     return{
       uiTheme:JSON.parse(JSON.stringify(App.defaults.UI)),
       sessions:[s0],
@@ -92,17 +127,18 @@
     }
 
     let switching=false,syncTimer=null;
-    function syncActiveSlotNow(){
+    async function syncActiveSlotNow(){
       if(switching||!meta?.activeId)return;
       const cur=meta.slots.find(x=>x.id===meta.activeId);
       if(cur)cur.updatedAt=Date.now();
-      slotDB.put(meta.activeId,extractSlotData(App.getState()));
-      slotDB.put(META_KEY,meta);
+      await slotDB.put(meta.activeId,extractSlotData(App.getState()));
+      await slotDB.put(META_KEY,meta);
     }
-    App.onSave(()=>{
+    App.onSave((_S,imm)=>{
       if(switching)return;
       clearTimeout(syncTimer);
-      syncTimer=setTimeout(syncActiveSlotNow,260);
+      if(imm)syncActiveSlotNow();
+      else syncTimer=setTimeout(syncActiveSlotNow,260);
     });
 
     async function switchSlot(targetId){
@@ -123,6 +159,46 @@
         toast(`已切换至：${info?.name||'存档'}`);
       }finally{switching=false;}
     }
+
+    window.StorySlots={
+      syncNow:syncActiveSlotNow,
+      async exportAllSlots(){
+        await syncActiveSlotNow();
+        const dataById={};
+        for(const sl of (meta.slots||[])){
+          if(sl.id===meta.activeId)dataById[sl.id]=extractSlotData(App.getState());
+          else{
+            const d=await slotDB.get(sl.id);
+            if(d)dataById[sl.id]=d;
+          }
+        }
+        return{
+          meta:JSON.parse(JSON.stringify(meta)),
+          dataById
+        };
+      },
+      async importAllSlots(bundle){
+        if(!bundle||!bundle.meta||!Array.isArray(bundle.meta.slots)||!bundle.meta.slots.length)return false;
+        switching=true;
+        try{
+          App.stopAllGens();
+          await slotDB.clear();
+          const newMeta=JSON.parse(JSON.stringify(bundle.meta));
+          const dataById=bundle.dataById||{};
+          for(const sl of newMeta.slots){
+            if(dataById[sl.id])await slotDB.put(sl.id,dataById[sl.id]);
+          }
+          if(!newMeta.activeId||!newMeta.slots.some(x=>x.id===newMeta.activeId)){
+            newMeta.activeId=newMeta.slots[0].id;
+          }
+          meta=newMeta;
+          await slotDB.put(META_KEY,meta);
+          const actData=dataById[meta.activeId]||await slotDB.get(meta.activeId);
+          if(actData)applySlotData(App.getState(),actData,App);
+          return true;
+        }finally{switching=false;}
+      }
+    };
 
     App.onSidebarTop(container=>{
       const cur=meta.slots.find(x=>x.id===meta.activeId)||meta.slots[0];
