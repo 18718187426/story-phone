@@ -1,5 +1,5 @@
 (function(){
-  const CAL_DB='StoryPhoneCalDB',CAL_STORE='kv',CFG_KEY='cal_cfg_v1',API_KEY='cal_api_v1';
+  const CAL_DB='StoryPhoneCalDB',CAL_STORE='kv',CFG_KEY='cal_cfg_v1',API_KEY='cal_api_v1',AUTH_KEY='story_push_auth_v1';
 
   const calDB={
     open(){
@@ -53,6 +53,7 @@
 
   function pad2(n){return String(n).padStart(2,'0');}
   function apiUrl(b,p){b=String(b||'').trim().replace(/\/+$/,'');p=String(p||'').trim();if(!p.startsWith('/'))p='/'+p;if(b.endsWith('/v1')&&p.startsWith('/v1/'))p=p.slice(3);return b+p;}
+  function getPushAuth(){try{return JSON.parse(localStorage.getItem(AUTH_KEY)||'null');}catch(_){return null;}}
 
   function getNextTriggerTs(ev,nowMs){
     const now=new Date(nowMs||Date.now());
@@ -84,7 +85,7 @@
 
     const saveCal=()=>calDB.put(CFG_KEY,calData);
     const saveApi=()=>calDB.put(API_KEY,calApi);
-    let activeRenderCal=null,generating=false;
+    let activeRenderCal=null,generating=false,serverJobsMap={},serverHasPush=false,pollTimer=null;
 
     function getActivePhoneSess(){
       const S=App.getState();
@@ -117,8 +118,10 @@
       const S=App.getState(),sess=getActivePhoneSess();
       let vendor=calApi.vendor||'openai',base=calApi.base,path=calApi.path,key=calApi.key,model=calApi.model;
       if(calApi.useStoryApi){
-        const sp=(S.storyProviders||[]).find(p=>p.id===sess?.storyProviderId)||(S.storyProviders||[])[0];
-        if(!sp||!sp.key?.trim())throw new Error('未配置剧情 API Key，请先在后台设置填写，或在日历 API 设置中填独立 Key');
+        const sp=(S.storyProviders||[]).find(p=>p.id===sess?.storyProviderId&&p.key?.trim())
+          ||(S.storyProviders||[]).find(p=>p.key?.trim())
+          ||(S.storyProviders||[])[0];
+        if(!sp||!sp.key?.trim())throw new Error('未配置剧情 API Key，请先填写或到日历 API 配独立 Key');
         vendor=sp.vendor||'openai';base=sp.base;path=sp.path;key=sp.key;model=sess?.storyModel||sp.model;
       }
       if(!key||!key.trim())throw new Error('请先在「后台全局设置 -> 日历惊喜专属 API」填写 API Key');
@@ -127,9 +130,12 @@
       const headers=isClaude
         ?{'Content-Type':'application/json','x-api-key':key.trim(),'anthropic-version':'2023-06-01'}
         :{'Content-Type':'application/json','Authorization':`Bearer ${key.trim()}`};
+      const isReasoning=/^(?:o[134]|gpt-5)/i.test(model)||/reasoner/i.test(model);
       const bodyObj=isClaude
         ?{model,max_tokens:8192,system:sysPrompt,messages:[{role:'user',content:userPrompt}],temperature:0.85,stream:false}
-        :{model,messages:[{role:'system',content:sysPrompt},{role:'user',content:userPrompt}],temperature:0.85,stream:false};
+        :(isReasoning
+          ?{model,messages:[{role:'system',content:sysPrompt},{role:'user',content:userPrompt}],stream:false}
+          :{model,messages:[{role:'system',content:sysPrompt},{role:'user',content:userPrompt}],temperature:0.85,stream:false});
       return{url,headers,bodyObj,isClaude};
     }
 
@@ -213,19 +219,36 @@ ${visualGuide}
       injectCalDesktopIcon();
     }
 
-    /* 把日程同步到服务器后端：服务器在锁屏/关机时提前 2 小时自动生成 3D HTML，到点弹锁屏通知 */
-    async function syncEventToServer(ev){
-      if(!ev||!ev.enabled||!window.StoryPush||typeof window.StoryPush.scheduleCalJob!=='function')return false;
+    async function fetchServerCalStatus(){
+      const auth=getPushAuth();
+      if(!auth||!auth.uid||!auth.token)return;
+      try{
+        const r=await fetch('/api/push/cal_status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:auth.uid,token:auth.token})});
+        if(!r.ok)return;
+        const d=await r.json();
+        if(!d.ok)return;
+        serverHasPush=!!d.hasPushSub;
+        const m={};
+        (d.jobs||[]).forEach(j=>{m[j.evId]=j;});
+        serverJobsMap=m;
+      }catch(_){}
+    }
+
+    async function syncEventToServer(ev,forceReset){
+      if(!ev||!ev.enabled)return{ok:false,reason:'日程未启用'};
+      if(!window.StoryPush||typeof window.StoryPush.scheduleCalJob!=='function')return{ok:false,reason:'推送插件未就绪'};
       const targets=resolveTargetChars(ev);
-      if(!targets.length)return false;
+      if(!targets.length){
+        return{ok:false,reason:ev.targetMode==='char'?`指定角色「${ev.charName}」未在绑定窗口勾选`:`当前窗口无人达到好感 ≥ ${ev.minAff}`};
+      }
       const now=Date.now();
       const {ts,year}=getNextTriggerTs(ev,now);
-      if(ts<=now-600000)return false;
+      if(ts<=now-600000)return{ok:false,reason:'设定时间已过 10 分钟以上'};
       try{
         const card=targets[0];
         const {sysPrompt,userPrompt}=buildSurprisePrompts(ev,card);
         const spec=getCalendarRequestSpec(sysPrompt,userPrompt);
-        await window.StoryPush.scheduleCalJob({
+        const res=await window.StoryPush.scheduleCalJob({
           id:`cj_${ev.id}_${year}`,
           evId:ev.id,
           evTitle:ev.title,
@@ -234,12 +257,21 @@ ${visualGuide}
           unlockAt:ts,
           genAt:Math.max(now,ts-2*3600*1000),
           autoInstall:ev.autoInstall!==false,
+          forceReset:!!forceReset,
           spec
         });
-        ev.cloudAlarmTs=ts;
+        if(!res||!res.ok)return{ok:false,reason:res?.error||'服务器拒绝托管'};
+        ev.cloudJobVer=2;
+        ev.cloudJobTs=ts;
+        ev.syncErr='';
         await saveCal();
-        return true;
-      }catch(_){return false;}
+        await fetchServerCalStatus();
+        return{ok:true,charName:card.name};
+      }catch(e){
+        ev.syncErr=e.message||'托管失败';
+        await saveCal();
+        return{ok:false,reason:e.message||'托管失败'};
+      }
     }
 
     async function pullReadyGiftsFromServer(){
@@ -323,10 +355,13 @@ ${visualGuide}
       for(const ev of calData.events){
         if(!ev.enabled)continue;
         const {ts}=getNextTriggerTs(ev,now);
-        if(ts>now-600000&&ts-now<=30*86400*1000&&Number(ev.cloudAlarmTs)!==ts){
-          await syncEventToServer(ev);
+        const needSync=(ev.cloudJobVer!==2||Number(ev.cloudJobTs)!==ts);
+        if(ts>now-600000&&ts-now<=30*86400*1000&&needSync){
+          await syncEventToServer(ev,false);
         }
       }
+      await fetchServerCalStatus();
+      if(activeRenderCal)activeRenderCal();
     }
 
     function openGiftViewer(gift){
@@ -402,7 +437,11 @@ ${visualGuide}
         const man=b.querySelector('#caMdMan').value.trim();
         calApi.model=man||b.querySelector('#caMdSel').value||'deepseek-chat';
         if(man&&!calApi.models.includes(man))calApi.models.unshift(man);
-        await saveApi();toast('日历专属 API 已保存');
+        await saveApi();
+        calData.events.forEach(ev=>{ev.cloudJobVer=0;});
+        await saveCal();
+        checkScheduleAuto();
+        toast('日历专属 API 已保存并重新托管日程');
       };
     }
 
@@ -456,16 +495,19 @@ ${visualGuide}
             customPrompt:String(d.customPrompt||'').trim(),
             autoInstall:true,
             enabled:true,
-            cloudAlarmTs:0
+            cloudJobVer:0,
+            cloudJobTs:0,
+            syncErr:''
           };
           if(isEdit){
             const i=calData.events.findIndex(x=>x.id===ev.id);
             if(i>=0)calData.events[i]=obj;
           }else calData.events.unshift(obj);
           await saveCal();
-          const synced=await syncEventToServer(obj);
+          const res=await syncEventToServer(obj,true);
           renderCal();
-          toast(synced?'日程已托管给服务器，到点锁屏也能自动生成并弹窗':'日程已保存');
+          if(res.ok)toast(`已托管给服务器（由 ${res.charName} 筹备），锁屏到点自动推送`);
+          else alertBox('已保存，但暂未托管给服务器',`原因：${escHtml(res.reason||'未知')}<br><br>满足条件后点日程上的「托管给服务器」即可。`);
         },'保存日程');
       }
 
@@ -498,7 +540,10 @@ ${visualGuide}
         if(tab==='cal'){
           wBody.innerHTML=`<div style="padding:14px;">
             ${tabBar}
-            <div style="font-size:11px;color:var(--sub);margin:0 2px 9px;">当前绑定窗口：<b>${escHtml(sess?.title||'未绑定')}</b>（服务器后台自动生成+锁屏弹窗）</div>
+            <div style="font-size:11px;color:var(--sub);margin:0 2px 9px;display:flex;justify-content:space-between;align-items:center;">
+              <span>绑定窗口：<b>${escHtml(sess?.title||'未绑定')}</b> · 锁屏推送：${serverHasPush?'<b style="color:var(--ok);">在线</b>':'<b style="color:var(--danger);">未同步</b>'}</span>
+              <button class="bmini" id="calRefStat" style="padding:2px 7px;font-size:10px;">刷新状态</button>
+            </div>
             <div class="card" style="border-color:var(--b-gold);">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                 <button class="bmini" id="cmPrev">‹</button>
@@ -514,21 +559,30 @@ ${visualGuide}
               const {ts}=getNextTriggerTs(ev,Date.now());
               const daysLeft=Math.ceil((ts-Date.now())/86400000);
               const leftStr=daysLeft<=0?'就是今天':`${daysLeft} 天后`;
-              const alarmOk=Number(ev.cloudAlarmTs)===ts;
               const matchedCnt=resolveTargetChars(ev).length;
+              const sj=serverJobsMap[ev.id];
+              let srvBadge='<span class="sess-badge cur">未托管</span>',srvHint='';
+              if(sj){
+                if(sj.notified&&sj.hasHtml){srvBadge='<span class="sess-badge ph">已推送</span>';}
+                else if(sj.hasHtml){srvBadge='<span class="sess-badge ph">已备好·待到点</span>';}
+                else if(sj.running){srvBadge='<span class="sess-badge run">服务器生成中</span>';}
+                else if(sj.error){srvBadge='<span class="sess-badge" style="background:rgba(255,77,79,.2);color:#ff4d4f;">生成报错</span>';srvHint=`<div style="font-size:11px;color:#ff4d4f;margin-bottom:6px;">服务器报错：${escHtml(sj.error)}</div>`;}
+                else{srvBadge='<span class="sess-badge ph">已托管排队</span>';}
+              }else if(ev.syncErr){
+                srvHint=`<div style="font-size:11px;color:#ff4d4f;margin-bottom:6px;">未托管原因：${escHtml(ev.syncErr)}</div>`;
+              }
               return `<div class="card">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
                   <div><b>${escHtml(ev.title)}</b> <span style="font-size:10.5px;color:var(--gold);margin-left:4px;">${ev.repeat?`每年 ${ev.md}`:ev.date} ${ev.time}</span></div>
-                  <div style="display:flex;gap:4px;align-items:center;">
-                    ${alarmOk?'<span class="sess-badge ph">后台托管</span>':''}
-                    <span class="sess-badge ${daysLeft<=3?'ph':'cur'}">${leftStr}</span>
-                  </div>
+                  <div style="display:flex;gap:4px;align-items:center;">${srvBadge}<span class="sess-badge ${daysLeft<=3?'ph':'cur'}">${leftStr}</span></div>
                 </div>
-                <div style="font-size:11.5px;color:var(--sub);margin-bottom:8px;">
+                <div style="font-size:11.5px;color:var(--sub);margin-bottom:6px;">
                   对象：${ev.targetMode==='char'&&ev.charName?escHtml(ev.charName):`好感 ≥ ${ev.minAff}（当前达标 ${matchedCnt} 人）`} · 动画：${escHtml(ev.preset||'auto')}
                 </div>
+                ${srvHint}
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   <button class="btn ce-gen" data-id="${ev.id}" style="width:auto;padding:5px 10px;font-size:11px;">立即后台生成</button>
+                  <button class="bmini ce-sync" data-id="${ev.id}">重新托管</button>
                   <button class="bmini ce-ed" data-id="${ev.id}">编辑</button>
                   <button class="bmini danger ce-dl" data-id="${ev.id}">删除</button>
                 </div>
@@ -536,13 +590,22 @@ ${visualGuide}
             }).join('')}
           </div>`;
 
+          wBody.querySelector('#calRefStat').onclick=async()=>{await pullReadyGiftsFromServer();await fetchServerCalStatus();renderCal();toast('已同步服务器最新状态');};
           wBody.querySelector('#cmPrev').onclick=()=>{viewM--;if(viewM<0){viewM=11;viewY--;}renderCal();};
           wBody.querySelector('#cmNext').onclick=()=>{viewM++;if(viewM>11){viewM=0;viewY++;}renderCal();};
           wBody.querySelectorAll('.ce-ed').forEach(b=>b.onclick=()=>{const ev=calData.events.find(x=>x.id===b.dataset.id);if(ev)openEventForm(ev);});
+          wBody.querySelectorAll('.ce-sync').forEach(b=>b.onclick=async()=>{
+            const ev=calData.events.find(x=>x.id===b.dataset.id);if(!ev)return;
+            toast('正在上传到服务器托管...');
+            const res=await syncEventToServer(ev,true);
+            renderCal();
+            if(res.ok)toast(`已托管给服务器（${res.charName}），到点自动生成并推送`);
+            else alertBox('托管失败',escHtml(res.reason||'请检查好感度门槛与 API Key'));
+          });
           wBody.querySelectorAll('.ce-dl').forEach(b=>b.onclick=()=>confirmBox('删除日程','确定删除这条日程？',async()=>{
             if(window.StoryPush)window.StoryPush.delEvent(b.dataset.id).catch(()=>{});
             calData.events=calData.events.filter(x=>x.id!==b.dataset.id);
-            await saveCal();renderCal();
+            await saveCal();await fetchServerCalStatus();renderCal();
           }));
           wBody.querySelectorAll('.ce-gen').forEach(b=>b.onclick=async()=>{
             const ev=calData.events.find(x=>x.id===b.dataset.id);if(!ev)return;
@@ -592,6 +655,13 @@ ${visualGuide}
 
       activeRenderCal=renderCal;
       renderCal();
+      checkScheduleAuto();
+      clearInterval(pollTimer);
+      pollTimer=setInterval(()=>{
+        if(!win.classList.contains('open')||wTitle.textContent!=='纪念日日历'){clearInterval(pollTimer);return;}
+        pullReadyGiftsFromServer();
+        fetchServerCalStatus().then(()=>renderCal());
+      },15000);
     }
 
     function injectCalDesktopIcon(){
@@ -613,6 +683,7 @@ ${visualGuide}
 
     setTimeout(()=>checkScheduleAuto(),2500);
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkScheduleAuto();});
+    window.addEventListener('focus',()=>pullReadyGiftsFromServer());
   }
 
   if(window.StoryApp)initCalendarPlugin();

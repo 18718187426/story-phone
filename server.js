@@ -86,11 +86,14 @@ function cleanWxText(t) {
 function extractHtmlFromLLM(raw) {
   const s = String(raw || '').trim();
   const m = s.match(/```(?:html|htm)?\s*\n([\s\S]*?)```/i);
-  if (m && /<html|<!doctype|<canvas|<body/i.test(m[1])) return m[1].trim();
+  if (m && /<html|<!doctype|<canvas|<body|<script/i.test(m[1])) return m[1].trim();
   const idx = s.search(/<!doctype\s+html|<html[\s>]/i);
   if (idx >= 0) {
     const end = s.toLowerCase().lastIndexOf('</html>');
     return (end > idx ? s.slice(idx, end + 7) : s.slice(idx)).trim();
+  }
+  if (/<canvas[\s>]/i.test(s) && /<script[\s>]/i.test(s)) {
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>${s}</body></html>`;
   }
   return '';
 }
@@ -203,14 +206,24 @@ async function callSimpleLLM(apiCfg, messages, temp = 0.9) {
 
 async function runCalHtmlSpec(spec) {
   if (!spec || !spec.url || !spec.headers || !spec.bodyObj) throw new Error('缺少日历模型请求参数');
-  const r = await fetch(spec.url, {
+  let bodyObj = { ...spec.bodyObj, stream: false };
+  let r = await fetch(spec.url, {
     method: 'POST',
     headers: spec.headers,
-    body: JSON.stringify(spec.bodyObj)
+    body: JSON.stringify(bodyObj)
   });
+  if (r.status === 400 && !spec.isClaude && 'temperature' in bodyObj) {
+    const fallbackBody = { ...bodyObj };
+    delete fallbackBody.temperature;
+    r = await fetch(spec.url, {
+      method: 'POST',
+      headers: spec.headers,
+      body: JSON.stringify(fallbackBody)
+    });
+  }
   if (!r.ok) {
     const tx = await r.text().catch(() => '');
-    throw new Error(`HTTP ${r.status}: ${tx.slice(0, 160)}`);
+    throw new Error(`HTTP ${r.status}: ${tx.slice(0, 140)}`);
   }
   const d = await r.json();
   const out = spec.isClaude
@@ -261,68 +274,97 @@ async function generateAndPushForUser(uid, cfg) {
   return { ok: true, msg: msgObj, expired: !!pushRes.expired };
 }
 
-/* === 后台巡检：日历 3D HTML 惊喜自动生成 + 到点锁屏推送 === */
-async function processUserCalJobs(uid, cfg) {
-  const jKey = 'caljobs:' + uid;
-  const jobs = (await KV.get(jKey, 'json')) || [];
-  if (!jobs.length) return;
-  const now = Date.now();
-  let changed = false;
+/* === 后台巡检：日历 3D HTML 惊喜自动生成 + 到点准时锁屏推送 === */
+const calBusyUids = new Set();
+async function processUserCalJobs(uid, cfgArg) {
+  if (calBusyUids.has(uid)) return;
+  calBusyUids.add(uid);
+  try {
+    const jKey = 'caljobs:' + uid;
+    const jobs = (await KV.get(jKey, 'json')) || [];
+    if (!jobs.length) return;
+    const cfg = cfgArg || (await KV.get('u:' + uid, 'json'));
+    let changed = false;
 
-  for (const job of jobs) {
-    if (job.notified) continue;
-    const unlockAt = Number(job.unlockAt) || now;
-    const genAt = Number(job.genAt) || (unlockAt - 2 * 3600 * 1000);
+    for (const job of jobs) {
+      if (job.notified) continue;
+      const unlockAt = Number(job.unlockAt) || Date.now();
+      const genAt = Number(job.genAt) || (unlockAt - 2 * 3600 * 1000);
 
-    if (!job.html && !job.running && now >= genAt) {
-      job.running = true;
-      changed = true;
-      await KV.put(jKey, JSON.stringify(jobs));
-      try {
-        const html = await runCalHtmlSpec(job.spec);
-        job.html = html;
-        job.generatedAt = Date.now();
-        job.error = '';
-      } catch (e) {
-        job.error = e.message || '生成失败';
-        job.retryCount = (job.retryCount || 0) + 1;
-        if (job.retryCount >= 3) job.notified = true;
-      } finally {
+      if (job.running && Date.now() - (Number(job.runningSince) || 0) > 180000) {
         job.running = false;
         changed = true;
       }
-    }
 
-    if (job.html && !job.notified && now >= unlockAt) {
-      job.notified = true;
-      changed = true;
-      const gKey = 'calgifts:' + uid;
-      const ready = (await KV.get(gKey, 'json')) || [];
-      ready.unshift({
-        id: 'cgf_' + Date.now() + '_' + Math.floor(Math.random() * 999),
-        evId: job.evId,
-        evTitle: job.evTitle,
-        year: job.year,
-        charName: job.charName,
-        unlockAt,
-        html: job.html,
-        autoInstall: job.autoInstall !== false,
-        ts: Date.now()
-      });
-      await KV.put(gKey, JSON.stringify(ready.slice(0, 20)));
-      if (cfg?.subscription && cfg?.enabled) {
-        await sendWebPush(cfg.subscription, {
-          title: `${job.evTitle} · 特别惊喜已送达`,
-          body: `${job.charName}已为你备好「${job.evTitle}」专属 3D 惊喜，点击直接查收！`,
-          cid: ''
-        }).catch(() => {});
+      if (!job.html && !job.running && (job.retryCount || 0) < 3 && Date.now() >= genAt) {
+        job.running = true;
+        job.runningSince = Date.now();
+        job.error = '';
+        await KV.put(jKey, JSON.stringify(jobs));
+        console.log(`[cal] start generating ${job.id} (${job.evTitle} / ${job.charName})`);
+        try {
+          const html = await runCalHtmlSpec(job.spec);
+          job.html = html;
+          job.generatedAt = Date.now();
+          job.error = '';
+          console.log(`[cal] generated ok ${job.id}, len=${html.length}`);
+        } catch (e) {
+          job.error = e.message || '生成失败';
+          job.retryCount = (job.retryCount || 0) + 1;
+          console.error(`[cal] gen fail ${job.id} (#${job.retryCount}):`, job.error);
+        } finally {
+          job.running = false;
+          changed = true;
+          await KV.put(jKey, JSON.stringify(jobs));
+        }
+      }
+
+      const nowAfter = Date.now();
+      if (job.html && !job.notified && nowAfter >= unlockAt) {
+        job.notified = true;
+        job.deliveredAt = nowAfter;
+        changed = true;
+        const gKey = 'calgifts:' + uid;
+        const ready = (await KV.get(gKey, 'json')) || [];
+        ready.unshift({
+          id: 'cgf_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+          evId: job.evId,
+          evTitle: job.evTitle,
+          year: job.year,
+          charName: job.charName,
+          unlockAt,
+          html: job.html,
+          autoInstall: job.autoInstall !== false,
+          ts: nowAfter
+        });
+        await KV.put(gKey, JSON.stringify(ready.slice(0, 20)));
+        if (cfg?.subscription && cfg?.enabled !== false) {
+          await sendWebPush(cfg.subscription, {
+            title: `${job.evTitle} · 特别惊喜已送达`,
+            body: `${job.charName}已为你备好「${job.evTitle}」专属 3D 惊喜，点击查收！`,
+            cid: ''
+          }).catch(e => console.error('[cal push err]', e.message));
+        }
+        console.log(`[cal] delivered & pushed ${job.id}`);
+      } else if (!job.html && (job.retryCount || 0) >= 3 && !job.notified && nowAfter >= unlockAt) {
+        job.notified = true;
+        changed = true;
+        if (cfg?.subscription && cfg?.enabled !== false) {
+          await sendWebPush(cfg.subscription, {
+            title: `${job.evTitle} · 惊喜生成失败`,
+            body: `后台多次尝试失败：${String(job.error || '请检查日历API配置').slice(0, 60)}`,
+            cid: ''
+          }).catch(() => {});
+        }
       }
     }
-  }
 
-  if (changed) {
-    const kept = jobs.filter(j => !j.notified || (Date.now() - (j.generatedAt || 0) < 7 * 86400 * 1000));
-    await KV.put(jKey, JSON.stringify(kept.slice(-30)));
+    if (changed) {
+      const kept = jobs.filter(j => !j.notified || (Date.now() - (j.deliveredAt || j.generatedAt || Date.now()) < 7 * 86400 * 1000));
+      await KV.put(jKey, JSON.stringify(kept.slice(-30)));
+    }
+  } finally {
+    calBusyUids.delete(uid);
   }
 }
 
@@ -340,7 +382,7 @@ async function processUserEvents(uid, cfg) {
     changed = true;
     try {
       let text = String(ev.body || '你设定的特别日程时间到啦！');
-      if (ev.mode === 'ai_surprise' && cfg.api?.key) {
+      if (ev.mode === 'ai_surprise' && cfg?.api?.key) {
         const sys = '你是特别纪念日惊喜策划助手。请严格按照用户设定的角色人设与要求，写一段温暖走心、贴合角色性格的惊喜文案（80~260字），直接输出正文，不要多余解释。';
         const usr = `${cfg.storySummary ? '【背景】：\n' + cfg.storySummary + '\n\n' : ''}【日程标题】：${ev.title || '特别的日子'}\n【惊喜要求】：${ev.prompt || ev.body || '给对方准备一份惊喜祝福'}`;
         text = await callSimpleLLM(cfg.api, [{ role: 'system', content: sys }, { role: 'user', content: usr }], 0.95);
@@ -349,7 +391,7 @@ async function processUserEvents(uid, cfg) {
       const results = (await KV.get(resKey, 'json')) || [];
       results.unshift({ id: ev.id, appId: ev.appId || '', title: ev.title || '特别惊喜', text, imgUrl: '', ts: Date.now() });
       await KV.put(resKey, JSON.stringify(results.slice(0, 30)));
-      if (cfg.subscription) {
+      if (cfg?.subscription && cfg?.enabled !== false) {
         await sendWebPush(cfg.subscription, { title: ev.title || '特别惊喜提醒', body: text.slice(0, 90), cid: '' });
       }
     } catch (_) {}
@@ -367,22 +409,35 @@ function isInDnd(cfg) {
   return start < end ? (localHour >= start && localHour < end) : (localHour >= start || localHour < end);
 }
 
-/* === 每 2 分钟巡检日历惊喜与定时事件；主动微信按用户设定间隔触发 === */
+/* === 每 30 秒巡检日历惊喜与定时事件（精准到分钟，不漏任何用户） === */
+setInterval(async () => {
+  try {
+    const calList = await KV.list({ prefix: 'caljobs:', limit: 300 });
+    for (const k of calList.keys) {
+      const uid = k.name.slice(8);
+      processUserCalJobs(uid, null).catch(() => {});
+    }
+    const evList = await KV.list({ prefix: 'ev:', limit: 300 });
+    for (const k of evList.keys) {
+      const uid = k.name.slice(3);
+      const cfg = await KV.get('u:' + uid, 'json');
+      if (cfg) processUserEvents(uid, cfg).catch(() => {});
+    }
+  } catch (_) {}
+}, 30 * 1000);
+
+/* === 每 2 分钟巡检微信主动发消息 === */
 setInterval(async () => {
   try {
     const listed = await KV.list({ prefix: 'u:', limit: 200 });
     for (const k of listed.keys) {
       try {
         const cfg = await KV.get(k.name, 'json');
-        if (!cfg) continue;
-        const uid = k.name.slice(2);
-        await processUserCalJobs(uid, cfg);
-        await processUserEvents(uid, cfg);
-        if (!cfg.enabled || !cfg.subscription || !cfg.api?.key || !cfg.contacts?.length) continue;
+        if (!cfg || !cfg.enabled || !cfg.subscription || !cfg.api?.key || !cfg.contacts?.length) continue;
         if (isInDnd(cfg)) continue;
         const intervalMs = Math.max(10, Number(cfg.intervalMin) || 45) * 60000;
         if (Date.now() - (cfg.lastPushTs || 0) < intervalMs) continue;
-        await generateAndPushForUser(uid, cfg);
+        await generateAndPushForUser(k.name.slice(2), cfg);
       } catch (_) {}
     }
   } catch (_) {}
@@ -608,6 +663,7 @@ const server = http.createServer(async (req, res) => {
         const jKey = 'caljobs:' + uid;
         const jobs = (await KV.get(jKey, 'json')) || [];
         const id = String(body.id || ('cj_' + Date.now()));
+        const forceReset = !!body.forceReset;
         const item = {
           id,
           evId: String(body.evId || ''),
@@ -620,17 +676,42 @@ const server = http.createServer(async (req, res) => {
           spec: body.spec || null,
           html: '',
           running: false,
+          runningSince: 0,
           notified: false,
+          error: '',
           retryCount: 0
         };
         const idx = jobs.findIndex(x => x.id === id);
         if (idx >= 0) {
-          if (jobs[idx].html && jobs[idx].unlockAt === item.unlockAt) item.html = jobs[idx].html;
+          if (!forceReset && jobs[idx].html && jobs[idx].unlockAt === item.unlockAt) {
+            item.html = jobs[idx].html;
+            item.generatedAt = jobs[idx].generatedAt;
+            item.notified = jobs[idx].notified;
+          }
           jobs[idx] = item;
         } else jobs.push(item);
         await KV.put(jKey, JSON.stringify(jobs.slice(-30)));
-        if (exist) processUserCalJobs(uid, exist).catch(() => {});
+        processUserCalJobs(uid, exist).catch(() => {});
         return sendJson(res, { ok: true, id });
+      }
+
+      /* 日历 3D 惊喜：查询服务器真实任务状态（供日历界面实时展示） */
+      if (p === '/api/push/cal_status') {
+        const jobs = (await KV.get('caljobs:' + uid, 'json')) || [];
+        const list = jobs.map(j => ({
+          id: j.id,
+          evId: j.evId,
+          year: j.year,
+          charName: j.charName,
+          unlockAt: j.unlockAt,
+          genAt: j.genAt,
+          hasHtml: !!j.html,
+          running: !!j.running,
+          notified: !!j.notified,
+          error: j.error || '',
+          retryCount: j.retryCount || 0
+        }));
+        return sendJson(res, { ok: true, hasPushSub: !!(exist?.subscription && exist?.enabled !== false), jobs: list });
       }
 
       /* 日历 3D 惊喜：立刻在后台生成（提交后可马上锁屏） */
@@ -657,7 +738,7 @@ const server = http.createServer(async (req, res) => {
             ready.unshift(gift);
             await KV.put(gKey, JSON.stringify(ready.slice(0, 20)));
             await KV.put(jKey, JSON.stringify({ status: 'done', gift, ts: Date.now() }), { expirationTtl: 3600 });
-            if (exist?.subscription && exist?.enabled) {
+            if (exist?.subscription && exist?.enabled !== false) {
               await sendWebPush(exist.subscription, {
                 title: `${gift.evTitle} · 惊喜已做好`,
                 body: `${gift.charName}的「${gift.evTitle}」3D 动画惊喜已放到小手机桌面，点击查收！`,
@@ -671,7 +752,6 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, { ok: true, jobId });
       }
 
-      /* 日历 3D 惊喜：拉取服务器已生成的惊喜礼盒 */
       if (p === '/api/push/cal_pull') {
         const gKey = 'calgifts:' + uid;
         const gifts = (await KV.get(gKey, 'json')) || [];
@@ -748,7 +828,7 @@ const server = http.createServer(async (req, res) => {
             queue.push(...msgObjs);
             await KV.put(qKey, JSON.stringify(queue.slice(-50)));
             await KV.put(jKey, JSON.stringify({ status: 'done', messages: msgObjs, ts: Date.now() }), { expirationTtl: 1800 });
-            if (exist?.subscription && exist?.enabled) {
+            if (exist?.subscription && exist?.enabled !== false) {
               await sendWebPush(exist.subscription, {
                 title: String(body.fromName || '微信新消息'),
                 body: list.join(' '),
@@ -786,7 +866,7 @@ const server = http.createServer(async (req, res) => {
             if (!text) throw new Error('模型返回为空');
             await KV.put(jKey, JSON.stringify({ status: 'done', text, ts: Date.now() }), { expirationTtl: 3600 });
 
-            if (exist?.subscription && exist?.enabled) {
+            if (exist?.subscription && exist?.enabled !== false) {
               const pm = text.match(/<phone_msg\s+from=["']([^"']+)["']>([\s\S]*?)<\/phone_msg>/i);
               if (pm) {
                 await sendWebPush(exist.subscription, {
