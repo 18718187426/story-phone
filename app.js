@@ -131,7 +131,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     {id:'save_character_card',scope:'global',name:'编写/保存后台角色卡',desc:'新建或更新后台角色卡（需用户弹窗确认）',schema:'{"name":"角色全名","triggerMode":"keyword","keys":["关键词"],"description":"外貌与基础设定","personality":"性格与口癖","scenario":"背景","system_prompt":"专属指令","first_mes":"开场白"}'},
     {id:'save_map_region',scope:'global',name:'编写/保存后台地图地区库',desc:'新建或向指定地图地区追加/替换小地点（需用户弹窗确认）',schema:'{"region_name":"地区名称","mode":"append","places":[{"name":"小地点名","desc":"地点简介"}]}'},
     {id:'save_stat_def',scope:'global',name:'编写/保存后台角色数值维度',desc:'新建或更新后台角色数值维度库（需用户弹窗确认）',schema:'{"mode":"append","stats":[{"name":"数值名称如黑化值","max":100,"desc":"计算与变化规则说明"}]}'},
-    {id:'save_phone_app',scope:'global',name:'创建/编辑小手机新软件',desc:'用单文件HTML在小手机桌面创建或更新软件（内置window.StoryBridge数据桥梁，可读写钱包/好感度/发剧情消息/发锁屏弹窗与定时AI惊喜）',schema:'{"id":"英文标识如calendar","name":"软件名","icon":"单字或简标","html":"<!DOCTYPE html>...完整可运行HTML源码..."}'}
+    {id:'save_phone_app',scope:'global',name:'创建/编辑小手机新软件',desc:'用单文件HTML在小手机桌面创建或更新软件（内置window.StoryBridge数据桥梁）',schema:'{"id":"英文标识","name":"软件名","icon":"单字","html":"<!DOCTYPE html>..."}'}
   ];
   const DEFAULT_MCP=()=>({enabled:true,builtin:{send_wechat_msg:true,make_voice_call:true,post_moment:true,add_todo:true,wallet_transfer:true,write_diary:true,save_worldbook:true,save_character_card:true,save_map_region:true,save_stat_def:true,save_phone_app:true},servers:[]});
   const DEFAULT_STORY_PROV=()=>({id:'sp_default',name:'默认剧情线路',vendor:'openai',key:'',base:'https://api.deepseek.com',path:'/v1/chat/completions',models:['deepseek-chat','deepseek-reasoner','gpt-4o','claude-3-5-sonnet-20241022','gemini-2.5-pro'],enabledModels:['deepseek-chat','deepseek-reasoner','gpt-4o','claude-3-5-sonnet-20241022','gemini-2.5-pro'],model:'deepseek-chat'});
@@ -426,6 +426,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     img.onerror=()=>done(dataUrl);img.src=dataUrl;
   }
 
+  /* === 智能请求：Claude 原生直接走同域流式 /api/proxy；普通请求遇跨域/Load failed 自动走 /api/proxy 兜底 === */
+  async function smartFetch(url,opts={},forceProxy=false){
+    const doProxy=()=>fetch('/api/proxy',{
+      method:'POST',
+      signal:opts.signal,
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({url,method:opts.method||'POST',headers:opts.headers||{},body:opts.body})
+    });
+    if(forceProxy)return doProxy();
+    try{
+      return await fetch(url,opts);
+    }catch(err){
+      if(err?.name==='AbortError')throw err;
+      return doProxy();
+    }
+  }
+
   /* === 自定义软件数据桥梁 (StoryBridge，含云端锁屏弹窗与AI惊喜定时任务) === */
   const BRIDGE_SDK=`<script>
 window.StoryBridge=(function(){
@@ -551,7 +568,6 @@ window.StoryBridge=(function(){
     });
   };
 
-  /* === 翻气泡箭头（平时隐藏，滑屏出现）+ 生成中自由滑动不被拉回底部 === */
   let navFabTimer=null,progScrollUntil=0,userAtBottom=true,lastTouchY=0;
   const feedEl=$('storyFeed');
   const isNearBottom=el=>(el.scrollHeight-el.scrollTop-el.clientHeight)<56;
@@ -760,13 +776,14 @@ window.StoryBridge=(function(){
     base=String(base||'').trim().replace(/\/+$/,'');key=String(key||'').trim();
     if(!base||!key)throw new Error('请先填写 Base URL 和 API Key');
     const urls=base.endsWith('/v1')?[base+'/models']:[base+'/v1/models',base+'/models'];
-    const hdrSets=vendor==='claude'?[{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},{'Authorization':`Bearer ${key}`}]:[{'Authorization':`Bearer ${key}`}];
+    const hdrSets=vendor==='claude'?[{'x-api-key':key,'anthropic-version':'2023-06-01'},{'Authorization':`Bearer ${key}`}]:[{'Authorization':`Bearer ${key}`}];
     let err='';
-    for(const u of urls){for(const hdr of hdrSets){try{const r=await fetch(u,{headers:hdr});if(r.ok){const d=await r.json(),ls=(d.data||d.models||[]).map(x=>typeof x==='string'?x:(x.id||x.name)).filter(Boolean);if(ls.length)return ls;}else err='HTTP '+r.status;}catch(e){err=e.message;}}}
+    for(const u of urls){for(const hdr of hdrSets){try{const r=await smartFetch(u,{method:'GET',headers:hdr},vendor==='claude');if(r.ok){const d=await r.json(),ls=(d.data||d.models||[]).map(x=>typeof x==='string'?x:(x.id||x.name)).filter(Boolean);if(ls.length)return ls;}else err='HTTP '+r.status;}catch(e){err=e.message;}}}
     throw new Error(err||'未拉取到模型列表');
   }
 
-  function convertToClaudePayload(payload,model,temp,topP,stream){
+  /* === Claude 原生请求体：自动注入 Prompt Caching（cache_control: ephemeral） === */
+  function convertToClaudePayload(payload,model,temp,topP,stream,useCache=true){
     const sysParts=[],msgs=[];
     payload.forEach(m=>{
       if(m.role==='system'){sysParts.push(typeof m.content==='string'?m.content:msgPlainText(m));return;}
@@ -780,13 +797,23 @@ window.StoryBridge=(function(){
     });
     if(!msgs.length||msgs[0].role!=='user')msgs.unshift({role:'user',content:'继续'});
     const safeTemp=Number.isFinite(Number(temp))?Math.min(1,Math.max(0,Number(temp))):1;
-    return{model,max_tokens:8192,system:sysParts.join('\n\n'),messages:msgs,temperature:safeTemp,stream:!!stream};
+    const sysStr=sysParts.filter(Boolean).join('\n\n').trim();
+    const systemField=useCache&&sysStr
+      ?[{type:'text',text:sysStr,cache_control:{type:'ephemeral'}}]
+      :sysStr;
+    if(useCache&&msgs.length>=3){
+      const bpIdx=msgs.length-2;
+      const m=msgs[bpIdx];
+      if(typeof m.content==='string')m.content=[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}];
+      else if(Array.isArray(m.content)&&m.content.length)m.content[m.content.length-1]={...m.content[m.content.length-1],cache_control:{type:'ephemeral'}};
+    }
+    return{model,max_tokens:8192,system:systemField,messages:msgs,temperature:safeTemp,stream:!!stream};
   }
 
   async function callPhoneLLM(sysPrompt,msgs,extra){
     if(!S.api.enabled)throw new Error('手机 API 未启用');
     if(!S.api.key.trim())throw new Error('请先在手机【设置 -> 手机 API】填写 Key');
-    const r=await fetch(apiUrl(S.api.base,S.api.path),{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${S.api.key.trim()}`},body:JSON.stringify({model:S.api.model,messages:buildMessages(sysPrompt,msgs,extra,getPhoneSess())})});
+    const r=await smartFetch(apiUrl(S.api.base,S.api.path),{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${S.api.key.trim()}`},body:JSON.stringify({model:S.api.model,messages:buildMessages(sysPrompt,msgs,extra,getPhoneSess())})});
     if(!r.ok){const tx=await r.text().catch(()=>'');throw new Error(`HTTP ${r.status}: ${tx.slice(0,120)}`);}
     const d=await r.json(),out=d?.choices?.[0]?.message?.content;if(!out)throw new Error('返回为空');return out;
   }
@@ -804,15 +831,14 @@ window.StoryBridge=(function(){
       (srv.tools||[]).forEach(tl=>{if(tl.enabled!==false)lines.push(`- ${srv.id}::${tl.name}：${tl.description||'外部MCP工具'}`);});
     });
     if(!lines.length)return '';
-    const existingApps=(S.customApps||[]).length?`\n当前小手机已有自定义软件：${S.customApps.map(a=>`${a.name}(id:${a.id})`).join('、')}（编辑现有软件时沿用对应id即可更新）。`:'';
-    const bridgeHint=`\n【自定义软件数据桥梁 window.StoryBridge】：编写 save_phone_app 的 HTML 时，可直接调用异步方法：await StoryBridge.getWallet() 读取余额账单、await StoryBridge.transfer(amount,title) 增减余额、await StoryBridge.getStats() 读取角色好感度/爱慕值、await StoryBridge.getContext() 读取当前窗口与地点、await StoryBridge.sendStory(text) 一键发送剧情消息；还支持锁屏系统弹窗与云端定时AI惊喜：await StoryBridge.notifyNow(title,body) 立即发送手机锁屏系统弹窗、await StoryBridge.scheduleEvent({appId,title,runAt:毫秒时间戳,mode:'text'|'ai_surprise',body,prompt,withImage:true/false}) 注册云端定时任务（到点后即使锁屏或关软件也会自动调AI写惊喜文案/生图并弹锁屏通知）、await StoryBridge.listEvents(appId) 读取已设定时任务和云端生成好的惊喜结果 {events,results}、await StoryBridge.delEvent(id) 删除定时任务。`;
-    return `【MCP 工具与后台创作调用协议】：当剧情需要操作手机软件，或用户明确要求你编写/修改后台世界书、角色卡、地图地区库、角色数值维度库、小手机自定义HTML软件时，在回复末尾附加隐藏调用标签（可附多个）：\n<mcp_call name="工具名">{"参数":"值"}</mcp_call>${existingApps}${bridgeHint}\n可用工具：\n${lines.join('\n')}`;
+    const existingApps=(S.customApps||[]).length?`\n已有自定义软件：${S.customApps.map(a=>`${a.name}(id:${a.id})`).join('、')}。`:'';
+    return `【MCP 工具调用协议】：需要操作手机软件或用户要求编写/修改后台世界书、角色卡、地图、数值、自定义HTML软件时，在回复末尾附加：<mcp_call name="工具名">{"参数":"值"}</mcp_call>${existingApps}\n可用工具：\n${lines.join('\n')}`;
   }
 
   async function callExternalMcpRpc(srv,method,params){
     const headers={'Content-Type':'application/json','Accept':'application/json, text/event-stream'};
     if(srv.auth&&srv.auth.trim())headers['Authorization']=srv.auth.trim().startsWith('Bearer ')?srv.auth.trim():`Bearer ${srv.auth.trim()}`;
-    const r=await fetch(srv.url.trim(),{method:'POST',headers,body:JSON.stringify({jsonrpc:'2.0',id:Date.now(),method,params:params||{}})});
+    const r=await smartFetch(srv.url.trim(),{method:'POST',headers,body:JSON.stringify({jsonrpc:'2.0',id:Date.now(),method,params:params||{}})});
     const txt=await r.text();if(!r.ok)throw new Error(`HTTP ${r.status}: ${txt.slice(0,120)}`);
     if(txt.trim().startsWith('data:')){const m=txt.match(/data:\s*(\{[\s\S]*?\})\s*(?:\n|$)/);if(m)return JSON.parse(m[1]);}
     return JSON.parse(txt);
@@ -964,7 +990,7 @@ window.StoryBridge=(function(){
       let finalPrompt='';
       if(sess.imgUsePromptLLM!==false&&sp&&sp.key.trim()&&sp.vendor!=='claude'){
         toast('按竖屏 CG 风格提炼绘画提示词...');
-        const prRes=await fetch(apiUrl(sp.base,sp.path),{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${sp.key.trim()}`},body:JSON.stringify({model:sess.storyModel||sp.model,temperature:0.7,messages:[{role:'system',content:`你是专业AI插画提示词师。请严格遵守用户的画面风格要求：${sess.imgSysPrompt||'日系精致插画'}。必须采用手机竖屏 9:16 构图（vertical 9:16 portrait composition, suitable for mobile wallpaper）。根据剧情与角色外貌，输出一段60~120词的纯英文绘画Prompt，不要中文或前缀。`},{role:'user',content:`${appHints.length?'【角色外貌】\n'+appHints.join('\n')+'\n\n':''}【本轮剧情】\n${sceneTxt}`}]})});
+        const prRes=await smartFetch(apiUrl(sp.base,sp.path),{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${sp.key.trim()}`},body:JSON.stringify({model:sess.storyModel||sp.model,temperature:0.7,messages:[{role:'system',content:`你是专业AI插画提示词师。请严格遵守用户的画面风格要求：${sess.imgSysPrompt||'日系精致插画'}。必须采用手机竖屏 9:16 构图（vertical 9:16 portrait composition, suitable for mobile wallpaper）。根据剧情与角色外貌，输出一段60~120词的纯英文绘画Prompt，不要中文或前缀。`},{role:'user',content:`${appHints.length?'【角色外貌】\n'+appHints.join('\n')+'\n\n':''}【本轮剧情】\n${sceneTxt}`}]})});
         if(prRes.ok){const pd=await prRes.json();finalPrompt=(pd?.choices?.[0]?.message?.content||'').trim();}
       }
       if(!finalPrompt)finalPrompt=sceneTxt.slice(0,550);
@@ -972,14 +998,14 @@ window.StoryBridge=(function(){
       toast(`调用 ${model} 生成竖屏 CG...`);
       const url=apiUrl(ip.base,ip.path);let imgSrc='';
       if(ip.mode==='chat'){
-        const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},body:JSON.stringify({model,messages:[{role:'user',content:`Generate a vertical 9:16 portrait illustration image (tall rectangle for mobile phone screen, NOT square) based on:\n${finalPrompt}`}]})});
+        const r=await smartFetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},body:JSON.stringify({model,messages:[{role:'user',content:`Generate a vertical 9:16 portrait illustration image (tall rectangle for mobile phone screen, NOT square) based on:\n${finalPrompt}`}]})});
         if(!r.ok){const tx=await r.text().catch(()=>'');throw new Error(`HTTP ${r.status}: ${tx.slice(0,150)}`);}
         const d=await r.json(),msg=d?.choices?.[0]?.message;
         if(msg?.images?.[0]?.image_url?.url)imgSrc=msg.images[0].image_url.url;
         else if(Array.isArray(msg?.content))for(const p of msg.content){if(p.image_url?.url){imgSrc=p.image_url.url;break;}if(p.inline_data?.data){imgSrc=`data:${p.inline_data.mime_type||'image/png'};base64,${p.inline_data.data}`;break;}}
         if(!imgSrc&&typeof msg?.content==='string'){const mdM=msg.content.match(/!\[[^\]]*\]\(([^)\s]+)\)/),b64M=msg.content.match(/data:image\/[a-zA-Z0-9+.-]+;base64,[A-Za-z0-9+/=]+/),urlM=msg.content.match(/https?:\/\/[^\s)"'<>]+/);imgSrc=mdM?mdM[1]:(b64M?b64M[0]:(urlM?urlM[0]:''));}
       }else{
-        const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},body:JSON.stringify({model,prompt:finalPrompt,n:1,size:ip.size||'1024x1792'})});
+        const r=await smartFetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},body:JSON.stringify({model,prompt:finalPrompt,n:1,size:ip.size||'1024x1792'})});
         if(!r.ok){const tx=await r.text().catch(()=>'');throw new Error(`HTTP ${r.status}: ${tx.slice(0,150)}`);}
         const d=await r.json(),item=d?.data?.[0]||d?.images?.[0]||d;
         if(item?.b64_json)imgSrc=`data:image/png;base64,${item.b64_json}`;else if(item?.url)imgSrc=item.url;
@@ -1056,7 +1082,7 @@ window.StoryBridge=(function(){
         else{
           const sp=getSessStoryProv(sess);
           if(!sp||!sp.key.trim())throw new Error('手机 API 未配置，请先在手机设置中填写 API Key');
-          const r=await fetch(apiUrl(sp.base,sp.path),{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${sp.key.trim()}`},body:JSON.stringify({model:sess.storyModel||sp.model,messages:[{role:'system',content:prompt},{role:'user',content:slice}]})});
+          const r=await smartFetch(apiUrl(sp.base,sp.path),{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${sp.key.trim()}`},body:JSON.stringify({model:sess.storyModel||sp.model,messages:[{role:'system',content:prompt},{role:'user',content:slice}]})});
           if(!r.ok)throw new Error('HTTP '+r.status);
           const d=await r.json();resText=d?.choices?.[0]?.message?.content||'';
         }
@@ -1661,7 +1687,7 @@ window.StoryBridge=(function(){
       <div class="card"><div class="ctitle">自定义剧情页 CSS</div><textarea class="txt" id="uiSC" style="min-height:66px;font-family:monospace;font-size:11px;">${escHtml(u.stCustomCss||'')}</textarea></div>
       <div style="display:flex;gap:8px;margin-bottom:14px;"><button class="bmini danger" id="uiSR" style="flex:1;padding:10px;">恢复默认</button><button class="btn" id="uiSS" style="flex:2;">保存并应用</button></div>`;
     const lv=()=>{u.appBgColor=b.querySelector('#uiAppBg').value;u.stTopFade=Number(b.querySelector('#uiFade').value);u.stRenderHtml=b.querySelector('#uiRH').checked;u.stBarCol1=b.querySelector('#uiBC1').value;u.stBarCol2=b.querySelector('#uiBC2').value;u.stBarText=b.querySelector('#uiBT').value;u.stBarAlpha=Number(b.querySelector('#uiBA').value);u.stBgColor=b.querySelector('#uiSBC').value;u.stUserColor=b.querySelector('#uiUC').value;u.stUserAlpha=Number(b.querySelector('#uiUA').value);u.stAiColor=b.querySelector('#uiAC').value;u.stAiAlpha=Number(b.querySelector('#uiAA').value);u.stTextColor=b.querySelector('#uiST').value;u.stFontSize=Number(b.querySelector('#uiSF').value);u.stCustomCss=b.querySelector('#uiSC').value;b.querySelector('#uiFadeV').textContent=u.stTopFade+'px';b.querySelector('#uiBAV').textContent=u.stBarAlpha+'%';b.querySelector('#uiUAV').textContent=u.stUserAlpha+'%';b.querySelector('#uiAAV').textContent=u.stAiAlpha+'%';b.querySelector('#uiSFV').textContent=u.stFontSize+'px';applyUiTheme();};
-        b.querySelector('#uiAppBg').oninput=e=>{const c=e.target.value;u.appBgColor=c;u.stBgColor=c;u.wcBgColor=c;u.stBarCol1=c;u.stBarCol2=c;u.stBarText=isLightHex(c)?'#352a24':'#f2f3f7';b.querySelector('#uiSBC').value=c;b.querySelector('#uiBC1').value=c;b.querySelector('#uiBC2').value=c;b.querySelector('#uiBT').value=u.stBarText;applyUiTheme();};
+    b.querySelector('#uiAppBg').oninput=e=>{const c=e.target.value;u.appBgColor=c;u.stBgColor=c;u.wcBgColor=c;u.stBarCol1=c;u.stBarCol2=c;u.stBarText=isLightHex(c)?'#352a24':'#f2f3f7';b.querySelector('#uiSBC').value=c;b.querySelector('#uiBC1').value=c;b.querySelector('#uiBC2').value=c;b.querySelector('#uiBT').value=u.stBarText;applyUiTheme();};
     b.querySelectorAll('.app-pd').forEach(p=>p.onclick=()=>{const c=p.dataset.c,t=p.dataset.txt,ai=p.dataset.ai,pt=p.dataset.pt;u.appBgColor=c;u.stBgColor=c;u.wcBgColor=c;u.stTextColor=t;u.stAiColor=ai;u.phoneTextColor=pt;u.stBarCol1=p.dataset.bc1;u.stBarCol2=p.dataset.bc2;u.stBarText=p.dataset.bt;b.querySelector('#uiAppBg').value=c;b.querySelector('#uiSBC').value=c;b.querySelector('#uiST').value=t;b.querySelector('#uiAC').value=ai;b.querySelector('#uiBC1').value=p.dataset.bc1;b.querySelector('#uiBC2').value=p.dataset.bc2;b.querySelector('#uiBT').value=p.dataset.bt;applyUiTheme();saveState(true);toast('已一键同步全站同色系');});
     ['#uiFade','#uiBC1','#uiBC2','#uiBT','#uiBA','#uiSBC','#uiUC','#uiUA','#uiAC','#uiAA','#uiST','#uiSF'].forEach(s=>b.querySelector(s).oninput=lv);
     b.querySelector('#uiRH').onchange=()=>{lv();renderStory(true);};
@@ -1916,7 +1942,7 @@ window.StoryBridge=(function(){
   }
 
   function buildStoryBodyObj(isClaude,payload,model,cfg,streamFlag,cleanMode){
-    if(isClaude)return convertToClaudePayload(payload,model,cfg.temp,cfg.topP,streamFlag);
+    if(isClaude)return convertToClaudePayload(payload,model,cfg.temp,cfg.topP,streamFlag,!cleanMode);
     const msgs=sanitizeOpenAiPayload(payload,!!cleanMode);
     const body={model,messages:msgs,stream:!!streamFlag};
     const isReasoning=/^(?:o[134]|gpt-5)/i.test(model)||/reasoner/i.test(model);
@@ -1975,7 +2001,9 @@ window.StoryBridge=(function(){
       :`【前端卡片与选项协议】：\n1. 本窗口已关闭状态卡，严禁输出任何状态面板或 \`\`\`text 代码框，也不要在正文末尾输出 1. 2. 3. 选项列表！${chOn?'':'本窗口已关闭行动选项，无需提供任何行动选项！'}\n2. 回复最末尾请另起一行附加隐藏标签：\n${chOn?'<story_meta>{"choices":["选项1具体行动","选项2具体行动","选项3具体行动"]}</story_meta>\n':''}<char_cards>[{"name":"角色全名","role":"学校或身份","stats":{${statFieldsDesc}},"thought":"角色第一人称1~3句真实心声","new_memory":"若本轮有值得铭记的新互动用一句简练话总结；若无留空"}]</char_cards>`;
     const phoneProto=isPh?`【手机联动协议】：若剧情中角色给用户发微信或打电话，在末尾附加：\n发微信：<phone_msg from="角色名">消息</phone_msg>\n打电话：<phone_call from="角色名">开场台词</phone_call>`:'';
     const mcpProto=buildMcpPrompt(sess);
-    const fullSys=[sess.sysPrompt,lmBlock,locBlock,cBlk,savedMem,pMem,metaProto,phoneProto,mcpProto].filter(Boolean).join('\n\n');
+
+    /* === 前缀缓存友好排序：固定规则与设定放最前，动态数值/地点/手机同步放最后 === */
+    const fullSys=[sess.sysPrompt,metaProto,phoneProto,mcpProto,cBlk,lmBlock,locBlock,savedMem,pMem].filter(Boolean).join('\n\n');
     const payload=buildMessages(fullSys,hist,'',sess);
 
     if(S.activeSessionId===sid){
@@ -1984,35 +2012,41 @@ window.StoryBridge=(function(){
       if(bub&&!prefixText)bub.textContent=useCloud?`[云端后台代跑 · ${model}] 生成中（可切后台或锁屏）...`:`[${prov.name} · ${model}${useStream?'':' · 非流式'}] 生成中...`;
     }
 
-    let lastFlush=Date.now(),appended='';
+    let appended='',rafPending=false;
     const cleanStreamView=t=>t.replace(/<story_meta>[\s\S]*$/i,'').replace(/<char_cards>[\s\S]*$/i,'').replace(/<phone_(?:msg|call)[\s\S]*$/i,'').replace(/<mcp_call[\s\S]*$/i,'');
+    const scheduleStreamPaint=()=>{
+      if(rafPending)return;
+      rafPending=true;
+      requestAnimationFrame(()=>{
+        rafPending=false;
+        if(S.activeSessionId===sid){
+          const bub=$('sb_'+aiIdx);
+          if(bub)bub.textContent=cleanStreamView(ns.text);
+          if(!isMiddle&&userAtBottom)setFeedScroll(feedEl.scrollHeight);
+        }
+      });
+    };
+
     const isClaude=prov.vendor==='claude';
     const reqTag=`[${prov.name} | ${model} | ${isClaude?'Claude':'OpenAI'}]`;
     try{
       const url=apiUrl(prov.base,prov.path||(isClaude?'/v1/messages':'/v1/chat/completions'));
-      const headers=isClaude?{'Content-Type':'application/json','x-api-key':prov.key.trim(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}:{'Content-Type':'application/json','Authorization':`Bearer ${prov.key.trim()}`};
+      const headers=isClaude
+        ?{'Content-Type':'application/json','x-api-key':prov.key.trim(),'anthropic-version':'2023-06-01'}
+        :{'Content-Type':'application/json','Authorization':`Bearer ${prov.key.trim()}`};
       let reqStream=useCloud?false:!!useStream;
       let bodyObj=buildStoryBodyObj(isClaude,payload,model,cfg,reqStream,false);
 
       if(useCloud){
-        try{
-          appended=await window.StoryPush.runStoryCloud({url,headers,bodyObj,isClaude,sessionTitle:sess.title,signal:ctrl.signal});
-        }catch(ce){
-          if(/400/.test(String(ce.message||''))&&!ctrl.signal.aborted){
-            bodyObj=buildStoryBodyObj(isClaude,payload,model,cfg,false,true);
-            appended=await window.StoryPush.runStoryCloud({url,headers,bodyObj,isClaude,sessionTitle:sess.title,signal:ctrl.signal});
-          }else throw ce;
-        }
+        appended=await window.StoryPush.runStoryCloud({url,headers,bodyObj,isClaude,sessionTitle:sess.title,signal:ctrl.signal});
         ns.text=prefixText+appended;
       }else{
-        let res=await fetch(url,{method:'POST',signal:ctrl.signal,headers,body:JSON.stringify(bodyObj)});
+        let res=await smartFetch(url,{method:'POST',signal:ctrl.signal,headers,body:JSON.stringify(bodyObj)},isClaude);
         if(res.status===400&&!ctrl.signal.aborted){
-          bodyObj=buildStoryBodyObj(isClaude,payload,model,cfg,reqStream,true);
-          res=await fetch(url,{method:'POST',signal:ctrl.signal,headers,body:JSON.stringify(bodyObj)});
-          if(res.status===400&&reqStream&&!ctrl.signal.aborted){
-            reqStream=false;
-            bodyObj=buildStoryBodyObj(isClaude,payload,model,cfg,false,true);
-            res=await fetch(url,{method:'POST',signal:ctrl.signal,headers,body:JSON.stringify(bodyObj)});
+          const errPreview=await res.clone().text().catch(()=>'');
+          if(!/prohibited_content|safety|blocked|policy/i.test(errPreview)){
+            bodyObj=buildStoryBodyObj(isClaude,payload,model,cfg,reqStream,true);
+            res=await smartFetch(url,{method:'POST',signal:ctrl.signal,headers,body:JSON.stringify(bodyObj)},isClaude);
           }
         }
         if(!res.ok){const tx=await res.text().catch(()=>'');throw new Error(`${reqTag} HTTP ${res.status}: ${tx.slice(0,180)}`);}
@@ -2028,12 +2062,7 @@ window.StoryBridge=(function(){
                 const obj=JSON.parse(ds),dl=isClaude?(obj?.delta?.text||''):(obj?.choices?.[0]?.delta?.content||'');
                 if(dl){
                   appended+=dl;ns.text=prefixText+appended;tm.content=ns.text;
-                  if(Date.now()-lastFlush>2000){lastFlush=Date.now();saveState(true);}
-                  if(S.activeSessionId===sid){
-                    const bub=$('sb_'+aiIdx);
-                    if(bub)bub.textContent=cleanStreamView(ns.text);
-                    if(!isMiddle&&userAtBottom)setFeedScroll(feedEl.scrollHeight);
-                  }
+                  scheduleStreamPaint();
                 }
               }catch(_){}
             }
