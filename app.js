@@ -1,20 +1,6 @@
 document.addEventListener('DOMContentLoaded', async () => {
   document.addEventListener('focusout',()=>{setTimeout(()=>window.scrollTo(0,0),50);});
 
-  /* === 动态注入：输入框角落放大按钮样式 + 适中编辑弹窗尺寸 === */
-  const patchStyle=document.createElement('style');
-  patchStyle.id='appPatchCss';
-  patchStyle.textContent=`
-    .story-bar-card{position:relative;}
-    .story-bar-card .story-ta{padding-right:34px !important;transition:height .18s ease,min-height .18s ease;}
-    .story-bar-card.ta-expanded .story-ta{height:34vh !important;min-height:190px !important;max-height:42vh !important;}
-    .story-ta-exp{position:absolute;top:7px;right:8px;width:26px;height:26px;border-radius:8px;border:none;background:transparent;color:var(--st-bar-txt,var(--sub));opacity:.68;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;z-index:5;padding:0;}
-    .story-ta-exp:active{opacity:1;transform:scale(.92);}
-    #editMask.big-edit .dbox{max-width:420px !important;width:90vw !important;max-height:66vh !important;display:flex;flex-direction:column;}
-    #editMask.big-edit #editTa{height:36vh !important;min-height:200px !important;max-height:44vh !important;}
-  `;
-  document.head.appendChild(patchStyle);
-
   const SVG_PATHS={
     menu:'<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
     map:'<polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>',
@@ -74,28 +60,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   const ic=(name,sz=15)=>`<span class="ic"><svg width="${sz}" height="${sz}" viewBox="0 0 24 24">${SVG_PATHS[name]||SVG_PATHS.grid}</svg></span>`;
 
   const $=id=>document.getElementById(id);
-  $('btnSessMenu').innerHTML=ic('menu',15);$('icMapTop').innerHTML=ic('map',14);
-  $('btnStorySummary').innerHTML=ic('summary',15);$('btnCtxInfo').innerHTML=ic('chart',15);
-  $('btnStorySearch').innerHTML=ic('search',15);$('btnStorySet').innerHTML=ic('settings',15);
-  $('icPhoneBtn').innerHTML=ic('phone',16);$('btnStoryAttach').innerHTML=ic('clip',16);
-  $('wxBannerIc').innerHTML=ic('chat',19);$('icUpArrow').innerHTML=ic('up',18);
-  $('icDeclineBtn').innerHTML=ic('callOff',24);$('icAcceptBtn').innerHTML=ic('call',24);
+  $('btnSessMenu').innerHTML=ic('menu',15);
+  $('icMapTop').innerHTML=ic('map',14);
+  $('btnStorySummary').innerHTML=ic('summary',15);
+  $('btnCtxInfo').innerHTML=ic('chart',15);
+  $('btnStorySearch').innerHTML=ic('search',15);
+  $('btnStorySet').innerHTML=ic('settings',15);
+  $('icPhoneBtn').innerHTML=ic('phone',16);
+  $('btnStoryAttach').innerHTML=ic('clip',16);
+  $('wxBannerIc').innerHTML=ic('chat',19);
+  $('icUpArrow').innerHTML=ic('up',18);
+  $('icDeclineBtn').innerHTML=ic('callOff',24);
+  $('icAcceptBtn').innerHTML=ic('call',24);
 
-  /* === 主剧情底部输入框右上角「放大/收起」按钮 === */
-  const barCard=document.querySelector('.story-bar-card');
-  if(barCard&&!$('btnInputExpand')){
-    const expBtn=document.createElement('button');
-    expBtn.id='btnInputExpand';
-    expBtn.type='button';
-    expBtn.className='story-ta-exp';
-    expBtn.title='放大/收起输入框';
-    expBtn.innerHTML=ic('expand',15);
-    expBtn.onclick=()=>{
-      const on=barCard.classList.toggle('ta-expanded');
-      expBtn.innerHTML=ic(on?'shrink':'expand',15);
+  /* === 对接 index.html 里的底部输入框角落放大按钮 === */
+  const barCard=$('storyBarCard')||document.querySelector('.story-bar-card');
+  const expInpBtn=$('btnExpandStoryInp');
+  if(barCard&&expInpBtn){
+    expInpBtn.innerHTML=ic('expand',14);
+    expInpBtn.onclick=()=>{
+      const on=barCard.classList.toggle('expanded');
+      expInpBtn.innerHTML=ic(on?'shrink':'expand',14);
       $('storyInput').focus();
     };
-    barCard.insertBefore(expBtn,barCard.firstChild);
   }
 
   const DB_NAME='StoryPhoneCleanDB',STORE='kv',STATE_KEY='clean_state_v3',MAX_CTX=1000000;
@@ -135,8 +122,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const MM_SFX_RULE='【真实发声拟声规则】：严禁写出“呵呵/哈哈/ふふ/haha”等书面拟声字眼！想轻笑、大笑或叹气时，必须直接穿插英文半角拟声标签：(chuckle)轻笑、(laughs)大笑、(sighs)叹气、(gasps)倒吸气、(humming)轻哼。';
   const LANG_META={
-    zh:{label:'中文',mm:'Chinese',bcp:'zh-CN',sample:'(chuckle) 喂，听得见吗？',rule:`直接用自然中文普通话口语说话，不需要括号翻译，不要加多余旁白或动作描写！${MM_SFX_RULE}`}, yue:{label:'粤语',mm:'Chinese,Yue',bcp:'zh-HK',sample:'(chuckle) 喂，你听唔听到我讲嘢呀？（喂，你听不听得到我说话呀？）',rule:`必须用自然地道粤语口语（香港/广东日常粤语用词）说话，并把对应普通话中文翻译放在全角中文括号（）内，例如：你食咗饭未呀？（你吃过饭了吗？）。括号外严禁出现普通话书面语！${MM_SFX_RULE}`},
-    ja:{label:'日文',mm:'Japanese',bcp:'ja-JP',sample:'(chuckle) もしもし、聞こえるか？（喂，听得见吗？）',rule:`必须用自然日语口语说话，并把对应中文翻译放在全角中文括号（）内，中文括号外严禁出现中文！${MM_SFX_RULE}`}, en:{label:'英文',mm:'English',bcp:'en-US',sample:'(chuckle) Hey, can you hear me?（喂，能听见我说话吗？）',rule:`必须用自然英文口语说话，并把对应中文翻译放在全角中文括号（）内，中文括号外严禁出现中文！${MM_SFX_RULE}`}
+    zh:{label:'中文',mm:'Chinese',bcp:'zh-CN',sample:'(chuckle) 喂，听得见吗？',rule:`直接用自然中文普通话口语说话，不需要括号翻译，不要加多余旁白或动作描写！${MM_SFX_RULE}`},
+    yue:{label:'粤语',mm:'Chinese,Yue',bcp:'zh-HK',sample:'(chuckle) 喂，你听唔听到我讲嘢呀？（喂，你听不听得到我说话呀？）',rule:`必须用自然地道粤语口语（香港/广东日常粤语用词）说话，并把对应普通话中文翻译放在全角中文括号（）内，例如：你食咗饭未呀？（你吃过饭了吗？）。括号外严禁出现普通话书面语！${MM_SFX_RULE}`},
+    ja:{label:'日文',mm:'Japanese',bcp:'ja-JP',sample:'(chuckle) もしもし、聞こえるか？（喂，听得见吗？）',rule:`必须用自然日语口语说话，并把对应中文翻译放在全角中文括号（）内，中文括号外严禁出现中文！${MM_SFX_RULE}`},
+    en:{label:'英文',mm:'English',bcp:'en-US',sample:'(chuckle) Hey, can you hear me?（喂，能听见我说话吗？）',rule:`必须用自然英文口语说话，并把对应中文翻译放在全角中文括号（）内，中文括号外严禁出现中文！${MM_SFX_RULE}`}
   };
   const getLangMeta=code=>LANG_META[code]||LANG_META.zh;
 
@@ -282,11 +271,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(!Array.isArray(S.imgProviders)||!S.imgProviders.length){
       const oi=S.story?.imgApi||{};
       const ms=oi.model?[oi.model]:['dall-e-3','gpt-image-1'];
-      S.imgProviders=[{id:'ip_default',name:'默认生图线路',mode:oi.mode||'images',key:oi.key||'',base:oi.base||'https://api.deepseek.com',path:old.path||'/v1/chat/completions',models:ms,enabledModels:[...ms],model:old.model||'deepseek-chat'}];
-    }
-    if(!Array.isArray(S.imgProviders)||!S.imgProviders.length){
-      const oi=S.story?.imgApi||{};
-      const ms=oi.model?[oi.model]:['dall-e-3','gpt-image-1'];
       S.imgProviders=[{id:'ip_default',name:'默认生图线路',mode:oi.mode||'images',key:oi.key||'',base:oi.base||'https://api.openai.com',path:oi.path||'/v1/images/generations',models:ms,enabledModels:[...ms],model:oi.model||'dall-e-3',size:'1024x1792'}];
     }
     S.storyProviders.forEach(p=>{if(!Array.isArray(p.models)||!p.models.length)p.models=[p.model||'gpt-4o'];if(!Array.isArray(p.enabledModels)||!p.enabledModels.length)p.enabledModels=[...p.models];if(!p.vendor)p.vendor='openai';});
@@ -406,7 +390,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const body=$('formBody');
     body.innerHTML=fields.map(f=>{
       if(f.type==='select')return `<div class="form-row"><label class="form-lbl">${escHtml(f.label)}</label><select class="sel fm-f" data-k="${f.key}">${(f.options||[]).map(o=>`<option value="${escHtml(o.v??o)}" ${(o.v??o)===(f.value??'')?'selected':''}>${escHtml(o.t??o)}</option>`).join('')}</select></div>`;
-      if(f.type==='textarea')return `<div class="form-row"><label class="form-lbl">${escHtml(f.label)}</label><textarea class="txt fm-f" data-k="${f.key}" placeholder="${escHtml(f.placeholder\vert{}\vert{}'')}" style="min-height:86px;">${escHtml(f.value||'')}</textarea></div>`;
+      if(f.type==='textarea')return `<div class="form-row"><label class="form-lbl">${escHtml(f.label)}</label><textarea class="txt fm-f" data-k="${f.key}" placeholder="${escHtml(f.placeholder||'')}" style="min-height:86px;">${escHtml(f.value||'')}</textarea></div>`;
       if(f.type==='multicheck'){
         const selSet=new Set(f.value||[]);
         return `<div class="form-row"><label class="form-lbl">${escHtml(f.label)}</label><div style="max-height:190px;overflow-y:auto;border:1px solid var(--b-gold);border-radius:10px;padding:6px 10px;background:var(--inp-bg);">${(f.options||[]).length?(f.options||[]).map(o=>`<label style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--b-light);font-size:13px;cursor:pointer;"><input type="checkbox" class="fm-mc" data-k="${f.key}" value="${escHtml(o.v)}" ${selSet.has(o.v)?'checked':''} style="width:17px;height:17px;accent-color:var(--gold);"><span>${escHtml(o.t)}</span></label>`).join(''):'<div style="font-size:12px;color:var(--sub);padding:8px 0;">暂无可选项</div>'}</div></div>`;
@@ -455,7 +439,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     img.onerror=()=>done(dataUrl);img.src=dataUrl;
   }
 
-  /* === 智能请求：Claude 原生直接走同域流式 /api/proxy；普通请求遇跨域/Load failed 自动走 /api/proxy 兜底 === */
   async function smartFetch(url,opts={},forceProxy=false){
     const doProxy=()=>fetch('/api/proxy',{
       method:'POST',
@@ -472,7 +455,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  /* === 自定义软件数据桥梁 (StoryBridge) === */
   const BRIDGE_SDK=`<script>
 window.StoryBridge=(function(){
   const pending={};let seq=1;
@@ -570,7 +552,7 @@ window.StoryBridge=(function(){
     if(!(reg.places||[]).length){grid.style.gridTemplateColumns='1fr';grid.innerHTML=`<div style="text-align:center;color:var(--sub);padding:30px 14px;">该地区暂无小地点，点右上角管理添加。</div>`;}
     else{
       grid.innerHTML=reg.places.map(pl=>{const isAct=cur&&cur.regionId===reg.id&&cur.placeId===pl.id;return `<div class="map-place ${isAct?'active':''}" data-pid="${pl.id}"><div class="map-place-nm">${isAct?'• ':''}${escHtml(pl.name)}</div>${pl.desc?`<div class="map-place-ds">${escHtml(pl.desc)}</div>`:''}</div>`;}).join('');
-      grid.querySelectorAll('.map-place').forEach(el=>el.onclick=()=>{const pl=reg.places.find(x=>x.id===el.dataset.pid);if(!pl)return;sess.curLoc={regionId:reg.id,regionName:reg.name,placeId:pl.id,placeName:pl.name,desc:pl.desc||''};saveState(true);renderTopLoc();$('mapMask').classList.remove('show');toast(`已前往：${reg.name} ·${pl.name}`);});
+      grid.querySelectorAll('.map-place').forEach(el=>el.onclick=()=>{const pl=reg.places.find(x=>x.id===el.dataset.pid);if(!pl)return;sess.curLoc={regionId:reg.id,regionName:reg.name,placeId:pl.id,placeName:pl.name,desc:pl.desc||''};saveState(true);renderTopLoc();$('mapMask').classList.remove('show');toast(`已前往：${reg.name} · ${pl.name}`);});
     }
     $('mapMask').classList.add('show');
   }
@@ -584,7 +566,7 @@ window.StoryBridge=(function(){
     const bar=$('storyAttachBar');
     if(!storyDraftAtts.length){bar.classList.remove('show');bar.innerHTML='';return;}
     bar.classList.add('show');
-    bar.innerHTML=storyDraftAtts.map((a,i)=>{const sz=fmtSize(a.size||(a.text?new Blob([a.text]).size:0));return a.type==='image'?`<div class="att-chip"><img src="${a.data}" alt=""><span>${escHtml(a.name\vert{}\vert{}'图片')}${sz?` (${sz})`:''}</span><button class="att-rm" data-i="${i}">×</button></div>`:`<div class="att-chip">${ic('file',13)}<span>${escHtml(a.name)}${sz?` (${sz})`:''}</span><button class="att-rm" data-i="${i}">×</button></div>`;}).join('');
+    bar.innerHTML=storyDraftAtts.map((a,i)=>{const sz=fmtSize(a.size||(a.text?new Blob([a.text]).size:0));return a.type==='image'?`<div class="att-chip"><img src="${a.data}" alt=""><span>${escHtml(a.name||'图片')}${sz?` (${sz})`:''}</span><button class="att-rm" data-i="${i}">×</button></div>`:`<div class="att-chip">${ic('file',13)}<span>${escHtml(a.name)}${sz?` (${sz})`:''}</span><button class="att-rm" data-i="${i}">×</button></div>`;}).join('');
     bar.querySelectorAll('.att-rm').forEach(b=>b.onclick=()=>{storyDraftAtts.splice(Number(b.dataset.i),1);renderStoryAttachBar();});
   }
   $('btnStoryAttach').onclick=()=>{$('storyAttIn').value='';$('storyAttIn').click();};
@@ -811,7 +793,6 @@ window.StoryBridge=(function(){
     throw new Error(err||'未拉取到模型列表');
   }
 
-  /* === Claude 原生请求体：自动注入 Prompt Caching === */
   function convertToClaudePayload(payload,model,temp,topP,stream,useCache=true){
     const sysParts=[],msgs=[];
     payload.forEach(m=>{
@@ -1067,7 +1048,7 @@ window.StoryBridge=(function(){
     }catch(e){alertBox('动态化失败',e.message);}finally{cgAnimBusy=false;}
   }
 
-  /* === 剧情一键总结：按轮次自由勾选（可跳过无用轮次）+ 完整按顺序总结，彻底解决只总结最后一轮 === */
+  /* === 剧情一键总结：按轮次自由勾选（可跳过无用轮次）+ 完整按顺序总结 === */
   function openStorySummaryDrawer(){
     const sess=getCurSess(),b=$('storyDrawerBody');
     b.dataset.memKey='';
@@ -1163,7 +1144,7 @@ window.StoryBridge=(function(){
       const scriptText=pickedRounds.map(r=>`【第 ${r.num} 轮】\n${r.userTxt?`用户行动：${r.userTxt.slice(0,400)}\n`:''}${r.aiTxt?`剧情发展：${r.aiTxt.slice(0,perAiMax)}`:''}`).join('\n\n---\n\n');
       toast(`正在按时间顺序总结已选的 ${pickedRounds.length} 轮剧情...`);
       try{
-        const sysPrompt=`你是专业的长篇剧情记忆整理员。用户提供了【共 ${pickedRounds.length} 轮】按时间顺序排列的剧情记录（从第 ${pickedRounds[0].num} 轮到第 ${pickedRounds[pickedRounds.length-1].num} 轮）。\n【严格要求】：\n1. 必须从第一轮一直梳理到最后一轮，完整覆盖所有已选轮次的核心事件，**严禁只总结最后 1 轮或遗漏前半段剧情**！\n2. 按时间线分阶段/分条提炼，保留关键时间点、地点切换、重要对话与约定、物品变动以及人物关系/好感变化。\n3. 字数根据轮次多少自然控制在 ${Math.min(900,Math.max(220,pickedRounds.length*45))}~${Math.min(1200,Math.max(360,pickedRounds.length*65))} 字之间，客观精炼，直接输出总结正文，不要开场白或多余解释。`;
+        const sysPrompt=`你是专业的长篇剧情记忆整理员。用户提供了【共 ${pickedRounds.length} 轮】按时间顺序排列的剧情记录（从第 ${pickedRounds[0].num} 轮到第 ${pickedRounds[pickedRounds.length-1].num} 轮）。\n【严格要求】：\n1. 必须从第一轮一直梳理到最后一轮，完整覆盖所有已选轮次的核心事件，严禁只总结最后 1 轮或遗漏前半段剧情！\n2. 按时间线分阶段/分条提炼，保留关键时间点、地点切换、重要对话与约定、物品变动以及人物关系/好感变化。\n3. 字数根据轮次多少自然控制在 ${Math.min(900,Math.max(220,pickedRounds.length*45))}~${Math.min(1200,Math.max(360,pickedRounds.length*65))} 字之间，客观精炼，直接输出总结正文，不要开场白或多余解释。`;
         const userMsg=`以下是需要完整总结的 ${pickedRounds.length} 轮剧情：\n\n${scriptText}`;
         let resText='';
         if(S.api.enabled&&S.api.key.trim()){
@@ -1563,16 +1544,16 @@ window.StoryBridge=(function(){
     b.querySelectorAll('.mcp-bi').forEach(el=>el.onchange=()=>{m.builtin[el.dataset.id]=el.checked;saveState(true);});
     b.querySelectorAll('.mcp-se').forEach(el=>el.onchange=()=>{const s=m.servers[Number(el.dataset.i)];if(s){s.enabled=el.checked;saveState(true);}});
     b.querySelectorAll('.mcp-dl').forEach(btn=>btn.onclick=()=>{m.servers.splice(Number(btn.dataset.i),1);saveState(true);openBackendMcp();});
-    b.querySelector('#mcpAddSrv').onclick=()=>openFormModal('添加外部 MCP 服务器',[{key:'name',label:'服务器名称'},{key:'url',label:'MCP HTTP Endpoint URL',placeholder:'[https://example.com/mcp](https://example.com/mcp)'},{key:'auth',label:'Authorization Header（可选）'}],d=>{if(!d.url||!d.url.trim()){toast('请填写 URL');return;}m.servers.push({id:'mcp_'+Date.now(),name:(d.name||'').trim()||'外部MCP',url:d.url.trim(),auth:(d.auth||'').trim(),enabled:true,tools:[]});saveState(true);openBackendMcp();},'添加');
+    b.querySelector('#mcpAddSrv').onclick=()=>openFormModal('添加外部 MCP 服务器',[{key:'name',label:'服务器名称'},{key:'url',label:'MCP HTTP Endpoint URL',placeholder:'https://example.com/mcp'},{key:'auth',label:'Authorization Header（可选）'}],d=>{if(!d.url||!d.url.trim()){toast('请填写 URL');return;}m.servers.push({id:'mcp_'+Date.now(),name:(d.name||'').trim()||'外部MCP',url:d.url.trim(),auth:(d.auth||'').trim(),enabled:true,tools:[]});saveState(true);openBackendMcp();},'添加');
     b.querySelectorAll('.mcp-ft').forEach(btn=>btn.onclick=async()=>{const srv=m.servers[Number(btn.dataset.i)];if(!srv)return;toast('正在拉取工具...');try{const res=await callExternalMcpRpc(srv,'tools/list',{});const tls=res?.result?.tools||res?.tools||[];if(!Array.isArray(tls))throw new Error('未返回 tools 列表');srv.tools=tls.map(t=>({name:t.name,description:t.description||'',enabled:true}));saveState(true);openBackendMcp();alertBox('拉取成功',`共发现 ${srv.tools.length} 个 MCP 工具`);}catch(e){alertBox('拉取失败',e.message);}});
   }
 
   function openBackendCgApi(){
     const cfg=S.cgApi||DEFAULT_CG_API(),b=$('storyDrawerBody');b.dataset.memKey='';setDrawerHead('动态 CG API (MiniMax I2V)',openBackendHub);
-    b.innerHTML=`<div class="card" style="border-color:var(--gold);"><div style="font-size:12px;color:var(--sub);line-height:1.6;">预配置 MiniMax 二次元微动模型 <b>I2V-01-live</b>，生成后自动永久缓存到本地。</div></div><div class="card"><div class="ctitle">MiniMax API Key</div><input class="inp" id="cgKey" type="password" value="${escHtml(cfg.key||'')}" placeholder="留空自动复用小手机 MiniMax Key"></div><div class="card"><div class="ctitle"><span>接口域名</span><span><span class="bmini" id="cgCn">国内</span> <span class="bmini" id="cgIo">海外</span></span></div><input class="inp" id="cgBase" value="${escHtml(cfg.base||'[https://api.minimaxi.com](https://api.minimaxi.com)')}"></div><div class="card"><div class="ctitle">模型名称</div><input class="inp" id="cgMod" value="${escHtml(cfg.model||'I2V-01-live')}"></div><div class="card"><div class="ctitle">动态 CG 系统提示词</div><textarea class="txt" id="cgSys" style="min-height:110px;font-size:12px;">${escHtml(cfg.sysPrompt||DEFAULT_CG_API().sysPrompt)}</textarea></div><button class="btn" id="cgSave">保存动态 CG 配置</button>`;
-    b.querySelector('#cgCn').onclick=()=>b.querySelector('#cgBase').value='[https://api.minimaxi.com](https://api.minimaxi.com)';
-    b.querySelector('#cgIo').onclick=()=>b.querySelector('#cgBase').value='[https://api.minimax.io](https://api.minimax.io)';
-    b.querySelector('#cgSave').onclick=()=>{S.cgApi={key:b.querySelector('#cgKey').value.trim(),base:b.querySelector('#cgBase').value.trim().replace(/\/+$/,'')||'[https://api.minimaxi.com](https://api.minimaxi.com)',model:b.querySelector('#cgMod').value.trim()||'I2V-01-live',sysPrompt:b.querySelector('#cgSys').value.trim()||DEFAULT_CG_API().sysPrompt};saveState(true);toast('动态 CG 配置已保存');};
+    b.innerHTML=`<div class="card" style="border-color:var(--gold);"><div style="font-size:12px;color:var(--sub);line-height:1.6;">预配置 MiniMax 二次元微动模型 <b>I2V-01-live</b>，生成后自动永久缓存到本地。</div></div><div class="card"><div class="ctitle">MiniMax API Key</div><input class="inp" id="cgKey" type="password" value="${escHtml(cfg.key||'')}" placeholder="留空自动复用小手机 MiniMax Key"></div><div class="card"><div class="ctitle"><span>接口域名</span><span><span class="bmini" id="cgCn">国内</span> <span class="bmini" id="cgIo">海外</span></span></div><input class="inp" id="cgBase" value="${escHtml(cfg.base||'https://api.minimaxi.com')}"></div><div class="card"><div class="ctitle">模型名称</div><input class="inp" id="cgMod" value="${escHtml(cfg.model||'I2V-01-live')}"></div><div class="card"><div class="ctitle">动态 CG 系统提示词</div><textarea class="txt" id="cgSys" style="min-height:110px;font-size:12px;">${escHtml(cfg.sysPrompt||DEFAULT_CG_API().sysPrompt)}</textarea></div><button class="btn" id="cgSave">保存动态 CG 配置</button>`;
+    b.querySelector('#cgCn').onclick=()=>b.querySelector('#cgBase').value='https://api.minimaxi.com';
+    b.querySelector('#cgIo').onclick=()=>b.querySelector('#cgBase').value='https://api.minimax.io';
+    b.querySelector('#cgSave').onclick=()=>{S.cgApi={key:b.querySelector('#cgKey').value.trim(),base:b.querySelector('#cgBase').value.trim().replace(/\/+$/,'')||'https://api.minimaxi.com',model:b.querySelector('#cgMod').value.trim()||'I2V-01-live',sysPrompt:b.querySelector('#cgSys').value.trim()||DEFAULT_CG_API().sysPrompt};saveState(true);toast('动态 CG 配置已保存');};
   }
 
   function renderModelPickerHtml(p,i,prefix){
@@ -1593,7 +1574,7 @@ window.StoryBridge=(function(){
     const collect=()=>{S.storyProviders.forEach((p,i)=>{p.name=b.querySelector(`.sp-nm[data-i="${i}"]`).value.trim()||`线路 ${i+1}`;p.vendor=b.querySelector(`.sp-vd[data-i="${i}"]`).value;p.path=b.querySelector(`.sp-pt[data-i="${i}"]`).value.trim()||(p.vendor==='claude'?'/v1/messages':'/v1/chat/completions');p.base=b.querySelector(`.sp-bs[data-i="${i}"]`).value.trim().replace(/\/+$/,'');p.key=b.querySelector(`.sp-ky[data-i="${i}"]`).value.trim();const chks=Array.from(b.querySelectorAll(`.sp-chk[data-i="${i}"]:checked`)).map(x=>x.value);if(chks.length){p.enabledModels=chks;if(!chks.includes(p.model))p.model=chks[0];}});syncQuickModelBar();saveState(true);};
     bindModelPickerEvents(b,S.storyProviders,'sp',()=>{syncQuickModelBar();saveState(true);});
     b.querySelectorAll('.sp-vd').forEach(sel=>sel.onchange=()=>{const i=Number(sel.dataset.i),pt=b.querySelector(`.sp-pt[data-i="${i}"]`);if(sel.value==='claude')pt.value='/v1/messages';else if(sel.value==='openai')pt.value='/v1/chat/completions';});
-    b.querySelector('#spAdd').onclick=()=>{collect();S.storyProviders.push({id:'sp_'+Date.now(),name:`线路 ${S.storyProviders.length+1}`,vendor:'openai',key:'',base:'[https://api.openai.com](https://api.openai.com)',path:'/v1/chat/completions',models:['gpt-4o'],enabledModels:['gpt-4o'],model:'gpt-4o'});saveState(true);openBackendStoryApi();};
+    b.querySelector('#spAdd').onclick=()=>{collect();S.storyProviders.push({id:'sp_'+Date.now(),name:`线路 ${S.storyProviders.length+1}`,vendor:'openai',key:'',base:'https://api.openai.com',path:'/v1/chat/completions',models:['gpt-4o'],enabledModels:['gpt-4o'],model:'gpt-4o'});saveState(true);openBackendStoryApi();};
     b.querySelectorAll('.sp-del').forEach(btn=>btn.onclick=()=>{collect();const rm=S.storyProviders.splice(Number(btn.dataset.i),1)[0];S.sessions.forEach(ss=>{if(rm&&ss.storyProviderId===rm.id)ss.storyProviderId=S.storyProviders[0].id;});saveState(true);syncQuickModelBar();openBackendStoryApi();});
     b.querySelectorAll('.sp-ab').forEach(btn=>btn.onclick=()=>{collect();const i=Number(btn.dataset.i),m=b.querySelector(`.sp-am[data-i="${i}"]`).value.trim();if(!m)return;const p=S.storyProviders[i];if(!p.models.includes(m))p.models.unshift(m);if(!p.enabledModels.includes(m))p.enabledModels.unshift(m);p.model=m;saveState(true);syncQuickModelBar();openBackendStoryApi();toast('已添加：'+m);});
     b.querySelectorAll('.sp-ft').forEach(btn=>btn.onclick=async()=>{collect();const i=Number(btn.dataset.i),p=S.storyProviders[i];toast('正在拉取模型...');try{const ls=await fetchModelsForProvider(p.base,p.key,p.vendor);p.models=ls;const kept=(p.enabledModels||[]).filter(m=>ls.includes(m));p.enabledModels=kept.length?kept:ls.slice(0,8);p.model=p.enabledModels[0]||ls[0];saveState(true);syncQuickModelBar();openBackendStoryApi();alertBox('拉取成功',`共拉取 ${ls.length} 个模型`);}catch(e){alertBox('拉取失败',e.message);}});
@@ -1606,7 +1587,7 @@ window.StoryBridge=(function(){
     const collect=()=>{S.imgProviders.forEach((p,i)=>{p.name=b.querySelector(`.ip-nm[data-i="${i}"]`).value.trim()||`生图线路 ${i+1}`;p.mode=b.querySelector(`.ip-md[data-i="${i}"]`).value;p.path=b.querySelector(`.ip-pt[data-i="${i}"]`).value.trim()||(p.mode==='chat'?'/v1/chat/completions':'/v1/images/generations');p.base=b.querySelector(`.ip-bs[data-i="${i}"]`).value.trim().replace(/\/+$/,'');p.key=b.querySelector(`.ip-ky[data-i="${i}"]`).value.trim();p.size=b.querySelector(`.ip-sz[data-i="${i}"]`).value||'1024x1792';const chks=Array.from(b.querySelectorAll(`.ip-chk[data-i="${i}"]:checked`)).map(x=>x.value);if(chks.length){p.enabledModels=chks;if(!chks.includes(p.model))p.model=chks[0];}});saveState(true);};
     bindModelPickerEvents(b,S.imgProviders,'ip',()=>saveState(true));
     b.querySelectorAll('.ip-md').forEach(sel=>sel.onchange=()=>{const i=Number(sel.dataset.i);b.querySelector(`.ip-pt[data-i="${i}"]`).value=sel.value==='chat'?'/v1/chat/completions':'/v1/images/generations';});
-    b.querySelector('#ipAdd').onclick=()=>{collect();S.imgProviders.push({id:'ip_'+Date.now(),name:`生图线路 ${S.imgProviders.length+1}`,mode:'images',key:'',base:'[https://api.openai.com](https://api.openai.com)',path:'/v1/images/generations',models:['dall-e-3'],enabledModels:['dall-e-3'],model:'dall-e-3',size:'1024x1792'});saveState(true);openBackendImgApi();};
+    b.querySelector('#ipAdd').onclick=()=>{collect();S.imgProviders.push({id:'ip_'+Date.now(),name:`生图线路 ${S.imgProviders.length+1}`,mode:'images',key:'',base:'https://api.openai.com',path:'/v1/images/generations',models:['dall-e-3'],enabledModels:['dall-e-3'],model:'dall-e-3',size:'1024x1792'});saveState(true);openBackendImgApi();};
     b.querySelectorAll('.ip-del').forEach(btn=>btn.onclick=()=>{collect();const rm=S.imgProviders.splice(Number(btn.dataset.i),1)[0];S.sessions.forEach(ss=>{if(rm&&ss.imgProviderId===rm.id)ss.imgProviderId=S.imgProviders[0].id;});saveState(true);openBackendImgApi();});
     b.querySelectorAll('.ip-ab').forEach(btn=>btn.onclick=()=>{collect();const i=Number(btn.dataset.i),m=b.querySelector(`.ip-am[data-i="${i}"]`).value.trim();if(!m)return;const p=S.imgProviders[i];if(!p.models.includes(m))p.models.unshift(m);if(!p.enabledModels.includes(m))p.enabledModels.unshift(m);p.model=m;saveState(true);openBackendImgApi();toast('已添加：'+m);});
     b.querySelectorAll('.ip-ft').forEach(btn=>btn.onclick=async()=>{collect();const i=Number(btn.dataset.i),p=S.imgProviders[i];const key=p.key||getSessStoryProv(getCurSess())?.key||'';toast('正在拉取模型...');try{const ls=await fetchModelsForProvider(p.base,key,'openai');p.models=ls;const kept=(p.enabledModels||[]).filter(m=>ls.includes(m));p.enabledModels=kept.length?kept:ls.slice(0,8);p.model=p.enabledModels[0]||ls[0];saveState(true);openBackendImgApi();alertBox('拉取成功',`共拉取 ${ls.length} 个模型`);}catch(e){alertBox('拉取失败',e.message);}});
@@ -1675,7 +1656,7 @@ window.StoryBridge=(function(){
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;"><button class="btn" id="bcF" style="padding:8px;font-size:12px;">导入 JSON</button><button class="bmini" id="bcP" style="padding:8px;font-size:12px;">粘贴 JSON</button></div>
         <button class="bmini" id="bcN" style="width:100%;padding:7px;">手动新建角色卡</button>
       </div>
-      ${S.cards.length?S.cards.map(k=>{const isC=k.triggerMode==='constant';return `<div class="card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;"><div class="av bc-av" data-id="${k.id}" style="width:44px;height:44px;border-radius:10px;cursor:pointer;${avStyle(k.avImg)}">${k.avImg?'':escHtml(k.name.slice(0,1))}</div><div style="flex:1;min-width:0;"><div style="display:flex;align-items:center;gap:5px;"><span class="bdot ${isC?'const':'key'}" style="margin:0;"></span><b>${escHtml(k.name)}</b></div><div style="font-size:11px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${isC?'常驻':'关键词: '+(k.keys\vert{}\vert{}[]).slice(0,3).join(',')} · 记忆 ${(k.memories||[]).filter(m=>m.enabled!==false).length}</div></div></div><div style="display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;"><div style="display:flex;gap:5px;"><button class="bmini bc-av" data-id="${k.id}">头像</button><button class="bmini bc-md" data-id="${k.id}">${isC?'切关键词':'切常驻'}</button><button class="bmini bc-fr" data-id="${k.id}">+微信</button></div><div style="display:flex;gap:5px;"><button class="btn bc-ed" data-id="${k.id}" style="width:auto;padding:5px 10px;font-size:11px;">详细设定</button><button class="bmini danger bc-dl" data-id="${k.id}">删</button></div></div></div>`;}).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂无角色卡</div>'}`;
+      ${S.cards.length?S.cards.map(k=>{const isC=k.triggerMode==='constant';return `<div class="card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;"><div class="av bc-av" data-id="${k.id}" style="width:44px;height:44px;border-radius:10px;cursor:pointer;${avStyle(k.avImg)}">${k.avImg?'':escHtml(k.name.slice(0,1))}</div><div style="flex:1;min-width:0;"><div style="display:flex;align-items:center;gap:5px;"><span class="bdot ${isC?'const':'key'}" style="margin:0;"></span><b>${escHtml(k.name)}</b></div><div style="font-size:11px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${isC?'常驻':'关键词: '+(k.keys||[]).slice(0,3).join(',')} · 记忆 ${(k.memories||[]).filter(m=>m.enabled!==false).length}</div></div></div><div style="display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;"><div style="display:flex;gap:5px;"><button class="bmini bc-av" data-id="${k.id}">头像</button><button class="bmini bc-md" data-id="${k.id}">${isC?'切关键词':'切常驻'}</button><button class="bmini bc-fr" data-id="${k.id}">+微信</button></div><div style="display:flex;gap:5px;"><button class="btn bc-ed" data-id="${k.id}" style="width:auto;padding:5px 10px;font-size:11px;">详细设定</button><button class="bmini danger bc-dl" data-id="${k.id}">删</button></div></div></div>`;}).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:24px;">暂无角色卡</div>'}`;
     const onI=(o,n)=>{const k=impCard(o,n);if(!k){alertBox('失败','非有效角色卡');return;}toast('已导入：'+k.name);openBackendCards();};
     b.querySelector('#bcF').onclick=()=>{jsonCb=onI;$('jsonIn').value='';$('jsonIn').click();};
     b.querySelector('#bcP').onclick=()=>openPaste('粘贴角色卡 JSON',onI);
@@ -1838,9 +1819,9 @@ window.StoryBridge=(function(){
 
       <div class="card"><div class="ctitle"><b>勾选角色卡</b></div>${S.cards.length?S.cards.map(k=>`<label style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:12.5px;"><span style="display:flex;align-items:center;gap:7px;"><input type="checkbox" class="ws-cc" value="${k.id}" ${(sess.boundCardIds||[]).includes(k.id)?'checked':''} style="accent-color:var(--gold);"><span class="bdot ${k.triggerMode==='constant'?'const':'key'}" style="margin:0;"></span><span>${escHtml(k.name)}</span></span><span style="font-size:10px;color:var(--gold);">${k.triggerMode==='constant'?'常驻':'关键词'}</span></label>`).join(''):'<div style="font-size:11px;color:var(--sub);">暂无角色卡</div>'}</div>
 
-      <div class="card"><div class="ctitle"><b>勾选地图地区</b></div>${S.mapRegions.length?S.mapRegions.map(r=>`<label style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:12.5px;"><span style="display:flex;align-items:center;gap:7px;"><input type="checkbox" class="ws-rg" value="${r.id}" ${(sess.boundRegionIds\vert{}\vert{}[]).includes(r.id)?'checked':''} style="accent-color:var(--gold);"><span>${escHtml(r.name)}</span></span><span style="font-size:10px;color:var(--sub);">${(r.places||[]).length}地点</span></label>`).join(''):'<div style="font-size:11px;color:var(--sub);">暂无地图地区</div>'}</div>
+      <div class="card"><div class="ctitle"><b>勾选地图地区</b></div>${S.mapRegions.length?S.mapRegions.map(r=>`<label style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:12.5px;"><span style="display:flex;align-items:center;gap:7px;"><input type="checkbox" class="ws-rg" value="${r.id}" ${(sess.boundRegionIds||[]).includes(r.id)?'checked':''} style="accent-color:var(--gold);"><span>${escHtml(r.name)}</span></span><span style="font-size:10px;color:var(--sub);">${(r.places||[]).length}地点</span></label>`).join(''):'<div style="font-size:11px;color:var(--sub);">暂无地图地区</div>'}</div>
 
-      <div class="card"><div class="ctitle"><b>勾选角色数值维度</b></div>${S.statDefs.map(sd=>`<label style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:12.5px;"><span style="display:flex;align-items:center;gap:7px;"><input type="checkbox" class="ws-sd" value="${sd.id}" ${(sess.boundStatIds\vert{}\vert{}[]).includes(sd.id)?'checked':''} style="accent-color:var(--gold);"><span>${escHtml(sd.name)}</span></span><span style="font-size:10px;color:var(--sub);">上限${sd.max}</span></label>`).join('')}</div>
+      <div class="card"><div class="ctitle"><b>勾选角色数值维度</b></div>${S.statDefs.map(sd=>`<label style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:12.5px;"><span style="display:flex;align-items:center;gap:7px;"><input type="checkbox" class="ws-sd" value="${sd.id}" ${(sess.boundStatIds||[]).includes(sd.id)?'checked':''} style="accent-color:var(--gold);"><span>${escHtml(sd.name)}</span></span><span style="font-size:10px;color:var(--sub);">上限${sd.max}</span></label>`).join('')}</div>
 
       <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <button class="bmini" id="wsExpChat" style="padding:9px;">导出本窗口对话</button>
@@ -1848,7 +1829,8 @@ window.StoryBridge=(function(){
       </div>
       <div style="display:flex;gap:8px;margin-bottom:14px;"><button class="bmini danger" id="wsClr" style="flex:1;padding:10px;">清空本窗口</button><button class="btn" id="wsSav" style="flex:2;">保存窗口配置</button></div>`;
     b.scrollTop=0;
-    bindBigEdit(b,'#wsSysBig','#wsSys',`${sess.title} · 系统提示词`); bindBigEdit(b,'#wsIgSysBig','#wsIgSys',`${sess.title} · 生图系统提示词`);
+    bindBigEdit(b,'#wsSysBig','#wsSys',`${sess.title} · 系统提示词`);
+    bindBigEdit(b,'#wsIgSysBig','#wsIgSys',`${sess.title} · 生图系统提示词`);
 
     const fillSpModels=(pid,pref)=>{const p=S.storyProviders.find(x=>x.id===pid)||S.storyProviders[0],ms=getProvActiveModels(p),cur=pref&&ms.includes(pref)?pref:(ms.includes(p.model)?p.model:ms[0]);b.querySelector('#wsSm').innerHTML=ms.map(m=>`<option value="${m}" ${m===cur?'selected':''}>${m}</option>`).join('');};
     const fillIpModels=(pid,pref)=>{const p=S.imgProviders.find(x=>x.id===pid)||S.imgProviders[0],ms=getProvActiveModels(p),cur=pref&&ms.includes(pref)?pref:(ms.includes(p.model)?p.model:ms[0]);b.querySelector('#wsIm').innerHTML=ms.map(m=>`<option value="${m}" ${m===cur?'selected':''}>${m}</option>`).join('');};
@@ -1944,7 +1926,7 @@ window.StoryBridge=(function(){
     $('storyNavFab').style.display=ms.length?'flex':'none';
     if(!ms.length){
       $('storyNavFab').classList.remove('show');
-      feedEl.innerHTML=`<div style="margin:auto;text-align:center;color:var(--sub);font-size:13px;padding:30px 18px;line-height:1.85;">当前窗口：<b style="color:var(--gold);">${escHtml(sess.title)}</b>${sess.id===S.phoneLinkedSessionId?'(已绑手机)':''}<br>已勾选 <b>${getActiveBooksForSess(sess).length}</b> 世界书 · <b>${getBoundCardsForSess(sess).length}</b> 角色卡 · 状态卡：<b>${sess.statusCardEnabled!==false?'开':'关'}</b><br>点左上角菜单可切换存档、多窗口并发对话与管理后台库。</div>`;
+      feedEl.innerHTML=`<div style="margin:auto;text-align:center;color:var(--sub);font-size:13px;padding:30px 18px;line-height:1.85;">当前窗口：<b style="color:var(--gold);">${escHtml(sess.title)}</b> ${sess.id===S.phoneLinkedSessionId?'(已绑手机)':''}<br>已勾选 <b>${getActiveBooksForSess(sess).length}</b> 世界书 · <b>${getBoundCardsForSess(sess).length}</b> 角色卡 · 状态卡：<b>${sess.statusCardEnabled!==false?'开':'关'}</b><br>点左上角菜单可切换存档、多窗口并发对话与管理后台库。</div>`;
       return;
     }
     const firstStatName=getActiveStatsForSess(sess)[0]?.name||'好感度',lastIdx=ms.length-1,showStatusCard=sess.statusCardEnabled!==false,showChoices=sess.choicesEnabled!==false;
@@ -2048,7 +2030,6 @@ window.StoryBridge=(function(){
     return body;
   }
 
-  /* === 断点续接：杀后台重开后自动把服务器写好的正文补回原气泡 === */
   function applyRecoveredStory(job,text){
     const sess=(S.sessions||[]).find(x=>x.id===job.sid)||getCurSess();
     if(!sess||!text)return;
@@ -2225,9 +2206,9 @@ window.StoryBridge=(function(){
     const ta=$('storyInput'),tx=ta.value.trim();if(!tx&&!storyDraftAtts.length)return;
     const atts=storyDraftAtts.slice();
     ta.value='';setTimeout(()=>ta.value='',0);storyDraftAtts=[];renderStoryAttachBar();
-    if(barCard&&barCard.classList.contains('ta-expanded')){
-      barCard.classList.remove('ta-expanded');
-      const eb=$('btnInputExpand');if(eb)eb.innerHTML=ic('expand',15);
+    if(barCard&&barCard.classList.contains('expanded')){
+      barCard.classList.remove('expanded');
+      if(expInpBtn)expInpBtn.innerHTML=ic('expand',14);
     }
     const now=Date.now(),disp=tx||(atts.some(a=>a.type==='image')?'[发送了图片]':'[发送了文件]');
     ss.messages.push({id:'u_'+now,role:'user',content:disp,attachments:atts,swipes:[{text:disp,attachments:atts,model:'我的行动',ts:now}],swipeIdx:0,ts:now});
@@ -2276,7 +2257,6 @@ window.StoryBridge=(function(){
     try{r.start();return r;}catch(_){openFallback('无法启动麦克风');return null;}
   }
 
-  /* === 微信主动消息：若已开启服务器云端推送，自动停用前台 45 秒定时器，前后台统一按服务器间隔发 === */
   function startProactiveLoop(){
     if(proTimer)clearInterval(proTimer);
     proTimer=setInterval(async()=>{
@@ -2410,7 +2390,7 @@ window.StoryBridge=(function(){
     $('wTitle').textContent='手机 API 与音色';
     c.innerHTML=`<div style="padding:14px;"><div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:6px;">一、手机独立对话 API</div><div class="card" style="display:flex;justify-content:space-between;"><span>启用手机 API</span><input type="checkbox" id="aEn" ${S.api.enabled?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div><div class="card"><div class="ctitle">API Key</div><input class="inp" type="password" id="aKey" value="${S.api.key}"></div><div class="card"><div class="ctitle">Base Url / 路径</div><div style="display:grid;grid-template-columns:1.5fr 1fr;gap:6px;"><input class="inp" id="aBase" value="${S.api.base}"><input class="inp" id="aPath" value="${S.api.path}"></div></div><div class="card"><div class="ctitle"><span>模型</span><span style="color:var(--gold);cursor:pointer;font-size:11px;" id="aFetch">拉取模型</span></div><select class="sel" id="aMod" style="margin-bottom:6px;">${S.api.models.map(m=>`<option value="${m}" ${m===S.api.model?'selected':''}>${m}</option>`).join('')}</select><div style="display:flex;gap:6px;"><input class="inp" id="aMan" placeholder="手填模型名..." style="padding:7px;font-size:12px;"><button class="bmini" id="aManB">用</button></div></div><button class="bmini" id="aTest" style="width:100%;padding:9px;margin-bottom:14px;">测试连通性</button><div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:6px;">二、MiniMax 语音 API（支持中文 / 粤语 / 英文 / 日文）</div><div class="card" style="display:flex;justify-content:space-between;"><span>启用 MiniMax</span><input type="checkbox" id="mEn" ${S.mm.enabled?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div><div class="card"><div class="ctitle">MiniMax API Key</div><input class="inp" type="password" id="mKey" value="${S.mm.key}"></div><div class="card"><div class="ctitle">Group ID (可选)</div><input class="inp" id="mGrp" value="${S.mm.group}"></div><div class="card"><div class="ctitle"><span>地址</span><span><span class="bmini" id="mCn">国内</span> <span class="bmini" id="mIo">海外</span></span></div><input class="inp" id="mUrl" value="${S.mm.url}"></div><div class="card"><div class="ctitle"><span>模型 / 默认 Voice ID</span><span class="bmini" id="m26">切2.6-hd</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><input class="inp" id="mMod" value="${S.mm.model}"><input class="inp" id="mVid" value="${S.mm.voice}"></div></div><div class="card" style="display:flex;justify-content:space-between;"><span>本地语音兜底</span><input type="checkbox" id="mFb" ${S.mm.fallback?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div><div class="card"><div class="ctitle">好友专属 Voice ID</div>${S.contacts.map(ct=>`<div style="display:flex;gap:6px;margin-bottom:6px;align-items:center;"><span style="width:72px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${ct.name.split(' ')[0]}</span><input class="inp ctv" data-cid="${ct.id}" value="${ct.voice||''}" style="padding:6px;font-size:12px;flex:1;"><button class="bmini ctt" data-cid="${ct.id}">${ic('play',12)}</button></div>`).join('')||'<div style="font-size:11px;color:var(--sub);">暂无好友</div>'}</div><button class="btn" id="aSav">保存手机配置</button></div>`;
     const sv=()=>{S.api.enabled=c.querySelector('#aEn').checked;S.api.key=c.querySelector('#aKey').value.trim();S.api.base=c.querySelector('#aBase').value.trim().replace(/\/+$/,'');S.api.path=c.querySelector('#aPath').value.trim();S.api.model=c.querySelector('#aMod').value;S.mm.enabled=c.querySelector('#mEn').checked;S.mm.key=c.querySelector('#mKey').value.trim();S.mm.group=c.querySelector('#mGrp').value.trim();S.mm.url=c.querySelector('#mUrl').value.trim();S.mm.model=c.querySelector('#mMod').value.trim();S.mm.voice=c.querySelector('#mVid').value.trim();S.mm.fallback=c.querySelector('#mFb').checked;c.querySelectorAll('.ctv').forEach(el=>{const ct=S.contacts.find(x=>x.id===el.dataset.cid);if(ct)ct.voice=el.value.trim();});saveState(true);};
-    c.querySelector('#mCn').onclick=()=>c.querySelector('#mUrl').value='[https://api.minimaxi.com/v1/t2a_v2](https://api.minimaxi.com/v1/t2a_v2)';
+    c.querySelector('#mCn').onclick=()=>c.querySelector('#mUrl').value='https://api.minimaxi.com/v1/t2a_v2';
     c.querySelector('#mIo').onclick=()=>c.querySelector('#mUrl').value='https://api.minimax.io/v1/t2a_v2';
     c.querySelector('#m26').onclick=()=>{c.querySelector('#mMod').value='speech-2.6-hd';toast('已切换为 speech-2.6-hd');};
     c.querySelector('#aManB').onclick=()=>{const m=c.querySelector('#aMan').value.trim();if(!m)return;if(!S.api.models.includes(m))S.api.models.unshift(m);S.api.model=m;c.querySelector('#aMod').innerHTML=S.api.models.map(x=>`<option value="${x}" ${x===m?'selected':''}>${x}</option>`).join('');c.querySelector('#aMan').value='';saveState(true);toast('已切换：'+m);};
@@ -2694,7 +2674,6 @@ window.StoryBridge=(function(){
         :`【最高优先级·微信格式铁律】：你正在与${S.owner.name}进行【手机微信文字聊天】，完全覆盖世界书里的小说叙事规则！严禁出现任何旁白、环境描写、动作/心理描写、括号（）以及引号「」『』！像真人发微信一样直接输出 1~3 条简短自然中文口语，用 ||| 分隔，不要序号。`;
       const fullSys=`${modePrompt}\n${ctxNote}\n${getContactCardPrompt(tC)}`;
 
-      /* === 开启云端推送时，单聊微信交由服务器后台代跑（发完可直接锁屏，回完弹微信通知） === */
       if(window.StoryPush&&window.StoryPush.isPushEnabled()&&S.api.enabled&&S.api.key.trim()&&!img&&!extraObj?.img){
         toast('对方正在输入（可锁屏等待通知）...');
         try{
