@@ -12,7 +12,6 @@ if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 process.on('uncaughtException', err => console.error('[uncaughtException]', err?.message || err));
 process.on('unhandledRejection', err => console.error('[unhandledRejection]', err?.message || err));
 
-/* === 本地持久化 KV 存储（替代 Cloudflare KV） === */
 const KV_FILE = path.join(DATA_DIR, 'kv_store.json');
 let kvStore = {};
 try {
@@ -64,9 +63,7 @@ const KV = {
   }
 };
 
-/* === Web Push 加密与发送（兼容苹果 iOS 锁屏推送） === */
 const enc = new TextEncoder();
-
 function concatBytes(...arrs) {
   const len = arrs.reduce((s, a) => s + a.length, 0);
   const out = new Uint8Array(len);
@@ -85,6 +82,17 @@ function b64uToBuf(str) {
 }
 function cleanWxText(t) {
   return String(t || '').replace(/（[\s\S]*?）/g, '').replace(/\([\s\S]*?\)/g, '').replace(/\*[^*]*\*/g, '').replace(/[「」『』]/g, '').replace(/\s+/g, ' ').trim();
+}
+function extractHtmlFromLLM(raw) {
+  const s = String(raw || '').trim();
+  const m = s.match(/```(?:html|htm)?\s*\n([\s\S]*?)```/i);
+  if (m && /<html|<!doctype|<canvas|<body/i.test(m[1])) return m[1].trim();
+  const idx = s.search(/<!doctype\s+html|<html[\s>]/i);
+  if (idx >= 0) {
+    const end = s.toLowerCase().lastIndexOf('</html>');
+    return (end > idx ? s.slice(idx, end + 7) : s.slice(idx)).trim();
+  }
+  return '';
 }
 
 async function getVapidKeys() {
@@ -193,36 +201,24 @@ async function callSimpleLLM(apiCfg, messages, temp = 0.9) {
   return reply;
 }
 
-async function callSimpleImage(imgCfg, prompt) {
-  if (!imgCfg?.key || !imgCfg?.base) return '';
-  const url = buildApiUrl(imgCfg.base, imgCfg.path || (imgCfg.mode === 'chat' ? '/v1/chat/completions' : '/v1/images/generations'));
-  if (imgCfg.mode === 'chat') {
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${imgCfg.key.trim()}` },
-      body: JSON.stringify({ model: imgCfg.model || 'gpt-image-1', messages: [{ role: 'user', content: `Generate a vertical illustration image based on:\n${prompt}` }] })
-    });
-    if (!r.ok) return '';
-    const d = await r.json();
-    const msg = d?.choices?.[0]?.message;
-    if (msg?.images?.[0]?.image_url?.url) return msg.images[0].image_url.url;
-    if (typeof msg?.content === 'string') {
-      const m = msg.content.match(/https?:\/\/[^\s)"'<>]+/);
-      if (m) return m[0];
-    }
-    return '';
-  }
-  const r = await fetch(url, {
+async function runCalHtmlSpec(spec) {
+  if (!spec || !spec.url || !spec.headers || !spec.bodyObj) throw new Error('缺少日历模型请求参数');
+  const r = await fetch(spec.url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${imgCfg.key.trim()}` },
-    body: JSON.stringify({ model: imgCfg.model || 'dall-e-3', prompt, n: 1, size: imgCfg.size || '1024x1792' })
+    headers: spec.headers,
+    body: JSON.stringify(spec.bodyObj)
   });
-  if (!r.ok) return '';
+  if (!r.ok) {
+    const tx = await r.text().catch(() => '');
+    throw new Error(`HTTP ${r.status}: ${tx.slice(0, 160)}`);
+  }
   const d = await r.json();
-  const item = d?.data?.[0] || d?.images?.[0] || d;
-  if (item?.url) return item.url;
-  if (item?.b64_json) return `data:image/png;base64,${item.b64_json}`;
-  return '';
+  const out = spec.isClaude
+    ? (d?.content?.map(x => x.text || '').join('') || '')
+    : (d?.choices?.[0]?.message?.content || '');
+  const html = extractHtmlFromLLM(out);
+  if (!html) throw new Error('模型未返回有效 HTML 代码');
+  return html;
 }
 
 async function generateAndPushForUser(uid, cfg) {
@@ -265,6 +261,71 @@ async function generateAndPushForUser(uid, cfg) {
   return { ok: true, msg: msgObj, expired: !!pushRes.expired };
 }
 
+/* === 后台巡检：日历 3D HTML 惊喜自动生成 + 到点锁屏推送 === */
+async function processUserCalJobs(uid, cfg) {
+  const jKey = 'caljobs:' + uid;
+  const jobs = (await KV.get(jKey, 'json')) || [];
+  if (!jobs.length) return;
+  const now = Date.now();
+  let changed = false;
+
+  for (const job of jobs) {
+    if (job.notified) continue;
+    const unlockAt = Number(job.unlockAt) || now;
+    const genAt = Number(job.genAt) || (unlockAt - 2 * 3600 * 1000);
+
+    if (!job.html && !job.running && now >= genAt) {
+      job.running = true;
+      changed = true;
+      await KV.put(jKey, JSON.stringify(jobs));
+      try {
+        const html = await runCalHtmlSpec(job.spec);
+        job.html = html;
+        job.generatedAt = Date.now();
+        job.error = '';
+      } catch (e) {
+        job.error = e.message || '生成失败';
+        job.retryCount = (job.retryCount || 0) + 1;
+        if (job.retryCount >= 3) job.notified = true;
+      } finally {
+        job.running = false;
+        changed = true;
+      }
+    }
+
+    if (job.html && !job.notified && now >= unlockAt) {
+      job.notified = true;
+      changed = true;
+      const gKey = 'calgifts:' + uid;
+      const ready = (await KV.get(gKey, 'json')) || [];
+      ready.unshift({
+        id: 'cgf_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        evId: job.evId,
+        evTitle: job.evTitle,
+        year: job.year,
+        charName: job.charName,
+        unlockAt,
+        html: job.html,
+        autoInstall: job.autoInstall !== false,
+        ts: Date.now()
+      });
+      await KV.put(gKey, JSON.stringify(ready.slice(0, 20)));
+      if (cfg?.subscription && cfg?.enabled) {
+        await sendWebPush(cfg.subscription, {
+          title: `${job.evTitle} · 特别惊喜已送达`,
+          body: `${job.charName}已为你备好「${job.evTitle}」专属 3D 惊喜，点击直接查收！`,
+          cid: ''
+        }).catch(() => {});
+      }
+    }
+  }
+
+  if (changed) {
+    const kept = jobs.filter(j => !j.notified || (Date.now() - (j.generatedAt || 0) < 7 * 86400 * 1000));
+    await KV.put(jKey, JSON.stringify(kept.slice(-30)));
+  }
+}
+
 async function processUserEvents(uid, cfg) {
   const evKey = 'ev:' + uid;
   const events = (await KV.get(evKey, 'json')) || [];
@@ -279,21 +340,14 @@ async function processUserEvents(uid, cfg) {
     changed = true;
     try {
       let text = String(ev.body || '你设定的特别日程时间到啦！');
-      let imgUrl = '';
       if (ev.mode === 'ai_surprise' && cfg.api?.key) {
         const sys = '你是特别纪念日惊喜策划助手。请严格按照用户设定的角色人设与要求，写一段温暖走心、贴合角色性格的惊喜文案（80~260字），直接输出正文，不要多余解释。';
         const usr = `${cfg.storySummary ? '【背景】：\n' + cfg.storySummary + '\n\n' : ''}【日程标题】：${ev.title || '特别的日子'}\n【惊喜要求】：${ev.prompt || ev.body || '给对方准备一份惊喜祝福'}`;
         text = await callSimpleLLM(cfg.api, [{ role: 'system', content: sys }, { role: 'user', content: usr }], 0.95);
-        if (ev.withImage && cfg.imgApi?.key) {
-          try {
-            const imgPrompt = `anime illustration, romantic warm festive atmosphere, ${ev.prompt || ev.title || 'special celebration gift'}`;
-            imgUrl = await callSimpleImage(cfg.imgApi, imgPrompt);
-          } catch (_) {}
-        }
       }
       const resKey = 'evres:' + uid;
       const results = (await KV.get(resKey, 'json')) || [];
-      results.unshift({ id: ev.id, appId: ev.appId || '', title: ev.title || '特别惊喜', text, imgUrl, ts: Date.now() });
+      results.unshift({ id: ev.id, appId: ev.appId || '', title: ev.title || '特别惊喜', text, imgUrl: '', ts: Date.now() });
       await KV.put(resKey, JSON.stringify(results.slice(0, 30)));
       if (cfg.subscription) {
         await sendWebPush(cfg.subscription, { title: ev.title || '特别惊喜提醒', body: text.slice(0, 90), cid: '' });
@@ -313,7 +367,7 @@ function isInDnd(cfg) {
   return start < end ? (localHour >= start && localHour < end) : (localHour >= start || localHour < end);
 }
 
-/* === 每 5 分钟自动巡检主动消息与定时惊喜 === */
+/* === 每 2 分钟巡检日历惊喜与定时事件；主动微信按用户设定间隔触发 === */
 setInterval(async () => {
   try {
     const listed = await KV.list({ prefix: 'u:', limit: 200 });
@@ -322,6 +376,7 @@ setInterval(async () => {
         const cfg = await KV.get(k.name, 'json');
         if (!cfg) continue;
         const uid = k.name.slice(2);
+        await processUserCalJobs(uid, cfg);
         await processUserEvents(uid, cfg);
         if (!cfg.enabled || !cfg.subscription || !cfg.api?.key || !cfg.contacts?.length) continue;
         if (isInDnd(cfg)) continue;
@@ -331,14 +386,12 @@ setInterval(async () => {
       } catch (_) {}
     }
   } catch (_) {}
-}, 5 * 60 * 1000);
+}, 2 * 60 * 1000);
 
-/* === HTTP 工具 === */
 function safeRoom(raw) {
   const s = String(raw || 'default').replace(/[^a-zA-Z0-9_\-\u4e00-\u9fa5]/g, '');
   return s.slice(0, 40) || 'default';
 }
-
 function readBody(req, maxBytes = 50 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -352,7 +405,6 @@ function readBody(req, maxBytes = 50 * 1024 * 1024) {
     req.on('error', reject);
   });
 }
-
 function sendJson(res, obj, status = 200) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(obj));
@@ -381,9 +433,7 @@ const CLOUD_INJECT = `
       } catch (e) {}
       return {};
     },
-    patchState(obj) {
-      if (obj && obj.storyPhoneState) latest = obj.storyPhoneState;
-    },
+    patchState(obj) { if (obj && obj.storyPhoneState) latest = obj.storyPhoneState; },
     save() {
       if (!latest) return;
       fetch('/api/state?room=' + encodeURIComponent(room), {
@@ -417,7 +467,6 @@ const server = http.createServer(async (req, res) => {
   const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const p = urlObj.pathname;
 
-  /* 1. 云端存档读写 */
   if (p === '/api/state' && req.method === 'GET') {
     const room = safeRoom(urlObj.searchParams.get('room'));
     const file = path.join(DATA_DIR, `state_${room}.json`);
@@ -436,12 +485,9 @@ const server = http.createServer(async (req, res) => {
       fs.writeFileSync(tmp, body, 'utf8');
       fs.renameSync(tmp, file);
       return sendJson(res, { ok: true, room });
-    } catch (e) {
-      return sendJson(res, { ok: false, error: e.message }, 400);
-    }
+    } catch (e) { return sendJson(res, { ok: false, error: e.message }, 400); }
   }
 
-  /* 2. 通用流式跨域中转（完美支持 Claude /v1/messages、OpenAI SSE 流式输出） */
   if (p === '/api/proxy' && req.method === 'POST') {
     try {
       const { url, method = 'POST', headers = {}, body } = JSON.parse(await readBody(req));
@@ -467,9 +513,7 @@ const server = http.createServer(async (req, res) => {
         const nodeStream = Readable.fromWeb(upstream.body);
         nodeStream.on('error', () => { if (!res.writableEnded) res.end(); });
         nodeStream.pipe(res);
-      } else {
-        res.end();
-      }
+      } else res.end();
     } catch (e) {
       if (!res.headersSent) sendJson(res, { error: e.message }, 500);
       else if (!res.writableEnded) res.end();
@@ -477,7 +521,6 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  /* 3. 云端推送 & 无限时长后台代跑接口 */
   if (p === '/api/push/vapid' && req.method === 'GET') {
     try {
       const vapid = await getVapidKeys();
@@ -538,7 +581,7 @@ const server = http.createServer(async (req, res) => {
         const sub = body.subscription || exist?.subscription;
         const r = await sendWebPush(sub, {
           title: '联动手机 · 服务器推送测试成功',
-          body: '太好了！现在锁屏或刷别的软件时，长剧情和微信都会稳稳在后台跑完并通知你。',
+          body: '太好了！锁屏或刷别的软件时，剧情、微信和日历惊喜都会稳稳在后台跑完并通知你。',
           cid: ''
         });
         return sendJson(res, { ok: !r.expired, expired: !!r.expired });
@@ -558,6 +601,82 @@ const server = http.createServer(async (req, res) => {
           cid: String(body.cid || '')
         });
         return sendJson(res, { ok: !r.expired, expired: !!r.expired });
+      }
+
+      /* 日历 3D 惊喜：登记定时后台生成任务（锁屏/关机照常跑） */
+      if (p === '/api/push/cal_schedule') {
+        const jKey = 'caljobs:' + uid;
+        const jobs = (await KV.get(jKey, 'json')) || [];
+        const id = String(body.id || ('cj_' + Date.now()));
+        const item = {
+          id,
+          evId: String(body.evId || ''),
+          evTitle: String(body.evTitle || '特别惊喜'),
+          year: Number(body.year) || new Date().getFullYear(),
+          charName: String(body.charName || '角色'),
+          unlockAt: Number(body.unlockAt) || Date.now(),
+          genAt: Number(body.genAt) || (Number(body.unlockAt) - 2 * 3600 * 1000),
+          autoInstall: body.autoInstall !== false,
+          spec: body.spec || null,
+          html: '',
+          running: false,
+          notified: false,
+          retryCount: 0
+        };
+        const idx = jobs.findIndex(x => x.id === id);
+        if (idx >= 0) {
+          if (jobs[idx].html && jobs[idx].unlockAt === item.unlockAt) item.html = jobs[idx].html;
+          jobs[idx] = item;
+        } else jobs.push(item);
+        await KV.put(jKey, JSON.stringify(jobs.slice(-30)));
+        if (exist) processUserCalJobs(uid, exist).catch(() => {});
+        return sendJson(res, { ok: true, id });
+      }
+
+      /* 日历 3D 惊喜：立刻在后台生成（提交后可马上锁屏） */
+      if (p === '/api/push/cal_run_now') {
+        const jobId = String(body.jobId || ('calnow_' + Date.now())).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+        const jKey = `sj:${uid}:${jobId}`;
+        await KV.put(jKey, JSON.stringify({ status: 'running', ts: Date.now() }), { expirationTtl: 3600 });
+        (async () => {
+          try {
+            const html = await runCalHtmlSpec(body.spec);
+            const gKey = 'calgifts:' + uid;
+            const ready = (await KV.get(gKey, 'json')) || [];
+            const gift = {
+              id: 'cgf_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+              evId: String(body.evId || ''),
+              evTitle: String(body.evTitle || '特别惊喜'),
+              year: Number(body.year) || new Date().getFullYear(),
+              charName: String(body.charName || '角色'),
+              unlockAt: Number(body.unlockAt) || Date.now(),
+              html,
+              autoInstall: body.autoInstall !== false,
+              ts: Date.now()
+            };
+            ready.unshift(gift);
+            await KV.put(gKey, JSON.stringify(ready.slice(0, 20)));
+            await KV.put(jKey, JSON.stringify({ status: 'done', gift, ts: Date.now() }), { expirationTtl: 3600 });
+            if (exist?.subscription && exist?.enabled) {
+              await sendWebPush(exist.subscription, {
+                title: `${gift.evTitle} · 惊喜已做好`,
+                body: `${gift.charName}的「${gift.evTitle}」3D 动画惊喜已放到小手机桌面，点击查收！`,
+                cid: ''
+              }).catch(() => {});
+            }
+          } catch (err) {
+            await KV.put(jKey, JSON.stringify({ status: 'error', error: err.message || '生成失败', ts: Date.now() }), { expirationTtl: 3600 });
+          }
+        })();
+        return sendJson(res, { ok: true, jobId });
+      }
+
+      /* 日历 3D 惊喜：拉取服务器已生成的惊喜礼盒 */
+      if (p === '/api/push/cal_pull') {
+        const gKey = 'calgifts:' + uid;
+        const gifts = (await KV.get(gKey, 'json')) || [];
+        if (gifts.length) await KV.delete(gKey);
+        return sendJson(res, { ok: true, gifts });
       }
 
       if (p === '/api/push/event/add') {
@@ -596,6 +715,9 @@ const server = http.createServer(async (req, res) => {
         const evKey = 'ev:' + uid;
         const list = (await KV.get(evKey, 'json')) || [];
         await KV.put(evKey, JSON.stringify(list.filter(x => x.id !== body.id)));
+        const jKey = 'caljobs:' + uid;
+        const jobs = (await KV.get(jKey, 'json')) || [];
+        await KV.put(jKey, JSON.stringify(jobs.filter(x => x.evId !== body.id && x.id !== body.id)));
         return sendJson(res, { ok: true });
       }
 
@@ -648,21 +770,17 @@ const server = http.createServer(async (req, res) => {
 
         (async () => {
           try {
-            const reqUrl = String(body.url || '');
-            const headers = body.headers || {};
-            const payload = body.bodyObj || {};
-            const isClaude = !!body.isClaude;
-            const r = await fetch(reqUrl, {
+            const r = await fetch(String(body.url || ''), {
               method: 'POST',
-              headers,
-              body: JSON.stringify(payload)
+              headers: body.headers || {},
+              body: JSON.stringify(body.bodyObj || {})
             });
             if (!r.ok) {
               const tx = await r.text().catch(() => '');
               throw new Error(`HTTP ${r.status}: ${tx.slice(0, 180)}`);
             }
             const d = await r.json();
-            const text = isClaude
+            const text = body.isClaude
               ? (d?.content?.map(x => x.text || '').join('') || '')
               : (d?.choices?.[0]?.message?.content || '');
             if (!text) throw new Error('模型返回为空');
@@ -709,7 +827,6 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  /* 4. 托管 index.html */
   if (p === '/' || p === '/index.html') {
     const htmlPath = path.join(__dirname, 'index.html');
     if (!fs.existsSync(htmlPath)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('index.html not found'); return; }
@@ -720,7 +837,6 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  /* 5. 静态文件 */
   const fullPath = path.join(__dirname, path.normalize(p).replace(/^(\.\.[\/\\])+/, ''));
   if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
     const ext = path.extname(fullPath).toLowerCase();

@@ -68,18 +68,6 @@
     return{ts:new Date(y,m-1,d,hh,mm,0,0).getTime(),year:y};
   }
 
-  function extractHtmlFromLLM(raw){
-    const s=String(raw||'').trim();
-    const m=s.match(/```(?:html|htm)?\s*\n([\s\S]*?)```/i);
-    if(m&&/<html|<!doctype|<canvas|<body/i.test(m[1]))return m[1].trim();
-    const idx=s.search(/<!doctype\s+html|<html[\s>]/i);
-    if(idx>=0){
-      const end=s.toLowerCase().lastIndexOf('</html>');
-      return (end>idx?s.slice(idx,end+7):s.slice(idx)).trim();
-    }
-    return '';
-  }
-
   async function initCalendarPlugin(){
     const App=window.StoryApp;
     if(!App)return;
@@ -89,7 +77,6 @@
     if(!calData||typeof calData!=='object')calData={events:DEFAULT_EVENTS(),gifts:[]};
     if(!Array.isArray(calData.events))calData.events=DEFAULT_EVENTS();
     if(!Array.isArray(calData.gifts))calData.gifts=[];
-    delete calData.pendingJobs;
 
     let calApi=await calDB.get(API_KEY);
     if(!calApi||typeof calApi!=='object')calApi=DEFAULT_API();
@@ -103,13 +90,11 @@
       const S=App.getState();
       return (S.sessions||[]).find(x=>x.id===S.phoneLinkedSessionId)||(S.sessions||[])[0];
     }
-
     function getBoundCards(){
       const S=App.getState(),sess=getActivePhoneSess();
       const ids=Array.isArray(sess?.boundCardIds)?sess.boundCardIds:[];
       return (S.cards||[]).filter(k=>ids.includes(k.id));
     }
-
     function getCharAff(sess,name){
       const st=sess?.charStats?.[name]?.stats;
       if(!st)return 0;
@@ -117,43 +102,15 @@
       const v=st['好感度']?.val ?? (firstKey?st[firstKey]?.val:0);
       return Number(v)||0;
     }
-
     function resolveTargetChars(ev){
-      const sess=getActivePhoneSess();
-      const bound=getBoundCards();
+      const sess=getActivePhoneSess(),bound=getBoundCards();
       if(!bound.length)return [];
       if(ev.targetMode==='char'&&ev.charName){
         const c=bound.find(x=>x.name===ev.charName);
         return c?[c]:[];
       }
       const minA=Number(ev.minAff)||0;
-      const matched=bound.filter(k=>getCharAff(sess,k.name)>=minA);
-      return matched.slice(0,3);
-    }
-
-    async function registerCloudAlarmForEvent(ev){
-      if(!ev||!ev.enabled||!window.StoryPush||!window.StoryPush.isPushEnabled())return false;
-      const targets=resolveTargetChars(ev);
-      if(!targets.length)return false;
-      const now=Date.now();
-      const {ts,year}=getNextTriggerTs(ev,now);
-      if(ts<=now-600000)return false;
-      const who=targets.map(x=>x.name).join('、');
-      const alarmId=`cal_al_${ev.id}_${year}`;
-      try{
-        await window.StoryPush.scheduleEvent({
-          id:alarmId,
-          appId:'calendar',
-          title:`${ev.title} · 特别惊喜`,
-          runAt:ts,
-          mode:'text',
-          body:`${who}在小手机里为你准备了「${ev.title}」的专属惊喜，点击打开查收！`
-        });
-        ev.cloudAlarmId=alarmId;
-        ev.cloudAlarmTs=ts;
-        await saveCal();
-        return true;
-      }catch(_){return false;}
+      return bound.filter(k=>getCharAff(sess,k.name)>=minA).slice(0,3);
     }
 
     function getCalendarRequestSpec(sysPrompt,userPrompt){
@@ -168,7 +125,7 @@
       const isClaude=vendor==='claude';
       const url=apiUrl(base,path||(isClaude?'/v1/messages':'/v1/chat/completions'));
       const headers=isClaude
-        ?{'Content-Type':'application/json','x-api-key':key.trim(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}
+        ?{'Content-Type':'application/json','x-api-key':key.trim(),'anthropic-version':'2023-06-01'}
         :{'Content-Type':'application/json','Authorization':`Bearer ${key.trim()}`};
       const bodyObj=isClaude
         ?{model,max_tokens:8192,system:sysPrompt,messages:[{role:'user',content:userPrompt}],temperature:0.85,stream:false}
@@ -256,43 +213,104 @@ ${visualGuide}
       injectCalDesktopIcon();
     }
 
-    async function generateGiftForEvent(ev,card,year,unlockAtTs,silent){
-      if(generating){if(!silent)toast('正在生成惊喜中，请稍候...');return null;}
+    /* 把日程同步到服务器后端：服务器在锁屏/关机时提前 2 小时自动生成 3D HTML，到点弹锁屏通知 */
+    async function syncEventToServer(ev){
+      if(!ev||!ev.enabled||!window.StoryPush||typeof window.StoryPush.scheduleCalJob!=='function')return false;
+      const targets=resolveTargetChars(ev);
+      if(!targets.length)return false;
+      const now=Date.now();
+      const {ts,year}=getNextTriggerTs(ev,now);
+      if(ts<=now-600000)return false;
+      try{
+        const card=targets[0];
+        const {sysPrompt,userPrompt}=buildSurprisePrompts(ev,card);
+        const spec=getCalendarRequestSpec(sysPrompt,userPrompt);
+        await window.StoryPush.scheduleCalJob({
+          id:`cj_${ev.id}_${year}`,
+          evId:ev.id,
+          evTitle:ev.title,
+          year,
+          charName:card.name,
+          unlockAt:ts,
+          genAt:Math.max(now,ts-2*3600*1000),
+          autoInstall:ev.autoInstall!==false,
+          spec
+        });
+        ev.cloudAlarmTs=ts;
+        await saveCal();
+        return true;
+      }catch(_){return false;}
+    }
+
+    async function pullReadyGiftsFromServer(){
+      if(!window.StoryPush||typeof window.StoryPush.pullCalGifts!=='function')return;
+      const ready=await window.StoryPush.pullCalGifts();
+      if(!ready.length)return;
+      let added=0;
+      ready.forEach(g=>{
+        if(!g||!g.html)return;
+        const gift={
+          id:g.id||('gf_'+Date.now()),
+          evId:g.evId||'',
+          evTitle:g.evTitle||'特别惊喜',
+          year:g.year||new Date().getFullYear(),
+          charName:g.charName||'角色',
+          unlockAt:Number(g.unlockAt||Date.now()),
+          unlocked:true,
+          html:g.html,
+          installedAppId:'',
+          createdAt:g.ts||Date.now()
+        };
+        calData.gifts=calData.gifts.filter(x=>!(x.evId===gift.evId&&x.year===gift.year&&x.charName===gift.charName));
+        calData.gifts.unshift(gift);
+        if(g.autoInstall!==false)installGiftToPhone(gift);
+        added++;
+      });
+      if(added>0){
+        await saveCal();
+        toast(`已收到 ${added} 份服务器准备好的日历 3D 惊喜！`);
+        if(activeRenderCal)activeRenderCal(true);
+      }
+    }
+
+    async function generateGiftForEvent(ev,card,year,unlockAtTs){
+      if(generating){toast('正在生成惊喜中，请稍候...');return null;}
       generating=true;
-      if(!silent)toast(`正在让【${card.name}】筹备「${ev.title}」惊喜（约 30~60 秒，请保持亮屏）...`);
+      toast(`已交给服务器让【${card.name}】筹备「${ev.title}」惊喜（可切后台或锁屏）...`);
       try{
         const {sysPrompt,userPrompt}=buildSurprisePrompts(ev,card);
         const spec=getCalendarRequestSpec(sysPrompt,userPrompt);
-        const r=await fetch(spec.url,{method:'POST',headers:spec.headers,body:JSON.stringify(spec.bodyObj)});
-        if(!r.ok){const tx=await r.text().catch(()=>'');throw new Error(`HTTP ${r.status}: ${tx.slice(0,140)}`);}
-        const d=await r.json();
-        const out=spec.isClaude?(d?.content?.map(x=>x.text||'').join('')||''):(d?.choices?.[0]?.message?.content||'');
-        const html=extractHtmlFromLLM(out);
-        if(!html)throw new Error('模型未返回有效 HTML 代码，请重试');
-
-        const unlocked=Date.now()>=Number(unlockAtTs||0);
+        const g=await window.StoryPush.runCalJobNow({
+          evId:ev.id,
+          evTitle:ev.title,
+          year,
+          charName:card.name,
+          unlockAt:unlockAtTs||Date.now(),
+          autoInstall:ev.autoInstall!==false,
+          spec
+        });
+        if(!g||!g.html)throw new Error('未获取到生成的惊喜');
         const gift={
-          id:'gf_'+Date.now()+'_'+Math.floor(Math.random()*999),
+          id:g.id||('gf_'+Date.now()),
           evId:ev.id,
           evTitle:ev.title,
           year,
           charName:card.name,
           unlockAt:Number(unlockAtTs||Date.now()),
-          unlocked,
-          html,
+          unlocked:true,
+          html:g.html,
           installedAppId:'',
           createdAt:Date.now()
         };
-        calData.gifts=calData.gifts.filter(g=>!(g.evId===ev.id&&g.year===year&&g.charName===card.name));
+        calData.gifts=calData.gifts.filter(x=>!(x.evId===ev.id&&x.year===year&&x.charName===card.name));
         calData.gifts.unshift(gift);
-        if(unlocked&&ev.autoInstall!==false)installGiftToPhone(gift);
+        if(ev.autoInstall!==false)installGiftToPhone(gift);
         await saveCal();
-
-        if(!silent)toast(unlocked?`【${card.name}】的「${ev.title}」惊喜已放到小手机桌面！`:`【${card.name}】已悄悄备好惊喜，到点自动拆封`);
+        toast(`【${card.name}】的「${ev.title}」惊喜已放到小手机桌面！`);
         if(activeRenderCal)activeRenderCal(true);
         return gift;
       }catch(e){
-        if(!silent)alertBox('惊喜生成失败',e.message);
+        alertBox('惊喜生成失败',e.message);
         return null;
       }finally{
         generating=false;
@@ -300,42 +318,15 @@ ${visualGuide}
     }
 
     async function checkScheduleAuto(){
+      await pullReadyGiftsFromServer();
       const now=Date.now();
-      let unlockedAny=false;
-      for(const g of calData.gifts){
-        if(!g.unlocked&&now>=Number(g.unlockAt||0)){
-          g.unlocked=true;
-          unlockedAny=true;
-          const ev=calData.events.find(x=>x.id===g.evId);
-          if(!ev||ev.autoInstall)installGiftToPhone(g);
-        }
-      }
-      if(unlockedAny){
-        await saveCal();
-        toast('你有一份日历特别惊喜已拆封，快去小手机桌面查看！');
-      }
-
-      if(generating)return;
       for(const ev of calData.events){
         if(!ev.enabled)continue;
-        const targets=resolveTargetChars(ev);
-        if(!targets.length)continue;
-        const {ts,year}=getNextTriggerTs(ev,now);
-        const diff=ts-now;
-        if(diff>-600000&&diff<=30*86400*1000&&Number(ev.cloudAlarmTs)!==ts){
-          await registerCloudAlarmForEvent(ev);
-        }
-        if(diff<=72*3600*1000&&diff>=-24*3600*1000){
-          for(const card of targets){
-            const exists=calData.gifts.some(g=>g.evId===ev.id&&g.year===year&&g.charName===card.name);
-            if(!exists){
-              await generateGiftForEvent(ev,card,year,ts,true);
-              return;
-            }
-          }
+        const {ts}=getNextTriggerTs(ev,now);
+        if(ts>now-600000&&ts-now<=30*86400*1000&&Number(ev.cloudAlarmTs)!==ts){
+          await syncEventToServer(ev);
         }
       }
-      if(activeRenderCal)activeRenderCal();
     }
 
     function openGiftViewer(gift){
@@ -394,8 +385,8 @@ ${visualGuide}
         toast('正在拉取模型...');
         try{
           const u=bs.endsWith('/v1')?(bs+'/models'):(bs+'/v1/models');
-          const hdr=vd==='claude'?{'x-api-key':ky,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}:{'Authorization':`Bearer ${ky}`};
-          const r=await fetch(u,{headers:hdr});
+          const hdr=vd==='claude'?{'x-api-key':ky,'anthropic-version':'2023-06-01'}:{'Authorization':`Bearer ${ky}`};
+          const r=await fetch('/api/proxy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u,method:'GET',headers:hdr})});
           if(!r.ok)throw new Error('HTTP '+r.status);
           const d=await r.json(),ls=(d.data||d.models||[]).map(x=>typeof x==='string'?x:(x.id||x.name)).filter(Boolean);
           if(!ls.length)throw new Error('模型列表为空');
@@ -465,23 +456,16 @@ ${visualGuide}
             customPrompt:String(d.customPrompt||'').trim(),
             autoInstall:true,
             enabled:true,
-            cloudAlarmId:'',
             cloudAlarmTs:0
           };
           if(isEdit){
-            if(ev.cloudAlarmId&&window.StoryPush)window.StoryPush.delEvent(ev.cloudAlarmId).catch(()=>{});
             const i=calData.events.findIndex(x=>x.id===ev.id);
             if(i>=0)calData.events[i]=obj;
-          }else{
-            calData.events.unshift(obj);
-          }
+          }else calData.events.unshift(obj);
           await saveCal();
-          const synced=await registerCloudAlarmForEvent(obj);
+          const synced=await syncEventToServer(obj);
           renderCal();
-          const hasTarget=resolveTargetChars(obj).length>0;
-          if(!hasTarget)toast('日程已保存（当前窗口暂无达标角色，达标后自动触发）');
-          else toast(synced?'日程已保存并登记云端弹窗':'日程已保存');
-          checkScheduleAuto();
+          toast(synced?'日程已托管给服务器，到点锁屏也能自动生成并弹窗':'日程已保存');
         },'保存日程');
       }
 
@@ -496,13 +480,8 @@ ${visualGuide}
         const evDays=new Set();
         calData.events.forEach(ev=>{
           if(!ev.enabled)return;
-          if(ev.repeat){
-            const [m,d]=String(ev.md||'').split('-').map(Number);
-            if(m===viewM+1)evDays.add(d);
-          }else{
-            const [y,m,d]=String(ev.date||'').split('-').map(Number);
-            if(y===viewY&&m===viewM+1)evDays.add(d);
-          }
+          if(ev.repeat){const [m,d]=String(ev.md||'').split('-').map(Number);if(m===viewM+1)evDays.add(d);}
+          else{const [y,m,d]=String(ev.date||'').split('-').map(Number);if(y===viewY&&m===viewM+1)evDays.add(d);}
         });
 
         let gridCells='';
@@ -519,7 +498,7 @@ ${visualGuide}
         if(tab==='cal'){
           wBody.innerHTML=`<div style="padding:14px;">
             ${tabBar}
-            <div style="font-size:11px;color:var(--sub);margin:0 2px 9px;">当前绑定窗口：<b>${escHtml(sess?.title||'未绑定')}</b>（仅触发该窗口已勾选且达标的角色）</div>
+            <div style="font-size:11px;color:var(--sub);margin:0 2px 9px;">当前绑定窗口：<b>${escHtml(sess?.title||'未绑定')}</b>（服务器后台自动生成+锁屏弹窗）</div>
             <div class="card" style="border-color:var(--b-gold);">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                 <button class="bmini" id="cmPrev">‹</button>
@@ -541,15 +520,15 @@ ${visualGuide}
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
                   <div><b>${escHtml(ev.title)}</b> <span style="font-size:10.5px;color:var(--gold);margin-left:4px;">${ev.repeat?`每年 ${ev.md}`:ev.date} ${ev.time}</span></div>
                   <div style="display:flex;gap:4px;align-items:center;">
-                    ${alarmOk?'<span class="sess-badge ph">已设弹窗</span>':''}
+                    ${alarmOk?'<span class="sess-badge ph">后台托管</span>':''}
                     <span class="sess-badge ${daysLeft<=3?'ph':'cur'}">${leftStr}</span>
                   </div>
                 </div>
                 <div style="font-size:11.5px;color:var(--sub);margin-bottom:8px;">
-                  对象：${ev.targetMode==='char'&&ev.charName?escHtml(ev.charName):`好感 ≥ ${ev.minAff}（当前达标 ${matchedCnt} 人）`} · 动画：${escHtml(ev.preset||'auto')}${ev.customPrompt?' · 已填专属指令':''}
+                  对象：${ev.targetMode==='char'&&ev.charName?escHtml(ev.charName):`好感 ≥ ${ev.minAff}（当前达标 ${matchedCnt} 人）`} · 动画：${escHtml(ev.preset||'auto')}
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button class="btn ce-gen" data-id="${ev.id}" style="width:auto;padding:5px 10px;font-size:11px;">立即生成测试</button>
+                  <button class="btn ce-gen" data-id="${ev.id}" style="width:auto;padding:5px 10px;font-size:11px;">立即后台生成</button>
                   <button class="bmini ce-ed" data-id="${ev.id}">编辑</button>
                   <button class="bmini danger ce-dl" data-id="${ev.id}">删除</button>
                 </div>
@@ -561,8 +540,7 @@ ${visualGuide}
           wBody.querySelector('#cmNext').onclick=()=>{viewM++;if(viewM>11){viewM=0;viewY++;}renderCal();};
           wBody.querySelectorAll('.ce-ed').forEach(b=>b.onclick=()=>{const ev=calData.events.find(x=>x.id===b.dataset.id);if(ev)openEventForm(ev);});
           wBody.querySelectorAll('.ce-dl').forEach(b=>b.onclick=()=>confirmBox('删除日程','确定删除这条日程？',async()=>{
-            const ev=calData.events.find(x=>x.id===b.dataset.id);
-            if(ev&&ev.cloudAlarmId&&window.StoryPush)window.StoryPush.delEvent(ev.cloudAlarmId).catch(()=>{});
+            if(window.StoryPush)window.StoryPush.delEvent(b.dataset.id).catch(()=>{});
             calData.events=calData.events.filter(x=>x.id!==b.dataset.id);
             await saveCal();renderCal();
           }));
@@ -577,36 +555,31 @@ ${visualGuide}
             }
             const pick=targets[Math.floor(Math.random()*targets.length)];
             const oldTxt=b.textContent;
-            b.textContent='生成中...';b.disabled=true;
-            const g=await generateGiftForEvent(ev,pick,now.getFullYear(),Date.now(),false);
+            b.textContent='后台生成中...';b.disabled=true;
+            const g=await generateGiftForEvent(ev,pick,now.getFullYear(),Date.now());
             b.textContent=oldTxt;b.disabled=false;
             if(g)renderCal(true);
           });
         }else{
           wBody.innerHTML=`<div style="padding:14px;">
             ${tabBar}
-            ${calData.gifts.length?calData.gifts.map(g=>{
-              const locked=!g.unlocked&&Date.now()<Number(g.unlockAt||0);
-              return `<div class="card" style="border-color:var(--b-gold);">
+            ${calData.gifts.length?calData.gifts.map(g=>`
+              <div class="card" style="border-color:var(--b-gold);">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
                   <b>${escHtml(g.evTitle)} · ${escHtml(g.charName)}</b>
-                  <span class="sess-badge ${locked?'cur':'ph'}">${locked?'未到点·保密中':'已拆封'}</span>
+                  <span class="sess-badge ph">已拆封</span>
                 </div>
                 <div style="font-size:11px;color:var(--sub);margin-bottom:9px;">${g.year}年 · ${g.installedAppId?'已摆在小手机桌面':'仅保存在礼盒内'}</div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  ${locked
-                    ?`<button class="bmini cg-un" data-id="${g.id}">提前拆封</button>`
-                    :`<button class="btn cg-op" data-id="${g.id}" style="width:auto;padding:5px 12px;font-size:11.5px;">打开惊喜动画</button>`}
-                  ${!locked?(g.installedAppId
+                  <button class="btn cg-op" data-id="${g.id}" style="width:auto;padding:5px 12px;font-size:11.5px;">打开惊喜动画</button>
+                  ${g.installedAppId
                     ?`<button class="bmini cg-rmd" data-id="${g.id}">移出桌面</button>`
-                    :`<button class="bmini cg-add" data-id="${g.id}">放到桌面</button>`):''}
+                    :`<button class="bmini cg-add" data-id="${g.id}">放到桌面</button>`}
                   <button class="bmini danger cg-dl" data-id="${g.id}">删除</button>
                 </div>
-              </div>`;
-            }).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:32px 14px;line-height:1.8;">暂无惊喜礼盒<br>可在日程表里点「立即生成测试」体验效果</div>'}
+              </div>`).join(''):'<div class="card" style="text-align:center;color:var(--sub);padding:32px 14px;line-height:1.8;">暂无惊喜礼盒<br>可在日程表里点「立即后台生成」体验效果</div>'}
           </div>`;
 
-          wBody.querySelectorAll('.cg-un').forEach(b=>b.onclick=async()=>{const g=calData.gifts.find(x=>x.id===b.dataset.id);if(!g)return;g.unlocked=true;installGiftToPhone(g);await saveCal();renderCal();toast('已提前拆封并放到小手机桌面');});
           wBody.querySelectorAll('.cg-op').forEach(b=>b.onclick=()=>{const g=calData.gifts.find(x=>x.id===b.dataset.id);if(g)openGiftViewer(g);});
           wBody.querySelectorAll('.cg-add').forEach(b=>b.onclick=()=>{const g=calData.gifts.find(x=>x.id===b.dataset.id);if(g){installGiftToPhone(g);renderCal();toast('已放到小手机桌面');}});
           wBody.querySelectorAll('.cg-rmd').forEach(b=>b.onclick=()=>{const g=calData.gifts.find(x=>x.id===b.dataset.id);if(g){removeGiftFromPhone(g);renderCal();toast('已从桌面移走（礼盒内仍保留）');}});

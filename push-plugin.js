@@ -1,6 +1,7 @@
 (function(){
   const AUTH_KEY='story_push_auth_v1';
   const CFG_KEY='story_push_cfg_v1';
+  const PENDING_STORY_KEY='story_pending_cloud_job_v1';
 
   function randHex(n){
     const arr=new Uint8Array(n);
@@ -32,7 +33,7 @@
   async function initPushPlugin(){
     const App=window.StoryApp;
     if(!App)return;
-    const {ic,escHtml,toast,alertBox}=App.ui;
+    const {escHtml,toast,alertBox}=App.ui;
     const auth=getAuth();
     const cfg=loadCfg();
     let swReg=null,syncTimer=null,lastSig='',pulling=false;
@@ -87,10 +88,33 @@
       }catch(_){}
     }
 
+    async function recoverPendingStoryJob(){
+      try{
+        const raw=localStorage.getItem(PENDING_STORY_KEY);
+        if(!raw)return;
+        const job=JSON.parse(raw);
+        if(!job||!job.jobId||Date.now()-(job.ts||0)>3600*1000){localStorage.removeItem(PENDING_STORY_KEY);return;}
+        const pr=await fetch('/api/push/story_poll',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({uid:auth.uid,token:auth.token,jobId:job.jobId,ack:true})
+        });
+        if(!pr.ok)return;
+        const pd=await pr.json();
+        if(pd.status==='done'&&pd.text){
+          localStorage.removeItem(PENDING_STORY_KEY);
+          if(typeof App.applyRecoveredStory==='function')App.applyRecoveredStory(job,pd.text);
+        }else if(pd.status==='error'||pd.status==='missing'){
+          localStorage.removeItem(PENDING_STORY_KEY);
+        }
+      }catch(_){}
+    }
+
     async function pullCloudMessages(openCid){
       if(pulling)return;
       pulling=true;
       try{
+        await recoverPendingStoryJob();
         const r=await fetch('/api/push/pull',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:auth.uid,token:auth.token})});
         if(!r.ok)return;
         const d=await r.json();
@@ -151,14 +175,14 @@
         alertBox('未获得通知权限','请在手机「设置 → 通知 → 联动手机」里打开允许通知，再重新点击开启。');
         return false;
       }
-      toast('正在连接 Cloudflare 云端...');
+      toast('正在连接服务器...');
       try{
         const reg=await ensureSW();
         if(!reg)throw new Error('Service Worker 注册失败');
         await navigator.serviceWorker.ready;
         const vr=await fetch('/api/push/vapid');
         const vd=await vr.json();
-        if(!vd.ok||!vd.publicKey)throw new Error(vd.error||'获取云端公钥失败，请确认 Cloudflare 已部署新版 worker.js');
+        if(!vd.ok||!vd.publicKey)throw new Error(vd.error||'获取服务器公钥失败');
         let sub=await reg.pushManager.getSubscription();
         if(!sub){
           sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(vd.publicKey)});
@@ -167,7 +191,7 @@
         const sr=await fetch('/api/push/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(buildSyncPayload(sub.toJSON()))});
         const sd=await sr.json();
         if(!sd.ok)throw new Error(sd.error||'同步失败');
-        toast('云端锁屏推送已开启！');
+        toast('服务器锁屏推送已开启！');
         return true;
       }catch(e){
         alertBox('开启失败',e.message);
@@ -183,7 +207,7 @@
         if(sub)await sub.unsubscribe();
       }catch(_){}
       try{await fetch('/api/push/disable',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:auth.uid,token:auth.token})});}catch(_){}
-      toast('已关闭云端锁屏推送');
+      toast('已关闭服务器锁屏推送');
     }
 
     function openPushDrawer(backFn){
@@ -197,21 +221,21 @@
         <div class="card" style="border-color:${cfg.enabled?'rgba(82,196,26,.55)':'var(--b-gold)'};">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <div>
-              <b style="color:${cfg.enabled?'#389e0d':'var(--gold)'};">${cfg.enabled?'云端推送运行中（全存档共用）':'云端推送未开启'}</b>
-              <div style="font-size:11px;color:var(--sub);margin-top:2px;">锁屏/切后台收微信回复、主动消息与惊喜提醒</div>
+              <b style="color:${cfg.enabled?'#389e0d':'var(--gold)'};">${cfg.enabled?'服务器推送运行中（全存档共用）':'服务器推送未开启'}</b>
+              <div style="font-size:11px;color:var(--sub);margin-top:2px;">锁屏/切后台自动收微信、长剧情与日历 3D 惊喜</div>
             </div>
             <span class="sess-badge ${cfg.enabled?'ph':'cur'}">${cfg.enabled?'已开启':'未开启'}</span>
           </div>
           ${cfg.enabled
-            ?`<button class="bmini danger" id="ppOff" style="width:100%;padding:9px;font-size:12.5px;">关闭云端锁屏推送</button>`
-            :`<button class="btn" id="ppOn" style="padding:10px;">一键开启云端锁屏推送</button>`}
+            ?`<button class="bmini danger" id="ppOff" style="width:100%;padding:9px;font-size:12.5px;">关闭服务器锁屏推送</button>`
+            :`<button class="btn" id="ppOn" style="padding:10px;">一键开启服务器锁屏推送</button>`}
         </div>
 
         <div class="card" style="border-color:var(--b-gold);">
           <label style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;">
             <div>
-              <b style="color:var(--gold);">主剧情云端后台代跑（切后台不断）</b>
-              <div style="font-size:11px;color:var(--sub);margin-top:3px;line-height:1.5;">开启后，发送主剧情可立刻切去刷别的软件或锁屏；云端写完后自动弹横幅提醒你回来看（非流式整段输出）。</div>
+              <b style="color:var(--gold);">主剧情云端后台代跑（切后台/锁屏不断）</b>
+              <div style="font-size:11px;color:var(--sub);margin-top:3px;line-height:1.5;">开启后，发送主剧情可立刻切去刷别的软件或锁屏；就算网页被系统挂起，重开时也会自动把服务器写好的剧情补回窗口。</div>
             </div>
             <input type="checkbox" id="ppStoryCloud" ${cfg.storyCloud?'checked':''} style="width:20px;height:20px;accent-color:var(--gold);flex-shrink:0;">
           </label>
@@ -220,7 +244,7 @@
         <div class="card">
           <div class="ctitle"><b>微信主动推送频率与免打扰</b></div>
           <div style="margin-bottom:9px;">
-            <div style="font-size:11.5px;color:var(--sub);margin-bottom:4px;">最短间隔（超过该时间后云端每5分钟巡检触发）</div>
+            <div style="font-size:11.5px;color:var(--sub);margin-bottom:4px;">最短间隔（开启推送后前后台统一按此间隔，不再45秒刷屏）</div>
             <select class="sel" id="ppInt">
               ${[15,30,45,60,90,120,180].map(m=>`<option value="${m}" ${Number(cfg.intervalMin)===m?'selected':''}>每 ${m} 分钟</option>`).join('')}
             </select>
@@ -235,7 +259,7 @@
               <select class="sel" id="ppD2">${Array.from({length:24},(_,h)=>`<option value="${h}" ${Number(cfg.dndEnd)===h?'selected':''}>${String(h).padStart(2,'0')}:00</option>`).join('')}</select>
             </div>
           </div>
-          <button class="bmini" id="ppSaveCfg" style="width:100%;padding:8px;">保存并同步至云端</button>
+          <button class="bmini" id="ppSaveCfg" style="width:100%;padding:8px;">保存并同步至服务器</button>
         </div>
 
         <div class="card">
@@ -250,9 +274,6 @@
         <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <button class="bmini" id="ppTestBanner" style="padding:10px;">测试锁屏弹窗</button>
           <button class="btn" id="ppTrigNow" style="padding:10px;font-size:12px;">立刻让角色发一条</button>
-        </div>
-        <div style="font-size:11px;color:var(--sub);padding:0 4px;line-height:1.6;">
-          多设备隐私隔离：你和朋友共用同一网址时，每人自动独立设备码（当前：${escHtml(auth.uid.slice(0,10))}），所有推送与惊喜任务完全隔离、互不可见。
         </div>`;
 
       const onBtn=b.querySelector('#ppOn');
@@ -263,7 +284,7 @@
       b.querySelector('#ppStoryCloud').onchange=e=>{
         cfg.storyCloud=e.target.checked;
         saveCfg(cfg);
-        toast(cfg.storyCloud?'已开启主剧情云端后台代跑（可切后台等待）':'已切回手机本地直连模式');
+        toast(cfg.storyCloud?'已开启主剧情服务器后台代跑':'已切回本地流式模式');
       };
 
       b.querySelector('#ppSaveCfg').onclick=async()=>{
@@ -272,11 +293,11 @@
         cfg.dndEnd=Number(b.querySelector('#ppD2').value);
         saveCfg(cfg);
         await syncToCloud(true);
-        toast('推送设置已同步到云端');
+        toast('推送设置已同步到服务器');
       };
 
       b.querySelector('#ppTestBanner').onclick=async()=>{
-        if(!cfg.enabled){toast('请先开启云端推送');return;}
+        if(!cfg.enabled){toast('请先开启服务器推送');return;}
         toast('已发送测试请求，可切回桌面或锁屏看横幅...');
         try{
           const reg=await ensureSW();
@@ -284,20 +305,20 @@
           const r=await fetch('/api/push/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:auth.uid,token:auth.token,subscription:sub?sub.toJSON():null})});
           const d=await r.json();
           if(!d.ok)alertBox('测试失败',d.expired?'推送订阅已失效，请关闭后重新开启':(d.error||'发送失败'));
-          else toast('云端已发出测试通知！');
+          else toast('服务器已发出测试通知！');
         }catch(e){alertBox('测试失败',e.message);}
       };
 
       b.querySelector('#ppTrigNow').onclick=async()=>{
-        if(!cfg.enabled){toast('请先开启云端推送');return;}
+        if(!cfg.enabled){toast('请先开启服务器推送');return;}
         if(!proList.length){alertBox('还没有开启主动发消息的角色','请先在小手机微信里点开某位好友，点右上角齿轮打开「允许此角色主动发信息」。');return;}
-        toast('正在同步配置并请求云端发一条真实微信...');
+        toast('正在同步配置并请求服务器发一条真实微信...');
         try{
           await syncToCloud(true);
           const r=await fetch('/api/push/trigger',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:auth.uid,token:auth.token})});
           const d=await r.json();
           if(d.ok){
-            toast(`云端已发出【${d.msg?.fromName||'角色'}】的微信！`);
+            toast(`服务器已发出【${d.msg?.fromName||'角色'}】的微信！`);
             setTimeout(()=>pullCloudMessages(''),1500);
           }else alertBox('触发失败',d.error||d.skipped||'请检查小手机 API 配置');
         }catch(e){alertBox('触发失败',e.message);}
@@ -322,9 +343,9 @@
           body:JSON.stringify({uid:auth.uid,token:auth.token,jobId,cid,fromName,messages,api,isVoice:!!isVoice,voiceLang:voiceLang||'zh'})
         });
         const d=await r.json();
-        if(!r.ok||!d.ok)throw new Error(d.error||'云端微信请求失败');
+        if(!r.ok||!d.ok)throw new Error(d.error||'服务器微信请求失败');
 
-        const deadline=Date.now()+90000;
+        const deadline=Date.now()+120000;
         while(Date.now()<deadline){
           await new Promise(res=>setTimeout(res,1500));
           try{
@@ -336,14 +357,14 @@
             if(!pr.ok)continue;
             const pd=await pr.json();
             if(pd.status==='done')return pd.messages||[];
-            if(pd.status==='error')throw new Error(pd.error||'云端回复失败');
+            if(pd.status==='error')throw new Error(pd.error||'服务器回复失败');
           }catch(err){
-            if(err.message&&err.message.includes('云端'))throw err;
+            if(err.message&&err.message.includes('服务器'))throw err;
           }
         }
-        throw new Error('云端回复超时');
+        throw new Error('服务器回复超时');
       },
-      async runStoryCloud({url,headers,bodyObj,isClaude,sessionTitle,signal}){
+      async runStoryCloud({url,headers,bodyObj,isClaude,sessionTitle,signal,sid,aiIdx,prefixText}){
         const jobId='sj_'+Date.now()+'_'+Math.floor(Math.random()*999);
         const submitBody={...bodyObj,stream:false};
         const r=await fetch('/api/push/story_run',{
@@ -352,13 +373,15 @@
           body:JSON.stringify({uid:auth.uid,token:auth.token,jobId,url,headers,bodyObj:submitBody,isClaude:!!isClaude,sessionTitle:sessionTitle||'剧情窗口'})
         });
         const d=await r.json();
-        if(!r.ok||!d.ok)throw new Error(d.error||'云端提交失败，请确认 Cloudflare 已部署 worker.js');
+        if(!r.ok||!d.ok)throw new Error(d.error||'服务器提交失败');
 
-        const deadline=Date.now()+180000;
+        try{localStorage.setItem(PENDING_STORY_KEY,JSON.stringify({jobId,sid:sid||'',aiIdx:Number(aiIdx),prefixText:prefixText||'',ts:Date.now()}));}catch(_){}
+
+        const deadline=Date.now()+600000;
         while(Date.now()<deadline){
-          if(signal&&signal.aborted)throw new DOMException('Aborted','AbortError');
+          if(signal&&signal.aborted){localStorage.removeItem(PENDING_STORY_KEY);throw new DOMException('Aborted','AbortError');}
           await new Promise(res=>setTimeout(res,2500));
-          if(signal&&signal.aborted)throw new DOMException('Aborted','AbortError');
+          if(signal&&signal.aborted){localStorage.removeItem(PENDING_STORY_KEY);throw new DOMException('Aborted','AbortError');}
           try{
             const pr=await fetch('/api/push/story_poll',{
               method:'POST',
@@ -367,13 +390,57 @@
             });
             if(!pr.ok)continue;
             const pd=await pr.json();
-            if(pd.status==='done')return pd.text||'';
-            if(pd.status==='error')throw new Error(pd.error||'云端生成失败');
+            if(pd.status==='done'){localStorage.removeItem(PENDING_STORY_KEY);return pd.text||'';}
+            if(pd.status==='error'){localStorage.removeItem(PENDING_STORY_KEY);throw new Error(pd.error||'服务器生成失败');}
           }catch(err){
-            if(err.name==='AbortError'||(err.message&&err.message.includes('云端')))throw err;
+            if(err.name==='AbortError'||(err.message&&err.message.includes('服务器')))throw err;
           }
         }
-        throw new Error('云端等待超时，请重试');
+        throw new Error('服务器等待超时，请重试');
+      },
+      async scheduleCalJob(payload){
+        const r=await fetch('/api/push/cal_schedule',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({uid:auth.uid,token:auth.token,...(payload||{})})
+        });
+        return r.json();
+      },
+      async runCalJobNow(payload){
+        const jobId='calnow_'+Date.now()+'_'+Math.floor(Math.random()*999);
+        const r=await fetch('/api/push/cal_run_now',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({uid:auth.uid,token:auth.token,jobId,...(payload||{})})
+        });
+        const d=await r.json();
+        if(!r.ok||!d.ok)throw new Error(d.error||'日历后台任务提交失败');
+        const deadline=Date.now()+240000;
+        while(Date.now()<deadline){
+          await new Promise(res=>setTimeout(res,2500));
+          const pr=await fetch('/api/push/story_poll',{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({uid:auth.uid,token:auth.token,jobId,ack:true})
+          });
+          if(!pr.ok)continue;
+          const pd=await pr.json();
+          if(pd.status==='done')return pd.gift;
+          if(pd.status==='error')throw new Error(pd.error||'日历惊喜生成失败');
+        }
+        throw new Error('后台生成中，完成后会自动推送并同步到礼盒');
+      },
+      async pullCalGifts(){
+        try{
+          const r=await fetch('/api/push/cal_pull',{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({uid:auth.uid,token:auth.token})
+          });
+          if(!r.ok)return [];
+          const d=await r.json();
+          return Array.isArray(d.gifts)?d.gifts:[];
+        }catch(_){return [];}
       },
       async notifyNow(title,body,cid){
         if(!cfg.enabled)return;
@@ -396,7 +463,7 @@
           body:JSON.stringify({uid:auth.uid,token:auth.token,...(opts||{})})
         });
         const d=await r.json();
-        if(!d.ok)throw new Error(d.error||'云端保存定时任务失败');
+        if(!d.ok)throw new Error(d.error||'保存定时任务失败');
         return d.event;
       },
       async listEvents(appId){
