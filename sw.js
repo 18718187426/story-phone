@@ -7,7 +7,7 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('push', e => {
-  let data = { title: '联动手机', body: '你收到一条新的微信消息', cid: '' };
+  let data = { title: '联动手机', body: '你收到一条新消息', cid: '', tag: '' };
   try {
     if (e.data) {
       const parsed = e.data.json();
@@ -20,12 +20,14 @@ self.addEventListener('push', e => {
     } catch (__) {}
   }
 
+  const notifTag = data.tag || (data.cid ? ('wx_' + data.cid) : ('push_' + Date.now() + '_' + Math.floor(Math.random() * 999)));
+
   e.waitUntil((async () => {
-    await self.registration.showNotification(data.title || '微信新消息', {
-      body: data.body || '点开查看消息',
+    await self.registration.showNotification(data.title || '新消息', {
+      body: data.body || '点开查看',
       icon: '/apple-touch-icon.png',
       badge: '/apple-touch-icon.png',
-      tag: data.cid ? ('wx_' + data.cid) : 'wx_push',
+      tag: notifTag,
       renotify: true,
       data: { cid: data.cid || '' }
     });
