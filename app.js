@@ -77,7 +77,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function autoGrowStoryInput(){
     if(!storyInpEl)return;
     storyInpEl.style.height='auto';
-    const maxH=112; // 约 5 行高度
+    const maxH=112;
     storyInpEl.style.height=Math.min(maxH,Math.max(28,storyInpEl.scrollHeight))+'px';
     storyInpEl.style.overflowY=storyInpEl.scrollHeight>maxH?'auto':'hidden';
   }
@@ -382,7 +382,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   const isLightHex=hex=>{const h=String(hex||'#0b0c10').replace('#','');if(h.length!==6)return false;return (0.299*(parseInt(h.slice(0,2),16)||0)+0.587*(parseInt(h.slice(2,4),16)||0)+0.114*(parseInt(h.slice(4,6),16)||0))>155;};
   const toast=t=>{const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>el.classList.remove('show'),2600);};
   function alertBox(t,b,cb,isConfirm){
-    $('mTitle').textContent=t;$('mBody').innerHTML=b;$('mCancel').style.display=isConfirm?'block':'none';$('modal').classList.add('show');
+    $('mTitle').textContent=t||'提示';
+    $('mBody').innerHTML=(b!==undefined&&b!==null&&String(b).trim()!=='')?String(b):'发生未知错误，请重试';
+    $('mCancel').style.display=isConfirm?'block':'none';
+    $('modal').classList.add('show');
     const clean=()=>{$('modal').classList.remove('show');$('mOk').removeEventListener('click',okH);$('mCancel').removeEventListener('click',noH);};
     const okH=()=>{clean();if(cb)cb();};const noH=()=>clean();
     $('mOk').addEventListener('click',okH);$('mCancel').addEventListener('click',noH);
@@ -683,7 +686,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   const apiUrl=(b,p)=>{b=String(b||'').trim().replace(/\/+$/,'');p=String(p||'').trim();if(!p.startsWith('/'))p='/'+p;if(b.endsWith('/v1')&&p.startsWith('/v1/'))p=p.slice(3);return b+p;};
 
-  /* === 增强版拉取模型：优先走服务器代理绕过跨域，兼容 OpenAI/Claude 及各类中转站 === */
   async function fetchModelsForProvider(base,key,vendor){
     base=String(base||'').trim().replace(/\/+$/,'');key=String(key||'').trim();
     if(!base||!key)throw new Error('请先填写 Base URL 和 API Key');
@@ -746,7 +748,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     return{model,max_tokens:8192,system:systemField,messages:msgs,temperature:safeTemp,stream:!!stream};
   }
 
-  /* === 小手机独立 LLM：已支持 OpenAI 与 Claude 协议 === */
   async function callPhoneLLM(sysPrompt,msgs,extra){
     if(!S.api.enabled)throw new Error('手机 API 未启用');
     if(!S.api.key.trim())throw new Error('请先在手机【设置 -> 手机 API】填写 Key');
@@ -1325,7 +1326,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         if(S.activeSessionId===sid){syncSendBtn();renderStory(true);}
         toast('已暂停输出');
       }else{
-        // 不删气泡，直接把完整报错显示在页面气泡里，方便查看原因和一键重试
         ns.text='';ns.error=errStr;ns.interrupted=false;tm.content='';
         saveState(true);
         if(S.activeSessionId===sid){syncSendBtn();renderStory(true);}
@@ -1432,7 +1432,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     if($('win').classList.contains('open'))closeApp();
   }
 
-  /* === 通用插件存档管理：任何新插件注册后自动持久化 + 自动随全量存档导入导出 === */
   function registerPluginBackup(key,exportFn,importFn){
     if(!key)return;
     pluginHooks.backups[key]={exportFn,importFn};

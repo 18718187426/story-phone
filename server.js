@@ -231,14 +231,26 @@ async function callSimpleLLM(apiCfg, messages, temp = 0.9) {
   if (!apiCfg?.key || !apiCfg?.base) throw new Error('未配置模型 API');
   const isClaude = apiCfg.vendor === 'claude' || /\/messages\/?$/i.test(apiCfg.path || '');
   const url = buildApiUrl(apiCfg.base, apiCfg.path || (isClaude ? '/v1/messages' : '/v1/chat/completions'));
+  const baseHdrs = {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json, text/event-stream, */*',
+    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+  };
   const headers = isClaude
-    ? { 'Content-Type': 'application/json', 'x-api-key': apiCfg.key.trim(), 'anthropic-version': '2023-06-01' }
-    : { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiCfg.key.trim()}` };
+    ? { ...baseHdrs, 'x-api-key': apiCfg.key.trim(), 'anthropic-version': '2023-06-01' }
+    : { ...baseHdrs, 'Authorization': `Bearer ${apiCfg.key.trim()}` };
   const payload = isClaude
     ? toClaudeSimplePayload(messages, apiCfg.model, temp)
     : { model: apiCfg.model || 'deepseek-chat', messages, temperature: temp };
 
-  const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+  let res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+  if (isClaude && (res.status === 401 || res.status === 403)) {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { ...baseHdrs, 'Authorization': `Bearer ${apiCfg.key.trim()}`, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify(payload)
+    });
+  }
   const rawTxt = await res.text().catch(() => '');
   if (!res.ok) throw new Error(`模型接口 HTTP ${res.status}: ${rawTxt.slice(0, 220)}`);
   let data = null;
