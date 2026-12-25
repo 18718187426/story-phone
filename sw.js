@@ -23,15 +23,20 @@ self.addEventListener('push', e => {
   const notifTag = data.tag || (data.cid ? ('wx_' + data.cid) : ('push_' + Date.now() + '_' + Math.floor(Math.random() * 999)));
 
   e.waitUntil((async () => {
-    await self.registration.showNotification(data.title || '新消息', {
-      body: data.body || '点开查看',
-      icon: '/apple-touch-icon.png',
-      badge: '/apple-touch-icon.png',
-      tag: notifTag,
-      renotify: true,
-      data: { cid: data.cid || '' }
-    });
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const isForeground = list.some(c => c.visibilityState === 'visible');
+
+    // 只有切后台或锁屏时才弹出系统横幅通知；正在看页面时只静默拉取消息
+    if (!isForeground) {
+      await self.registration.showNotification(data.title || '新消息', {
+        body: data.body || '点开查看',
+        icon: '/apple-touch-icon.png',
+        badge: '/apple-touch-icon.png',
+        tag: notifTag,
+        renotify: true,
+        data: { cid: data.cid || '' }
+      });
+    }
     list.forEach(c => c.postMessage({ type: 'PUSH_PULL_NOW', cid: data.cid || '' }));
   })());
 });

@@ -74,17 +74,65 @@
     if(!App)return;
     const {escHtml,toast,alertBox,confirmBox,openFormModal}=App.ui;
 
+    const S0=App.getState();
+    const stateBackup=S0?.pluginData?.calendar||null;
+
     let calData=await calDB.get(CFG_KEY);
+    if((!calData||typeof calData!=='object')&&stateBackup?.calData)calData=JSON.parse(JSON.stringify(stateBackup.calData));
     if(!calData||typeof calData!=='object')calData={events:DEFAULT_EVENTS(),gifts:[]};
     if(!Array.isArray(calData.events))calData.events=DEFAULT_EVENTS();
     if(!Array.isArray(calData.gifts))calData.gifts=[];
 
     let calApi=await calDB.get(API_KEY);
+    if((!calApi||typeof calApi!=='object')&&stateBackup?.calApi)calApi=JSON.parse(JSON.stringify(stateBackup.calApi));
     if(!calApi||typeof calApi!=='object')calApi=DEFAULT_API();
     else calApi={...DEFAULT_API(),...calApi};
 
-    const saveCal=()=>calDB.put(CFG_KEY,calData);
-    const saveApi=()=>calDB.put(API_KEY,calApi);
+    function syncCalToMainState(){
+      const st=App.getState();
+      if(!st)return;
+      if(!st.pluginData||typeof st.pluginData!=='object')st.pluginData={};
+      st.pluginData.calendar={
+        calData:JSON.parse(JSON.stringify(calData)),
+        calApi:JSON.parse(JSON.stringify(calApi))
+      };
+    }
+    const saveCal=async()=>{
+      syncCalToMainState();
+      await calDB.put(CFG_KEY,calData);
+      App.saveState();
+    };
+    const saveApi=async()=>{
+      syncCalToMainState();
+      await calDB.put(API_KEY,calApi);
+      App.saveState(true);
+    };
+    syncCalToMainState();
+
+    // 注册到全量存档导入/导出系统，永不丢失
+    if(typeof App.registerPluginBackup==='function'){
+      App.registerPluginBackup(
+        'calendar',
+        async()=>({calData:JSON.parse(JSON.stringify(calData)),calApi:JSON.parse(JSON.stringify(calApi))}),
+        async(bundle)=>{
+          if(!bundle||typeof bundle!=='object')return;
+          if(bundle.calData&&typeof bundle.calData==='object'){
+            calData={
+              events:Array.isArray(bundle.calData.events)?bundle.calData.events:DEFAULT_EVENTS(),
+              gifts:Array.isArray(bundle.calData.gifts)?bundle.calData.gifts:[]
+            };
+            await calDB.put(CFG_KEY,calData);
+          }
+          if(bundle.calApi&&typeof bundle.calApi==='object'){
+            calApi={...DEFAULT_API(),...bundle.calApi};
+            await calDB.put(API_KEY,calApi);
+          }
+          syncCalToMainState();
+          if(activeRenderCal)activeRenderCal();
+        }
+      );
+    }
+
     let activeRenderCal=null,serverErrByEv={},pollTimer=null;
 
     function getActivePhoneSess(){
@@ -114,7 +162,6 @@
       return bound.filter(k=>getCharAff(sess,k.name)>=minA).slice(0,3);
     }
 
-    /* === 桌面图标与日历礼盒永久解耦：桌面删图标绝不删除日历里的礼盒，且自动收编旧存档里的桌面惊喜 === */
     function reconcileDesktopGifts(){
       const S=App.getState();
       const apps=Array.isArray(S.customApps)?S.customApps:[];
@@ -274,7 +321,6 @@ ${musicGuide}
       }catch(_){}
     }
 
-    /* 把日程的所有达标角色分别生成独立任务上传服务器，绝不合并 */
     async function syncEventToServer(ev,forceReset){
       if(!ev||!ev.enabled)return{ok:false,reason:'日程未启用'};
       if(!window.StoryPush||typeof window.StoryPush.scheduleCalJob!=='function')return{ok:false,reason:'推送插件未就绪'};
@@ -422,12 +468,7 @@ ${musicGuide}
         if(!bs||!ky){toast('请先填 Base URL 和 Key');return;}
         toast('正在拉取模型...');
         try{
-          const u=bs.endsWith('/v1')?(bs+'/models'):(bs+'/v1/models');
-          const hdr=vd==='claude'?{'x-api-key':ky,'anthropic-version':'2023-06-01'}:{'Authorization':`Bearer ${ky}`};
-          const r=await fetch('/api/proxy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u,method:'GET',headers:hdr})});
-          if(!r.ok)throw new Error('HTTP '+r.status);
-          const d=await r.json(),ls=(d.data||d.models||[]).map(x=>typeof x==='string'?x:(x.id||x.name)).filter(Boolean);
-          if(!ls.length)throw new Error('模型列表为空');
+          const ls=await App.core.fetchModelsForProvider(bs,ky,vd);
           calApi.models=ls;calApi.model=ls[0];await saveApi();openCalApiDrawer();toast(`拉取成功（${ls.length}个）`);
         }catch(e){alertBox('拉取失败',e.message);}
       };
