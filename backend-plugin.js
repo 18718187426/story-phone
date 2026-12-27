@@ -69,6 +69,7 @@
       $('sessDrawer').classList.add('show');
     }
 
+    /* === 当前窗口设置：取消保存按钮，全部修改即时生效 === */
     function openWindowSetDrawer(){
       const S=App.getState(),cfg=S.story.api,sess=C.getCurSess(),b=$('storyDrawerBody'),curSp=C.getSessStoryProv(sess),curIp=C.getSessImgProv(sess);
       b.dataset.memKey='';
@@ -95,6 +96,7 @@
       }).join('');
 
       b.innerHTML=`
+        <div style="font-size:11px;color:var(--gold);margin:0 2px 8px;">所有修改即时自动保存生效</div>
         <div class="card"><div class="ctitle">窗口名称</div><input class="inp" id="wsTitle" value="${escHtml(sess.title)}"></div>
         <div class="card" style="border-color:rgba(82,196,26,.5);"><div class="ctitle"><b style="color:#389e0d;">小手机记忆绑定窗口</b></div><select class="sel" id="wsPB">${S.sessions.map(x=>`<option value="${x.id}" ${x.id===S.phoneLinkedSessionId?'selected':''}>${escHtml(x.title)}（${calcStats(x).rounds}轮）</option>`).join('')}</select></div>
 
@@ -138,7 +140,7 @@
           <button class="bmini" id="wsExpChat" style="padding:9px;">导出本窗口对话</button>
           <button class="bmini" id="wsImpChat" style="padding:9px;">导入对话JSON</button>
         </div>
-        <div style="display:flex;gap:8px;margin-bottom:14px;"><button class="bmini danger" id="wsClr" style="flex:1;padding:10px;">清空本窗口</button><button class="btn" id="wsSav" style="flex:2;">保存窗口配置</button></div>`;
+        <button class="bmini danger" id="wsClr" style="width:100%;padding:10px;margin-bottom:14px;">清空本窗口</button>`;
       b.scrollTop=0;
       C.bindBigEdit(b,'#wsSysBig','#wsSys',`${sess.title} · 系统提示词`);
       C.bindBigEdit(b,'#wsIgSysBig','#wsIgSys',`${sess.title} · 生图系统提示词`);
@@ -157,8 +159,46 @@
       };
       fillSpModels(curSp.id,sess.storyModel);
       fillIpModels(curIp.id,sess.imgModel);
-      b.querySelector('#wsSp').onchange=e=>fillSpModels(e.target.value,'');
-      b.querySelector('#wsIp').onchange=e=>fillIpModels(e.target.value,'');
+
+      const applyNow=(rerender=false)=>{
+        sess.title=b.querySelector('#wsTitle').value.trim()||sess.title;
+        $('storyDrawerTitle').textContent=`当前窗口设置 · ${sess.title}`;
+        S.phoneLinkedSessionId=b.querySelector('#wsPB').value;
+        sess.storyProviderId=b.querySelector('#wsSp').value;
+        sess.storyModel=b.querySelector('#wsSm').value;
+        const sp=C.getSessStoryProv(sess);if(sp)sp.model=sess.storyModel;
+        const tp=Number(b.querySelector('#wsTp').value);if(!isNaN(tp))cfg.temp=tp;
+        const pp=Number(b.querySelector('#wsPP').value);if(!isNaN(pp))cfg.topP=pp;
+        cfg.maxTurns=Math.max(4,parseInt(b.querySelector('#wsTr').value)||500);
+        sess.stream=b.querySelector('#wsStrMode').value==='1';
+        sess.statusCardEnabled=b.querySelector('#wsStCard').checked;
+        sess.choicesEnabled=b.querySelector('#wsChEn').checked;
+        sess.mcpEnabled=b.querySelector('#wsMcp').checked;
+        sess.imgEnabled=b.querySelector('#wsIgEn').checked;
+        sess.imgProviderId=b.querySelector('#wsIp').value;
+        sess.imgModel=b.querySelector('#wsIm').value;
+        sess.imgSysPrompt=b.querySelector('#wsIgSys').value.trim();
+        sess.imgUsePromptLLM=b.querySelector('#wsIgP').checked;
+        sess.sysPrompt=b.querySelector('#wsSys').value.trim();
+        sess.wbScanDepth=Math.max(1,parseInt(b.querySelector('#wsDepth').value)||6);
+        sess.boundWbIds=Array.from(b.querySelectorAll('.ws-wb:checked')).map(x=>x.value);
+        sess.boundCardIds=Array.from(b.querySelectorAll('.ws-cc:checked')).map(x=>x.value);
+        sess.boundRegionIds=Array.from(b.querySelectorAll('.ws-rg:checked')).map(x=>x.value);
+        sess.boundStatIds=Array.from(b.querySelectorAll('.ws-sd:checked')).map(x=>x.value);
+        if(sess.curLoc&&!sess.boundRegionIds.includes(sess.curLoc.regionId))sess.curLoc=null;
+        C.syncQuickModelBar();
+        C.renderTopLoc();
+        App.saveState(true);
+        if(rerender)C.renderStory(true);
+      };
+
+      b.querySelector('#wsSp').onchange=e=>{fillSpModels(e.target.value,'');applyNow(false);};
+      b.querySelector('#wsIp').onchange=e=>{fillIpModels(e.target.value,'');applyNow(false);};
+      ['#wsTitle','#wsTp','#wsPP','#wsTr','#wsIgSys','#wsSys','#wsDepth'].forEach(sel=>b.querySelector(sel).oninput=()=>applyNow(false));
+      ['#wsPB','#wsSm','#wsStrMode','#wsMcp','#wsIgEn','#wsIm','#wsIgP'].forEach(sel=>b.querySelector(sel).onchange=()=>applyNow(false));
+      ['#wsStCard','#wsChEn'].forEach(sel=>b.querySelector(sel).onchange=()=>applyNow(true));
+      b.querySelectorAll('.ws-wb,.ws-cc,.ws-rg,.ws-sd').forEach(el=>el.onchange=()=>applyNow(true));
+
       b.querySelector('#wsExpChat').onclick=()=>{
         const exp={version:1,type:'chat_history',title:sess.title,exportedAt:Date.now(),messages:sess.messages.map(m=>({role:m.role,content:m.content,ts:m.ts||Date.now(),swipes:m.swipes,swipeIdx:m.swipeIdx}))};
         const a=document.createElement('a');
@@ -185,35 +225,6 @@
         C.stopStoryGen(sess.id);sess.messages=[];sess.charStats={};sess.curLoc=null;
         App.saveState(true);C.renderTopLoc();C.renderStory(false);$('storyDrawer').classList.remove('show');
       });
-      b.querySelector('#wsSav').onclick=()=>{
-        sess.title=b.querySelector('#wsTitle').value.trim()||sess.title;
-        S.phoneLinkedSessionId=b.querySelector('#wsPB').value;
-        sess.storyProviderId=b.querySelector('#wsSp').value;
-        sess.storyModel=b.querySelector('#wsSm').value;
-        const sp=C.getSessStoryProv(sess);if(sp)sp.model=sess.storyModel;
-        cfg.temp=Number(b.querySelector('#wsTp').value)??1;
-        cfg.topP=Number(b.querySelector('#wsPP').value)??0.95;
-        cfg.maxTurns=Math.max(4,parseInt(b.querySelector('#wsTr').value)||500);
-        sess.stream=b.querySelector('#wsStrMode').value==='1';
-        sess.statusCardEnabled=b.querySelector('#wsStCard').checked;
-        sess.choicesEnabled=b.querySelector('#wsChEn').checked;
-        sess.mcpEnabled=b.querySelector('#wsMcp').checked;
-        sess.imgEnabled=b.querySelector('#wsIgEn').checked;
-        sess.imgProviderId=b.querySelector('#wsIp').value;
-        sess.imgModel=b.querySelector('#wsIm').value;
-        sess.imgSysPrompt=b.querySelector('#wsIgSys').value.trim();
-        sess.imgUsePromptLLM=b.querySelector('#wsIgP').checked;
-        sess.sysPrompt=b.querySelector('#wsSys').value.trim();
-        sess.wbScanDepth=Math.max(1,parseInt(b.querySelector('#wsDepth').value)||6);
-        sess.boundWbIds=Array.from(b.querySelectorAll('.ws-wb:checked')).map(x=>x.value);
-        sess.boundCardIds=Array.from(b.querySelectorAll('.ws-cc:checked')).map(x=>x.value);
-        sess.boundRegionIds=Array.from(b.querySelectorAll('.ws-rg:checked')).map(x=>x.value);
-        sess.boundStatIds=Array.from(b.querySelectorAll('.ws-sd:checked')).map(x=>x.value);
-        if(sess.curLoc&&!sess.boundRegionIds.includes(sess.curLoc.regionId))sess.curLoc=null;
-        C.syncQuickModelBar();App.saveState(true);C.renderTopLoc();C.renderStory(true);
-        $('storyDrawer').classList.remove('show');
-        toast('当前窗口配置已保存');
-      };
     }
 
     function openBackendHub(){
@@ -361,7 +372,6 @@
       b.querySelectorAll('.mcp-ft').forEach(btn=>btn.onclick=async()=>{const srv=m.servers[Number(btn.dataset.i)];if(!srv)return;toast('正在拉取工具...');try{const res=await window.StoryExtra.callExternalMcpRpc(srv,'tools/list',{});const tls=res?.result?.tools||res?.tools||[];if(!Array.isArray(tls))throw new Error('未返回 tools 列表');srv.tools=tls.map(t=>({name:t.name,description:t.description||'',enabled:true}));App.saveState(true);openBackendMcp();alertBox('拉取成功',`共发现 ${srv.tools.length} 个 MCP 工具`);}catch(e){alertBox('拉取失败',e.message);}});
     }
 
-    /* === 动态 CG API：默认 MiniMax，支持任意中转站、拉取模型与手动添加模型 === */
     function openBackendCgApi(){
       const S=App.getState(),defCg=App.defaults.CG_API();
       if(!S.cgApi||typeof S.cgApi!=='object')S.cgApi=defCg;

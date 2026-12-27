@@ -217,7 +217,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const DEFAULT_FORUM={profile:{name:'我',av:'我',avImg:'',anon:false},school:'',posts:[]};
   const DEFAULT_BROWSER={scope:'',trends:[],wikis:[]};
   const initSess=makeSess('窗口 1');
-  const DEFAULT_S={uiTheme:JSON.parse(JSON.stringify(DEFAULT_UI)),forum:JSON.parse(JSON.stringify(DEFAULT_FORUM)),browser:JSON.parse(JSON.stringify(DEFAULT_BROWSER)),stickers:[],statDefs:JSON.parse(JSON.stringify(DEFAULT_STATS)),mcp:DEFAULT_MCP(),customApps:[],mapRegions:[],storyProviders:[DEFAULT_STORY_PROV()],imgProviders:[DEFAULT_IMG_PROV()],cgApi:DEFAULT_CG_API(),collections:[],worldBooks:[],sessions:[initSess],activeSessionId:initSess.id,phoneLinkedSessionId:initSess.id,story:{api:{enabled:true,key:'',base:'https://api.deepseek.com',path:'/v1/chat/completions',model:'deepseek-chat',models:['deepseek-chat','deepseek-reasoner','gpt-4o','claude-3-5-sonnet-20241022','gemini-2.5-pro'],temp:1.0,topP:0.95,maxTurns:500,stream:true},unreadPhone:0},owner:{name:'我',avatar:'我',customAv:null,sig:'',pin:'1224',payPin:'1224'},api:{enabled:true,vendor:'openai',key:'',base:'https://api.deepseek.com',path:'/v1/chat/completions',model:'deepseek-chat',models:['deepseek-chat','deepseek-reasoner','gpt-4o','claude-3-5-sonnet-20241022','gemini-2.5-pro']},mm:{enabled:false,key:'',group:'',url:'https://api.minimaxi.com/v1/t2a_v2',model:'speech-2.6-hd',voice:'',speed:1.0,fallback:true},wcSet:{interval:45},cards:[],contacts:[],groups:[],chats:{},moments:[],todos:[],diaries:[],goods:[],wallet:{bal:0,tx:[]},history:[],photos:[],set:{bright:85,vol:80},pluginData:{}};
+  const DEFAULT_S={uiTheme:JSON.parse(JSON.stringify(DEFAULT_UI)),forum:JSON.parse(JSON.stringify(DEFAULT_FORUM)),browser:JSON.parse(JSON.stringify(DEFAULT_BROWSER)),stickers:[],statDefs:JSON.parse(JSON.stringify(DEFAULT_STATS)),mcp:DEFAULT_MCP(),customApps:[],mapRegions:[],storyProviders:[DEFAULT_STORY_PROV()],imgProviders:[DEFAULT_IMG_PROV()],cgApi:DEFAULT_CG_API(),collections:[],worldBooks:[],sessions:[initSess],activeSessionId:initSess.id,phoneLinkedSessionId:initSess.id,story:{api:{enabled:true,key:'',base:'https://api.deepseek.com',path:'/v1/chat/completions',model:'deepseek-chat',models:['deepseek-chat','deepseek-reasoner','gpt-4o','claude-3-5-sonnet-20241022','gemini-2.5-pro'],temp:1.0,topP:0.95,maxTurns:500,stream:true},unreadPhone:0},owner:{name:'我',avatar:'我',customAv:null,sig:'',pin:'1224',payPin:'1224'},api:{enabled:true,vendor:'openai',key:'',base:'https://api.deepseek.com',path:'/v1/chat/completions',model:'deepseek-chat',models:['deepseek-chat','deepseek-reasoner','gpt-4o','claude-3-5-sonnet-20241022','gemini-2.5-pro']},mm:{enabled:false,key:'',group:'',url:'https://api.minimaxi.com/v1/t2a_v2',model:'speech-2.6-hd',voice:'',speed:1.0,fallback:true},wcSet:{interval:45,wxPrompt:''},cards:[],contacts:[],groups:[],chats:{},moments:[],todos:[],diaries:[],goods:[],wallet:{bal:0,tx:[]},history:[],photos:[],set:{bright:85,vol:80},pluginData:{}};
 
   S=JSON.parse(JSON.stringify(DEFAULT_S));
   const loaded=await storage.load();
@@ -257,6 +257,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function normalizeData(){
     if(!S.pluginData||typeof S.pluginData!=='object')S.pluginData={};
+    if(!S.wcSet||typeof S.wcSet!=='object')S.wcSet={interval:45,wxPrompt:''};
+    if(S.wcSet.wxPrompt===undefined)S.wcSet.wxPrompt='';
     if(!Array.isArray(S.worldBooks))S.worldBooks=[];
     if(!Array.isArray(S.mapRegions))S.mapRegions=[];
     if(!Array.isArray(S.groups))S.groups=[];
@@ -540,7 +542,33 @@ document.addEventListener('DOMContentLoaded', async () => {
   function bindCard(k,cid){S.contacts.forEach(ct=>{if(ct.cardId===k.id)ct.cardId=null;});k.boundId=cid||null;if(cid){const ct=S.contacts.find(x=>x.id===cid);if(ct){ct.cardId=k.id;ct.prompt=getContactCardPrompt(ct);}}saveState(true);}
   function addFrCard(k,v){const id='c_'+Date.now()+'_'+Math.floor(Math.random()*999),ct={id,name:k.name,av:k.name.slice(0,1)||'角',voice:(v||'').trim()||S.mm.voice,cardId:k.id,prompt:'',last:'已加好友',proactive:false,voiceReply:false,voiceLang:'zh'};S.contacts.unshift(ct);S.chats[id]=[];bindCard(k,id);return ct;}
 
-  async function copyText(str){try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(String(str||''));toast('已复制');return;}}catch(_){}const ta=document.createElement('textarea');ta.value=String(str||'');ta.style.cssText='position:fixed;top:-9999px;opacity:0;';document.body.appendChild(ta);ta.focus();ta.select();try{document.execCommand('copy');toast('已复制');}catch(_){toast('复制失败');}document.body.removeChild(ta);}
+  /* === 增强版剪贴板复制：完美兼容 iOS Safari / 桌面 PWA / 安卓 === */
+  async function copyText(str){
+    const text=String(str||'');
+    if(!text){toast('内容为空');return;}
+    try{
+      if(navigator.clipboard&&window.isSecureContext){
+        await navigator.clipboard.writeText(text);
+        toast('已复制');
+        return;
+      }
+    }catch(_){}
+    const ta=document.createElement('textarea');
+    ta.value=text;
+    ta.setAttribute('readonly','');
+    ta.style.cssText='position:fixed;top:0;left:0;width:2em;height:2em;padding:0;border:none;outline:none;box-shadow:none;background:transparent;font-size:16px;opacity:0;';
+    document.body.appendChild(ta);
+    let ok=false;
+    try{
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0,text.length);
+      ok=document.execCommand('copy');
+    }catch(_){}
+    document.body.removeChild(ta);
+    toast(ok?'已复制':'复制失败，请长按正文手动复制');
+  }
+
   function openHtmlPreview(code){curPreviewCode=String(code||'');$('htmlPrevFrame').srcdoc=curPreviewCode;$('htmlPrevMask').classList.add('show');}
   $('htmlPrevClose').onclick=()=>{$('htmlPrevMask').classList.remove('show');$('htmlPrevFrame').srcdoc='';};
   $('htmlPrevCopy').onclick=()=>copyText(curPreviewCode);
@@ -724,7 +752,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     throw new Error(err||'未拉取到模型列表，请检查地址和 Key');
   }
 
-  function convertToClaudePayload(payload,model,temp,topP,stream,useCache=true){
+  /* === 纯净 Claude 协议体（默认不带 cache_control，防止中转站 502 拦截） === */
+  function convertToClaudePayload(payload,model,temp,topP,stream){
     const sysParts=[],msgs=[];
     payload.forEach(m=>{
       if(m.role==='system'){sysParts.push(typeof m.content==='string'?m.content:msgPlainText(m));return;}
@@ -739,13 +768,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(!msgs.length||msgs[0].role!=='user')msgs.unshift({role:'user',content:'继续'});
     const safeTemp=Number.isFinite(Number(temp))?Math.min(1,Math.max(0,Number(temp))):1;
     const sysStr=sysParts.filter(Boolean).join('\n\n').trim();
-    const systemField=useCache&&sysStr?[{type:'text',text:sysStr,cache_control:{type:'ephemeral'}}]:sysStr;
-    if(useCache&&msgs.length>=3){
-      const bpIdx=msgs.length-2,m=msgs[bpIdx];
-      if(typeof m.content==='string')m.content=[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}];
-      else if(Array.isArray(m.content)&&m.content.length)m.content[m.content.length-1]={...m.content[m.content.length-1],cache_control:{type:'ephemeral'}};
-    }
-    return{model,max_tokens:8192,system:systemField,messages:msgs,temperature:safeTemp,stream:!!stream};
+    const out={model,max_tokens:8192,messages:msgs,temperature:safeTemp,stream:!!stream};
+    if(sysStr)out.system=sysStr;
+    return out;
   }
 
   async function callPhoneLLM(sysPrompt,msgs,extra){
@@ -758,7 +783,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       :{'Content-Type':'application/json','Authorization':`Bearer ${S.api.key.trim()}`};
     const built=buildMessages(sysPrompt,msgs,extra,getPhoneSess());
     const bodyObj=isClaude
-      ?convertToClaudePayload(built,S.api.model,0.9,0.95,false,false)
+      ?convertToClaudePayload(built,S.api.model,0.9,0.95,false)
       :{model:S.api.model,messages:built};
     const r=await smartFetch(url,{method:'POST',headers,body:JSON.stringify(bodyObj)},isClaude);
     const tx=await r.text().catch(()=>'');
@@ -1067,7 +1092,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     feedEl.querySelectorAll('.html-eye-btn').forEach(b=>b.onclick=()=>{const c=previewHtmlList[Number(b.dataset.pid)];if(c!==undefined)openHtmlPreview(c);});
     feedEl.querySelectorAll('.html-cp-btn').forEach(b=>b.onclick=()=>{const c=previewHtmlList[Number(b.dataset.pid)];if(c!==undefined)copyText(c);});
     feedEl.querySelectorAll('.s-eye').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)],c=extractFirstHtmlCode(m?.content);if(c)openHtmlPreview(c);});
-    feedEl.querySelectorAll('.s-copy').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)];if(m)copyText(m.content);});
+    feedEl.querySelectorAll('.s-copy').forEach(b=>b.onclick=e=>{e.stopPropagation();const m=getCurSess().messages[Number(b.dataset.idx)];if(m)copyText(m.content);});
     feedEl.querySelectorAll('.s-prev').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)];if(m&&m.swipes&&m.swipeIdx>0){m.swipeIdx--;m.content=m.swipes[m.swipeIdx].text;saveState(true);renderStory(true);}});
     feedEl.querySelectorAll('.s-next').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)];if(m&&m.swipes&&m.swipeIdx<m.swipes.length-1){m.swipeIdx++;m.content=m.swipes[m.swipeIdx].text;saveState(true);renderStory(true);}});
     feedEl.querySelectorAll('.s-edit').forEach(b=>b.onclick=()=>{const idx=Number(b.dataset.idx),m=getCurSess().messages[idx];if(!m)return;openEditModal(`编辑 #${idx+1}`,m.content,nv=>{m.content=nv;if(m.swipes&&m.swipes[m.swipeIdx]){m.swipes[m.swipeIdx].text=nv;m.swipes[m.swipeIdx].interrupted=false;m.swipes[m.swipeIdx].error='';}saveState(true);renderStory(true);toast('已保存修改');},true);});
@@ -1116,7 +1141,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function buildStoryBodyObj(isClaude,payload,model,cfg,streamFlag,cleanMode){
-    if(isClaude)return convertToClaudePayload(payload,model,cfg.temp,cfg.topP,streamFlag,!cleanMode);
+    if(isClaude)return convertToClaudePayload(payload,model,cfg.temp,cfg.topP,streamFlag);
     const msgs=sanitizeOpenAiPayload(payload,!!cleanMode);
     const body={model,messages:msgs,stream:!!streamFlag};
     const isReasoning=/^(?:o[134]|gpt-5)/i.test(model)||/reasoner/i.test(model);
@@ -1493,6 +1518,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       getWin:()=>$('win'),getWRight:()=>$('wRight'),
       pickImage,openEditModal,getOrCreateCardForMemory,getCtAv,avStyle,addFrCard,getNameAv,
       openImgView,openCreamCardByName,extractJson,buildMessages,applyUiTheme,
+      executeMcpCalls:(calls,sess)=>window.StoryExtra?.executeMcpCalls(calls,sess),
+      buildMcpPrompt:sess=>window.StoryExtra?window.StoryExtra.buildMcpPrompt(sess):'',
       consumePendingCall:()=>{const x=pendingIncomingCall;pendingIncomingCall=null;return x;}
     }
   };
