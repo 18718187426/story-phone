@@ -259,20 +259,13 @@ function toClaudeSimplePayload(messages, model, temp) {
   return body;
 }
 
-const CHROME_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
-
 async function callSimpleLLM(apiCfg, messages, temp = 0.9) {
   if (!apiCfg?.key || !apiCfg?.base) throw new Error('未配置模型 API');
   const isClaude = apiCfg.vendor === 'claude' || /\/messages\/?$/i.test(apiCfg.path || '');
   const url = buildApiUrl(apiCfg.base, apiCfg.path || (isClaude ? '/v1/messages' : '/v1/chat/completions'));
-  const baseHdrs = {
-    'Content-Type': 'application/json',
-    'Accept': 'application/json, text/event-stream, */*',
-    'User-Agent': CHROME_UA
-  };
   const headers = isClaude
-    ? { ...baseHdrs, 'x-api-key': apiCfg.key.trim(), 'anthropic-version': '2023-06-01' }
-    : { ...baseHdrs, 'Authorization': `Bearer ${apiCfg.key.trim()}` };
+    ? { 'Content-Type': 'application/json', 'x-api-key': apiCfg.key.trim(), 'anthropic-version': '2023-06-01' }
+    : { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiCfg.key.trim()}` };
   const payload = isClaude
     ? toClaudeSimplePayload(messages, apiCfg.model, temp)
     : { model: apiCfg.model || 'deepseek-chat', messages, temperature: temp };
@@ -281,7 +274,7 @@ async function callSimpleLLM(apiCfg, messages, temp = 0.9) {
   if (isClaude && (res.status === 401 || res.status === 403)) {
     res = await fetch(url, {
       method: 'POST',
-      headers: { ...baseHdrs, 'Authorization': `Bearer ${apiCfg.key.trim()}`, 'anthropic-version': '2023-06-01' },
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiCfg.key.trim()}`, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify(payload)
     });
   }
@@ -302,7 +295,7 @@ async function runCalHtmlSpec(spec) {
   let bodyObj = { ...spec.bodyObj, stream: false };
   let r = await fetch(spec.url, {
     method: 'POST',
-    headers: { 'User-Agent': CHROME_UA, ...spec.headers },
+    headers: spec.headers,
     body: JSON.stringify(bodyObj)
   });
   if (r.status === 400 && !spec.isClaude && 'temperature' in bodyObj) {
@@ -310,7 +303,7 @@ async function runCalHtmlSpec(spec) {
     delete fallbackBody.temperature;
     r = await fetch(spec.url, {
       method: 'POST',
-      headers: { 'User-Agent': CHROME_UA, ...spec.headers },
+      headers: spec.headers,
       body: JSON.stringify(fallbackBody)
     });
   }
@@ -656,7 +649,7 @@ const server = http.createServer(async (req, res) => {
     } catch (e) { return sendJson(res, { ok: false, error: e.message }, 400); }
   }
 
-  /* === 增强版通用代理：兼容各类中转站、Cloudflare WAF 与 GET 拉取模型 === */
+  /* === 通用代理：不强行伪装浏览器 UA，原生透传标准 API 请求头 === */
   if (p === '/api/proxy' && req.method === 'POST') {
     try {
       const { url, method = 'POST', headers = {}, body } = JSON.parse(await readBody(req));
@@ -669,12 +662,6 @@ const server = http.createServer(async (req, res) => {
         if ((mUpper === 'GET' || mUpper === 'HEAD') && lk === 'content-type') return;
         if (v !== undefined && v !== null) cleanHdrs[k] = v;
       });
-      if (!Object.keys(cleanHdrs).some(k => k.toLowerCase() === 'user-agent')) {
-        cleanHdrs['User-Agent'] = CHROME_UA;
-      }
-      if (!Object.keys(cleanHdrs).some(k => k.toLowerCase() === 'accept')) {
-        cleanHdrs['Accept'] = 'application/json, text/event-stream, */*';
-      }
       const ac = new AbortController();
       req.on('close', () => { if (!res.writableEnded) ac.abort(); });
       const fetchOpts = {
@@ -948,7 +935,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, { ok: true, jobId });
       }
 
-      /* === 主剧情服务器后台代跑：完整浏览器头 + Claude 纯净格式兼容重试 === */
+      /* === 主剧情服务器后台代跑：标准请求头，不伪装浏览器 UA === */
       if (p === '/api/push/story_run') {
         const jobId = String(body.jobId || ('sj_' + Date.now())).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
         const jKey = `sj:${uid}:${jobId}`;
@@ -964,18 +951,14 @@ const server = http.createServer(async (req, res) => {
             const wantStream = !!payloadObj.stream;
             const isClaude = !!body.isClaude;
             if (isClaude) payloadObj = stripClaudeCacheControl(payloadObj);
-            const hdrs = {
-              'Accept': 'application/json, text/event-stream, */*',
-              'User-Agent': CHROME_UA,
-              ...(body.headers || {})
-            };
+            const hdrs = { ...(body.headers || {}) };
             let r = await fetch(String(body.url || ''), {
               method: 'POST',
               headers: hdrs,
               signal: ctrl.signal,
               body: JSON.stringify(payloadObj)
             });
-            if (isClaude && (r.status === 401 || r.status === 403 || r.status === 502) && hdrs['x-api-key']) {
+            if (isClaude && (r.status === 401 || r.status === 403) && hdrs['x-api-key']) {
               const altHdrs = { ...hdrs, 'Authorization': `Bearer ${hdrs['x-api-key']}` };
               delete altHdrs['x-api-key'];
               const r2 = await fetch(String(body.url || ''), {
