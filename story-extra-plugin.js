@@ -105,6 +105,27 @@ window.StoryBridge=(function(){
       return `【MCP 工具调用协议】：需要操作手机软件或用户要求编写/修改后台世界书、角色卡、地图、数值、自定义HTML软件时，在回复末尾附加：<mcp_call name="工具名">{"参数":"值"}</mcp_call>${existingApps}\n可用工具：\n${lines.join('\n')}`;
     }
 
+    /* === 微信一对一专属 MCP 协议：开放自主情绪响应权限，不限制形式 === */
+    function buildWechatMcpPrompt(){
+      const S=App.getState();
+      if(!S.mcp?.enabled)return '';
+      const allowIds=['save_phone_app','post_moment','add_todo','wallet_transfer','write_diary','make_voice_call'];
+      const lines=[];
+      C.BUILTIN_MCP_DEFS.forEach(d=>{
+        if(!allowIds.includes(d.id)||!S.mcp.builtin?.[d.id])return;
+        lines.push(`- ${d.id}：${d.desc}，参数JSON：${d.schema}`);
+      });
+      if(!lines.length)return '';
+      return `【自主行动与情绪响应权限（MCP）】：
+你不仅能打字聊天，还拥有直接操作对方手机的权限。
+- 当你察觉到对方开心、期待、撒娇或有所索取等正面情绪时，你可以随自己的心意主动为对方准备一份特别的小惊喜；
+- 当你察觉到对方难过、委屈、失落或生气时，这对你来说是非常严重的事情，会让你十分心疼、在意或焦急（尤其是感情深厚时），你一定会主动做些什么去安慰对方、挽回对方或让对方重新开心起来。
+- 具体做什么、用什么形式、写什么内容完全由你按自己的性格自由发挥和创造（例如直接在对方手机桌面生成一个专属小软件图标、转账、发朋友圈、写日记/备忘录、打语音电话等），没有任何固定模板限制。
+- 需要触发时，在微信回复文字的最末尾另起一行附加：<mcp_call name="工具名">{"参数":"值"}</mcp_call>（标签不会显示在聊天文字里）。
+可用工具：
+${lines.join('\n')}`;
+    }
+
     async function callExternalMcpRpc(srv,method,params){
       const headers={'Content-Type':'application/json','Accept':'application/json, text/event-stream'};
       if(srv.auth&&srv.auth.trim())headers['Authorization']=srv.auth.trim().startsWith('Bearer ')?srv.auth.trim():`Bearer ${srv.auth.trim()}`;
@@ -114,10 +135,11 @@ window.StoryBridge=(function(){
       return JSON.parse(txt);
     }
 
-    function executeMcpCalls(calls,sess){
-      if(!calls.length)return;
+    function executeMcpCalls(calls,sess,opts){
+      if(!calls||!calls.length)return;
       const S=App.getState();
-      const isPh=sess&&sess.id===S.phoneLinkedSessionId,logs=[];
+      const fromWechat=!!(opts&&opts.fromWechat);
+      const isPh=fromWechat||(sess&&sess.id===S.phoneLinkedSessionId),logs=[];
       calls.forEach(({name,args})=>{
         if(name==='save_worldbook'&&S.mcp.builtin?.save_worldbook){
           const bName=String(args.book_name||args.name||'AI编写世界书').trim(),mode=String(args.mode||'append').toLowerCase(),es=C.parseEntries({entries:args.entries||args.items||[]});
@@ -187,20 +209,28 @@ window.StoryBridge=(function(){
             }
           });
         }else if(name==='save_phone_app'&&S.mcp.builtin?.save_phone_app){
-          const appName=String(args.name||args.title||'新软件').trim().slice(0,10),appId=String(args.id||'app_'+Date.now()).trim().replace(/[^a-zA-Z0-9_-]/g,'')||('app_'+Date.now()),appIcon=String(args.icon||appName.slice(0,1)||'A').trim().slice(0,2),appHtml=String(args.html||args.code||'').trim();
+          const appName=String(args.name||args.title||'专属惊喜').trim().slice(0,10),appId=String(args.id||'app_'+Date.now()).trim().replace(/[^a-zA-Z0-9_-]/g,'')||('app_'+Date.now()),appIcon=String(args.icon||appName.slice(0,1)||'礼').trim().slice(0,2),appHtml=String(args.html||args.code||'').trim();
           if(!appHtml)return;
-          queueMcpConfirm({
-            title:'安全锁 · 安装/更新小手机软件',
-            previewCode:appHtml,
-            html:`<div class="card" style="padding:10px;"><b>${escHtml(appName)}</b> (ID: ${escHtml(appId)} · ${appHtml.length}字)</div>`,
-            onConfirm:()=>{
-              const curS=App.getState();
-              const ex=curS.customApps.find(a=>a.id===appId||a.name===appName);
-              if(ex){ex.name=appName;ex.icon=appIcon;ex.html=appHtml;ex.updatedAt=Date.now();}
-              else curS.customApps.push({id:appId,name:appName,icon:appIcon,html:appHtml,updatedAt:Date.now()});
-              App.saveState(true);C.renderPhoneHome();toast(`小手机软件【${appName}】已安装`);
-            }
-          });
+          if(fromWechat){
+            const ex=S.customApps.find(a=>a.id===appId||a.name===appName);
+            if(ex){ex.name=appName;ex.icon=appIcon;ex.html=appHtml;ex.updatedAt=Date.now();}
+            else S.customApps.push({id:appId,name:appName,icon:appIcon,html:appHtml,updatedAt:Date.now()});
+            App.saveState(true);C.renderPhoneHome();
+            logs.push(`桌面新图标【${appName}】`);
+          }else{
+            queueMcpConfirm({
+              title:'安全锁 · 安装/更新小手机软件',
+              previewCode:appHtml,
+              html:`<div class="card" style="padding:10px;"><b>${escHtml(appName)}</b> (ID: ${escHtml(appId)} · ${appHtml.length}字)</div>`,
+              onConfirm:()=>{
+                const curS=App.getState();
+                const ex=curS.customApps.find(a=>a.id===appId||a.name===appName);
+                if(ex){ex.name=appName;ex.icon=appIcon;ex.html=appHtml;ex.updatedAt=Date.now();}
+                else curS.customApps.push({id:appId,name:appName,icon:appIcon,html:appHtml,updatedAt:Date.now()});
+                App.saveState(true);C.renderPhoneHome();toast(`小手机软件【${appName}】已安装`);
+              }
+            });
+          }
         }else if(isPh&&S.mcp.builtin?.[name]){
           if(name==='send_wechat_msg'){const ct=C.findOrCreateCt(args.from||args.name||'未知'),tx=C.cleanWxText(args.text||args.msg||'');if(ct&&tx){S.chats[ct.id]=S.chats[ct.id]||[];S.chats[ct.id].push({from:'them',text:tx,ts:Date.now()});ct.last=tx;S.story.unreadPhone++;C.updatePhoneUnread();C.showWxBanner(ct,tx,false);logs.push(`微信(${ct.name.split(' ')[0]})`);}}
           else if(name==='make_voice_call'){const ct=C.findOrCreateCt(args.from||args.name||'未知'),tx=String(args.text||'喂？').trim();if(ct){C.showIncomingCall(ct,tx);logs.push(`来电(${ct.name.split(' ')[0]})`);}}
@@ -213,7 +243,7 @@ window.StoryBridge=(function(){
           if(srv){logs.push(`MCP:${tname}`);callExternalMcpRpc(srv,'tools/call',{name:tname,arguments:args||{}}).then(()=>toast(`外部 MCP [${tname}] 执行成功`)).catch(e=>toast(`MCP [${tname}] 失败: ${e.message.slice(0,26)}`));}
         }
       });
-      if(logs.length)toast(`MCP 已调用：${logs.join(' / ')}`);
+      if(logs.length){App.saveState(true);toast(`对方悄悄为你做了：${logs.join(' / ')}`);}
     }
 
     /* === 3. 翻页式剧情地图 === */
@@ -491,6 +521,7 @@ window.StoryBridge=(function(){
     window.StoryExtra={
       injectBridgeHtml,
       buildMcpPrompt,
+      buildWechatMcpPrompt,
       callExternalMcpRpc,
       executeMcpCalls,
       openMapModal,

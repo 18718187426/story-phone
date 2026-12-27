@@ -12,8 +12,6 @@ if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 process.on('uncaughtException', err => console.error('[uncaughtException]', err?.message || err));
 process.on('unhandledRejection', err => console.error('[unhandledRejection]', err?.message || err));
 
-const FULL_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
-
 const KV_FILE = path.join(DATA_DIR, 'kv_store.json');
 let kvStore = {};
 try {
@@ -84,6 +82,22 @@ function b64uToBuf(str) {
 }
 function cleanWxText(t) {
   return String(t || '').replace(/（[\s\S]*?）/g, '').replace(/\([\s\S]*?\)/g, '').replace(/\*[^*]*\*/g, '').replace(/[「」『』]/g, '').replace(/\s+/g, ' ').trim();
+}
+function extractMcpFromRaw(raw) {
+  const calls = [];
+  const text = String(raw || '').replace(/<mcp_call\s+name=["']([^"']+)["']>([\s\S]*?)<\/mcp_call>/gi, (_, nm, bd) => {
+    let args = {};
+    const s = String(bd || '').trim();
+    try {
+      const f = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      const c = f ? f[1].trim() : s;
+      const o = c.indexOf('{'), e = c.lastIndexOf('}');
+      args = (o !== -1 && e > o) ? JSON.parse(c.slice(o, e + 1)) : JSON.parse(c);
+    } catch (_) { args = { text: s }; }
+    calls.push({ name: String(nm || '').trim(), args });
+    return '';
+  });
+  return { text: text.trim(), mcpCalls: calls };
 }
 function extractHtmlFromLLM(raw) {
   const s = String(raw || '').trim();
@@ -188,6 +202,22 @@ function buildApiUrl(base, p) {
   return b + pp;
 }
 
+function stripClaudeCacheControl(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  const copy = JSON.parse(JSON.stringify(obj));
+  if (Array.isArray(copy.system)) {
+    copy.system = copy.system.map(x => (typeof x === 'string' ? x : (x?.text || ''))).filter(Boolean).join('\n\n');
+  }
+  if (Array.isArray(copy.messages)) {
+    copy.messages.forEach(m => {
+      if (Array.isArray(m.content)) {
+        m.content.forEach(p => { if (p && typeof p === 'object') delete p.cache_control; });
+      }
+    });
+  }
+  return copy;
+}
+
 function toClaudeSimplePayload(messages, model, temp) {
   const sysParts = [];
   const chat = [];
@@ -229,6 +259,8 @@ function toClaudeSimplePayload(messages, model, temp) {
   return body;
 }
 
+const CHROME_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+
 async function callSimpleLLM(apiCfg, messages, temp = 0.9) {
   if (!apiCfg?.key || !apiCfg?.base) throw new Error('未配置模型 API');
   const isClaude = apiCfg.vendor === 'claude' || /\/messages\/?$/i.test(apiCfg.path || '');
@@ -236,7 +268,7 @@ async function callSimpleLLM(apiCfg, messages, temp = 0.9) {
   const baseHdrs = {
     'Content-Type': 'application/json',
     'Accept': 'application/json, text/event-stream, */*',
-    'User-Agent': FULL_UA
+    'User-Agent': CHROME_UA
   };
   const headers = isClaude
     ? { ...baseHdrs, 'x-api-key': apiCfg.key.trim(), 'anthropic-version': '2023-06-01' }
@@ -268,12 +300,19 @@ async function callSimpleLLM(apiCfg, messages, temp = 0.9) {
 async function runCalHtmlSpec(spec) {
   if (!spec || !spec.url || !spec.headers || !spec.bodyObj) throw new Error('缺少日历模型请求参数');
   let bodyObj = { ...spec.bodyObj, stream: false };
-  const hdrs = { 'User-Agent': FULL_UA, 'Accept': 'application/json, */*', ...(spec.headers || {}) };
-  let r = await fetch(spec.url, { method: 'POST', headers: hdrs, body: JSON.stringify(bodyObj) });
+  let r = await fetch(spec.url, {
+    method: 'POST',
+    headers: { 'User-Agent': CHROME_UA, ...spec.headers },
+    body: JSON.stringify(bodyObj)
+  });
   if (r.status === 400 && !spec.isClaude && 'temperature' in bodyObj) {
     const fallbackBody = { ...bodyObj };
     delete fallbackBody.temperature;
-    r = await fetch(spec.url, { method: 'POST', headers: hdrs, body: JSON.stringify(fallbackBody) });
+    r = await fetch(spec.url, {
+      method: 'POST',
+      headers: { 'User-Agent': CHROME_UA, ...spec.headers },
+      body: JSON.stringify(fallbackBody)
+    });
   }
   if (!r.ok) {
     const tx = await r.text().catch(() => '');
@@ -288,7 +327,7 @@ async function runCalHtmlSpec(spec) {
   return html;
 }
 
-/* === 定时微信推送：全量微信上下文 + 完整角色卡与记忆 + 自定义提示词，取消条数限制，强制纯简体中文无旁白 === */
+/* === 定时微信推送：读取完整角色卡记忆 + 完整微信聊天框上下文，无条数限制，支持 MCP === */
 async function generateAndPushForUser(uid, cfg) {
   if (!cfg.subscription || !cfg.api?.key || !cfg.api?.base || !Array.isArray(cfg.contacts) || !cfg.contacts.length) {
     return { skipped: '配置不完整或未开启任何主动发消息的角色' };
@@ -296,33 +335,30 @@ async function generateAndPushForUser(uid, cfg) {
   const ct = cfg.contacts[Math.floor(Math.random() * cfg.contacts.length)];
   const ownerName = cfg.ownerName || '你';
   const sysParts = [
-    '【最高优先级·微信纯中文文字铁律】：你现在是在手机微信上给对方主动发文字消息！\n1. 必须全程使用自然流畅的简体中文日常口语，绝对禁止出现任何英文、日文、粤语等其他语言（哪怕上文聊天记录里出现过外语也要完全无视，严格只说简体中文）！\n2. 严禁出现任何旁白、环境描写、动作/心理描写、拟声词、括号（）以及引号「」『』！\n3. 不限制条数，像真人发微信一样自然决定发一条还是连发多条，多条消息之间用 ||| 分隔，不要序号。'
+    '【最高优先级·微信纯中文文字铁律】：你现在是在手机微信上给对方主动发文字消息！\n1. 必须全程使用自然流畅的简体中文日常口语，绝对禁止出现任何英文、日文、粤语等其他语言！\n2. 严禁出现任何旁白、环境描写、动作/心理描写、括号（）以及引号「」『』！只能通过说出口的文字表达情绪。\n3. 像真人发微信一样自由决定发几条消息与长短（不限制条数），需要分气泡发送时用 ||| 分隔，不要序号。\n4. 必须紧密承接上方完整的微信聊天上下文与记忆，绝不能无视刚刚聊过的话（比如对方刚说去睡觉、刚发生情绪波动等）。'
   ];
-  if (cfg.wxPrompt && String(cfg.wxPrompt).trim()) {
-    sysParts.push(String(cfg.wxPrompt).trim());
-  }
-  if (ct.prompt) sysParts.push(ct.prompt);
+  if (cfg.wxCustomPrompt) sysParts.push(String(cfg.wxCustomPrompt));
+  if (cfg.wxMcpPrompt) sysParts.push(String(cfg.wxMcpPrompt));
+  if (ct.prompt) sysParts.push(`【你的角色卡设定与记忆】：\n${ct.prompt}`);
 
   const msgs = [{ role: 'system', content: sysParts.join('\n\n') }];
-  // 透传整个聊天框的全部上下文，绝不截断
   (ct.recentMsgs || []).forEach(m => {
     if (m && m.content) msgs.push({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content) });
   });
-  msgs.push({
-    role: 'user',
-    content: `（此刻你突然想起${ownerName}，请严格承接上面我们完整的聊天上下文和当前状态——例如对方刚说要睡觉就别问下课没——自然地主动给对方发微信。铁律：必须全程纯简体中文口语，严禁任何外语、旁白、括号和引号；需要分多条发时用 ||| 分隔！）`
-  });
+  msgs.push({ role: 'user', content: `（此刻你主动想起${ownerName}，请结合我们上面的完整聊天上下文与情绪状态，自然地主动给对方发微信。铁律：必须全程纯简体中文口语，严禁任何旁白、动作描写、括号和引号；自由控制条数，分气泡用 ||| 分隔。）` });
 
-  const raw = await callSimpleLLM(cfg.api, msgs, 0.95);
+  const rawFull = await callSimpleLLM(cfg.api, msgs, 0.95);
+  const { text: raw, mcpCalls } = extractMcpFromRaw(rawFull);
   const parts = raw.split('|||').map(cleanWxText).filter(Boolean);
-  const list = parts.length ? parts : [cleanWxText(raw) || raw.trim()].filter(Boolean);
+  const list = parts.length ? parts : [cleanWxText(raw) || raw.trim()];
   const now = Date.now();
   const msgObjs = list.map((tx, idx) => ({
     id: `pm_${now}_${idx}_${Math.floor(Math.random() * 999)}`,
     cid: ct.id,
     fromName: ct.name,
     text: tx,
-    ts: now + idx
+    ts: now + idx,
+    mcpCalls: idx === 0 && mcpCalls.length ? mcpCalls : undefined
   }));
 
   const qKey = 'q:' + uid;
@@ -342,7 +378,7 @@ async function generateAndPushForUser(uid, cfg) {
   cfg.lastPushTs = Date.now();
   if (pushRes.expired) cfg.enabled = false;
   await KV.put('u:' + uid, JSON.stringify(cfg));
-  return { ok: true, msg: msgObjs[0], messages: msgObjs, expired: !!pushRes.expired };
+  return { ok: true, msg: msgObjs[0], messages: msgObjs, mcpCalls, expired: !!pushRes.expired };
 }
 
 /* === 原子更新单个日历任务 === */
@@ -633,11 +669,20 @@ const server = http.createServer(async (req, res) => {
         if ((mUpper === 'GET' || mUpper === 'HEAD') && lk === 'content-type') return;
         if (v !== undefined && v !== null) cleanHdrs[k] = v;
       });
-      if (!Object.keys(cleanHdrs).some(k => k.toLowerCase() === 'user-agent')) cleanHdrs['User-Agent'] = FULL_UA;
-      if (!Object.keys(cleanHdrs).some(k => k.toLowerCase() === 'accept')) cleanHdrs['Accept'] = 'application/json, text/event-stream, */*';
+      if (!Object.keys(cleanHdrs).some(k => k.toLowerCase() === 'user-agent')) {
+        cleanHdrs['User-Agent'] = CHROME_UA;
+      }
+      if (!Object.keys(cleanHdrs).some(k => k.toLowerCase() === 'accept')) {
+        cleanHdrs['Accept'] = 'application/json, text/event-stream, */*';
+      }
       const ac = new AbortController();
       req.on('close', () => { if (!res.writableEnded) ac.abort(); });
-      const fetchOpts = { method: mUpper, headers: cleanHdrs, signal: ac.signal, redirect: 'follow' };
+      const fetchOpts = {
+        method: mUpper,
+        headers: cleanHdrs,
+        signal: ac.signal,
+        redirect: 'follow'
+      };
       if (mUpper !== 'GET' && mUpper !== 'HEAD' && body !== undefined) {
         fetchOpts.body = typeof body === 'string' ? body : JSON.stringify(body);
       }
@@ -684,7 +729,7 @@ const server = http.createServer(async (req, res) => {
         const prevContacts = Array.isArray(exist?.contacts) ? exist.contacts : [];
         const nextContacts = (Array.isArray(body.contacts) ? body.contacts.slice(0, 20) : []).map(nc => {
           const old = prevContacts.find(x => x.id === nc.id);
-          const mergedRecent = Array.isArray(nc.recentMsgs) && nc.recentMsgs.length ? nc.recentMsgs : (old?.recentMsgs || []);
+          const mergedRecent = Array.isArray(nc.recentMsgs) ? nc.recentMsgs : (old?.recentMsgs || []);
           return { ...nc, recentMsgs: mergedRecent };
         });
         const next = {
@@ -696,7 +741,8 @@ const server = http.createServer(async (req, res) => {
           dndEnd: Number(body.dndEnd ?? 8),
           tzOffset: Number(body.tzOffset ?? -480),
           ownerName: String(body.ownerName || '我').slice(0, 24),
-          wxPrompt: String(body.wxPrompt || ''),
+          wxCustomPrompt: typeof body.wxCustomPrompt === 'string' ? body.wxCustomPrompt : (exist?.wxCustomPrompt || ''),
+          wxMcpPrompt: typeof body.wxMcpPrompt === 'string' ? body.wxMcpPrompt : (exist?.wxMcpPrompt || ''),
           api: body.api || exist?.api || null,
           imgApi: body.imgApi || exist?.imgApi || null,
           contacts: nextContacts,
@@ -858,7 +904,6 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, { ok: true });
       }
 
-      /* === 微信云端回复：不限制条数，保留 MCP 标签交给前端解析 === */
       if (p === '/api/push/wechat_reply') {
         const jobId = String(body.jobId || ('wx_' + Date.now())).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
         const jKey = `sj:${uid}:${jobId}`;
@@ -867,10 +912,11 @@ const server = http.createServer(async (req, res) => {
         (async () => {
           try {
             const apiCfg = body.api || exist?.api;
-            const raw = await callSimpleLLM(apiCfg, body.messages || [], 0.9);
+            const rawFull = await callSimpleLLM(apiCfg, body.messages || [], 0.9);
+            const { text: raw, mcpCalls } = extractMcpFromRaw(rawFull);
             const isVoice = !!body.isVoice;
-            const parts = raw.split('|||').map(s => s.trim()).filter(Boolean);
-            const list = parts.length ? parts : [raw.trim()].filter(Boolean);
+            const parts = raw.split('|||').map(s => isVoice ? s.trim() : cleanWxText(s)).filter(Boolean);
+            const list = parts.length ? parts : [isVoice ? raw.trim() : (cleanWxText(raw) || raw.trim())];
             const now = Date.now();
             const msgObjs = list.map((tx, idx) => ({
               id: `${jobId}_${idx}`,
@@ -879,18 +925,18 @@ const server = http.createServer(async (req, res) => {
               text: tx,
               isVoiceReply: isVoice,
               voiceLang: String(body.voiceLang || 'zh'),
-              ts: now + idx
+              ts: now + idx,
+              mcpCalls: idx === 0 && mcpCalls.length ? mcpCalls : undefined
             }));
             const qKey = 'q:' + uid;
             const queue = (await KV.get(qKey, 'json')) || [];
             queue.push(...msgObjs);
             await KV.put(qKey, JSON.stringify(queue.slice(-80)));
-            await KV.put(jKey, JSON.stringify({ status: 'done', messages: msgObjs, ts: Date.now() }), { expirationTtl: 1800 });
+            await KV.put(jKey, JSON.stringify({ status: 'done', messages: msgObjs, mcpCalls, ts: Date.now() }), { expirationTtl: 1800 });
             if (exist?.subscription && exist?.enabled !== false) {
-              const pushPreview = list.map(s => cleanWxText(s.replace(/<mcp_call[\s\S]*?<\/mcp_call>/gi, ''))).filter(Boolean).join(' ');
               await sendWebPush(exist.subscription, {
                 title: String(body.fromName || '微信新消息'),
-                body: pushPreview || '发来了一条新消息',
+                body: list.join(' '),
                 cid: String(body.cid || '')
               }).catch(() => {});
             }
@@ -902,7 +948,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, { ok: true, jobId });
       }
 
-      /* === 主剧情服务器后台代跑：真流式 + 完整请求头 + Claude 自动兼容 === */
+      /* === 主剧情服务器后台代跑：完整浏览器头 + Claude 纯净格式兼容重试 === */
       if (p === '/api/push/story_run') {
         const jobId = String(body.jobId || ('sj_' + Date.now())).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
         const jKey = `sj:${uid}:${jobId}`;
@@ -914,12 +960,13 @@ const server = http.createServer(async (req, res) => {
           let text = '';
           let lastDiskSave = 0;
           try {
-            const payloadObj = body.bodyObj || {};
+            let payloadObj = body.bodyObj || {};
             const wantStream = !!payloadObj.stream;
             const isClaude = !!body.isClaude;
+            if (isClaude) payloadObj = stripClaudeCacheControl(payloadObj);
             const hdrs = {
               'Accept': 'application/json, text/event-stream, */*',
-              'User-Agent': FULL_UA,
+              'User-Agent': CHROME_UA,
               ...(body.headers || {})
             };
             let r = await fetch(String(body.url || ''), {
@@ -928,15 +975,16 @@ const server = http.createServer(async (req, res) => {
               signal: ctrl.signal,
               body: JSON.stringify(payloadObj)
             });
-            if (isClaude && (r.status === 401 || r.status === 403) && hdrs['x-api-key']) {
+            if (isClaude && (r.status === 401 || r.status === 403 || r.status === 502) && hdrs['x-api-key']) {
               const altHdrs = { ...hdrs, 'Authorization': `Bearer ${hdrs['x-api-key']}` };
               delete altHdrs['x-api-key'];
-              r = await fetch(String(body.url || ''), {
+              const r2 = await fetch(String(body.url || ''), {
                 method: 'POST',
                 headers: altHdrs,
                 signal: ctrl.signal,
                 body: JSON.stringify(payloadObj)
               });
+              if (r2.ok || r2.status !== 401) r = r2;
             }
             if (!r.ok) {
               const tx = await r.text().catch(() => '');

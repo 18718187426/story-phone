@@ -44,6 +44,7 @@
       try{swReg=await navigator.serviceWorker.register('/sw.js');return swReg;}catch(_){return null;}
     }
 
+    /* === 完整读取角色卡设定与全部启用记忆（不做截断） === */
     function buildContactCardPrompt(S,ct){
       const card=(ct.cardId?(S.cards||[]).find(x=>x.id===ct.cardId):null)
         ||(S.cards||[]).find(x=>x.name===ct.name);
@@ -51,17 +52,20 @@
       const parts=[];
       const mems=(card.memories||[]).filter(m=>m.enabled!==false&&m.text&&m.text.trim());
       if(mems.length){
-        parts.push(`【你与用户的专属长期记忆（核心内容：请自然记住并延续这些共同经历与关系进展）】\n`+mems.map((m,i)=>`${i+1}. ${m.text.trim()}`).join('\n'));
+        parts.push(`【你与用户的专属长期记忆（最高优先级：主动发微信时请自然记住并延续这些共同经历与关系进展）】\n`+mems.map((m,i)=>`${i+1}. ${m.text.trim()}`).join('\n'));
       }
-      const baseInfo=[card.description,card.personality,card.scenario,card.system_prompt].filter(Boolean).join('\n\n');
-      if(baseInfo)parts.push(`【角色基础人设】：\n${baseInfo}`);
+      parts.push(`【角色卡 · ${card.name}】`);
+      if(card.description)parts.push(`【设定】：\n${card.description}`);
+      if(card.personality)parts.push(`【性格】：\n${card.personality}`);
+      if(card.scenario)parts.push(`【背景】：\n${card.scenario}`);
+      if(card.system_prompt)parts.push(`【指令】：\n${card.system_prompt}`);
       return parts.join('\n\n');
     }
 
     function buildSyncPayload(subJson){
       const S=App.getState();
       const ph=(S.sessions||[]).find(x=>x.id===S.phoneLinkedSessionId)||(S.sessions||[])[0];
-      // 全量同步：完整角色卡 + 全部记忆 + 整个微信聊天框的全部历史上下文（不截断、不省token）
+      // 后端定时微信推送：完整读取角色卡设定 + 全部长期记忆 + 整个微信聊天框全部上下文（不截断）
       const contacts=(S.contacts||[]).filter(ct=>ct.proactive).map(ct=>{
         const prompt=buildContactCardPrompt(S,ct);
         const recentMsgs=((S.chats&&S.chats[ct.id])||[])
@@ -72,6 +76,12 @@
       const ip=(S.imgProviders||[]).find(p=>p.id===ph?.imgProviderId)||(S.imgProviders||[])[0];
       const sp=(S.storyProviders||[]).find(p=>p.id===ph?.storyProviderId)||(S.storyProviders||[])[0];
       const imgApi=ip?{mode:ip.mode||'images',base:ip.base||'',path:ip.path||'',key:(ip.key||'').trim()||(sp?.key||'').trim(),model:ph?.imgModel||ip.model||'dall-e-3',size:ip.size||'1024x1792'}:null;
+      const wxCustomPrompt=(window.StoryWechat&&typeof window.StoryWechat.getEffectivePrompt==='function')
+        ?window.StoryWechat.getEffectivePrompt()
+        :String(S.wcSet?.customPrompt||'');
+      const wxMcpPrompt=(window.StoryExtra&&typeof window.StoryExtra.buildWechatMcpPrompt==='function')
+        ?window.StoryExtra.buildWechatMcpPrompt()
+        :'';
       return{
         uid:auth.uid,
         token:auth.token,
@@ -82,7 +92,8 @@
         dndEnd:Number(cfg.dndEnd??8),
         tzOffset:new Date().getTimezoneOffset(),
         ownerName:(S.owner&&S.owner.name)||'我',
-        wxPrompt:(S.wcSet&&S.wcSet.wxPrompt)||'',
+        wxCustomPrompt,
+        wxMcpPrompt,
         api:{
           vendor:S.api?.vendor||'openai',
           base:S.api?.base||'',
@@ -102,9 +113,9 @@
       if(!sub)return;
       const payload=buildSyncPayload(sub.toJSON());
       const sig=JSON.stringify([
-        payload.intervalMin,payload.dndStart,payload.dndEnd,payload.ownerName,
-        payload.api,payload.imgApi?.model,payload.wxPrompt.length,
-        payload.contacts.map(c=>[c.id,c.name,c.recentMsgs.length,c.recentMsgs[c.recentMsgs.length-1]?.content?.slice(0,30)||'',c.prompt.length])
+        payload.intervalMin,payload.dndStart,payload.dndEnd,payload.ownerName,payload.api,payload.imgApi?.model,
+        payload.wxCustomPrompt.length,payload.wxMcpPrompt.length,
+        payload.contacts.map(c=>[c.id,c.name,c.recentMsgs.length,c.recentMsgs[c.recentMsgs.length-1]?.content?.slice(0,40)||'',c.prompt.length])
       ]);
       if(!force&&sig===lastSig)return;
       lastSig=sig;
@@ -155,7 +166,11 @@
           const S=App.getState();
           let added=0;
           list.forEach(item=>{
-            if(!item||!item.text)return;
+            if(!item)return;
+            if(Array.isArray(item.mcpCalls)&&item.mcpCalls.length){
+              window.StoryExtra?.executeMcpCalls(item.mcpCalls,App.core?.getPhoneSess?.(),{fromWechat:true});
+            }
+            if(!item.text)return;
             let ct=(S.contacts||[]).find(x=>x.id===item.cid||x.name===item.fromName);
             if(!ct){
               const id=item.cid||('c_'+Date.now());
@@ -173,8 +188,7 @@
             App.saveState(true);
             const b=document.getElementById('phoneUnreadBadge');
             if(b){b.textContent=S.story.unreadPhone;b.style.display='inline-block';}
-            if(window.StoryWechat&&typeof window.StoryWechat.refreshUI==='function')window.StoryWechat.refreshUI();
-            toast(`已接收 ${added} 条新微信消息`);
+            toast(`已接收 ${added} 条云端微信消息`);
           }
         }
         if(openCid)jumpToWechatContact(openCid);
@@ -277,7 +291,7 @@
         <div class="card">
           <div class="ctitle"><b>微信主动推送频率与免打扰</b></div>
           <div style="margin-bottom:9px;">
-            <div style="font-size:11.5px;color:var(--sub);margin-bottom:4px;">最短间隔（读取完整角色卡、全部记忆与全部微信上下文）</div>
+            <div style="font-size:11.5px;color:var(--sub);margin-bottom:4px;">最短间隔（读取完整微信聊天上下文 + 完整角色卡与记忆，自由条数）</div>
             <select class="sel" id="ppInt">
               ${[15,30,45,60,90,120,180].map(m=>`<option value="${m}" ${Number(cfg.intervalMin)===m?'selected':''}>每 ${m} 分钟</option>`).join('')}
             </select>
@@ -346,7 +360,7 @@
       b.querySelector('#ppTrigNow').onclick=async()=>{
         if(!cfg.enabled){toast('请先开启服务器推送');return;}
         if(!proList.length){alertBox('还没有开启主动发消息的角色','请先在小手机微信里点开某位好友，点右上角齿轮打开「允许此角色主动发信息」。');return;}
-        toast('正在同步完整聊天记录并请求服务器发微信...');
+        toast('正在同步完整上下文并请求服务器发微信...');
         try{
           await syncToCloud(true);
           const r=await fetch('/api/push/trigger',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:auth.uid,token:auth.token})});
@@ -369,7 +383,7 @@
     window.StoryPush={
       isPushEnabled:()=>!!cfg.enabled,
       isStoryCloudEnabled:()=>!!cfg.storyCloud,
-      syncNow:()=>syncToCloud(true),
+      syncToCloud,
       async sendWechatCloud({cid,fromName,messages,api,isVoice,voiceLang}){
         const jobId='wx_'+Date.now()+'_'+Math.floor(Math.random()*999);
         const r=await fetch('/api/push/wechat_reply',{
@@ -394,7 +408,7 @@
             if(!pr.ok)continue;
             pd=await pr.json();
           }catch(_){continue;}
-          if(pd.status==='done')return pd.messages||[];
+          if(pd.status==='done')return{messages:pd.messages||[],mcpCalls:pd.mcpCalls||[]};
           if(pd.status==='error')throw new Error(pd.error||'模型回复失败');
           if(pd.status==='missing'){
             missCnt++;
@@ -551,7 +565,7 @@
     App.onSave(()=>{
       if(!cfg.enabled)return;
       clearTimeout(syncTimer);
-      syncTimer=setTimeout(()=>syncToCloud(false),1500);
+      syncTimer=setTimeout(()=>syncToCloud(false),3000);
     });
 
     if('serviceWorker' in navigator){

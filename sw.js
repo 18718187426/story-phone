@@ -24,9 +24,9 @@ self.addEventListener('push', e => {
 
   e.waitUntil((async () => {
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const isForeground = list.some(c => c.visibilityState === 'visible');
+    const isForeground = list.some(c => c.focused || c.visibilityState === 'visible');
 
-    // 只有切后台或锁屏时才弹出系统横幅通知；正在看页面时只静默拉取消息
+    // 只有切后台或锁屏时才弹出系统横幅通知；正在看本软件时绝不弹窗，只静默同步
     if (!isForeground) {
       await self.registration.showNotification(data.title || '新消息', {
         body: data.body || '点开查看',
