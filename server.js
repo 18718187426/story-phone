@@ -259,13 +259,20 @@ function toClaudeSimplePayload(messages, model, temp) {
   return body;
 }
 
+const CHROME_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+
 async function callSimpleLLM(apiCfg, messages, temp = 0.9) {
   if (!apiCfg?.key || !apiCfg?.base) throw new Error('未配置模型 API');
   const isClaude = apiCfg.vendor === 'claude' || /\/messages\/?$/i.test(apiCfg.path || '');
   const url = buildApiUrl(apiCfg.base, apiCfg.path || (isClaude ? '/v1/messages' : '/v1/chat/completions'));
+  const baseHdrs = {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json, text/event-stream, */*',
+    'User-Agent': CHROME_UA
+  };
   const headers = isClaude
-    ? { 'Content-Type': 'application/json', 'x-api-key': apiCfg.key.trim(), 'anthropic-version': '2023-06-01' }
-    : { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiCfg.key.trim()}` };
+    ? { ...baseHdrs, 'x-api-key': apiCfg.key.trim(), 'anthropic-version': '2023-06-01' }
+    : { ...baseHdrs, 'Authorization': `Bearer ${apiCfg.key.trim()}` };
   const payload = isClaude
     ? toClaudeSimplePayload(messages, apiCfg.model, temp)
     : { model: apiCfg.model || 'deepseek-chat', messages, temperature: temp };
@@ -274,7 +281,7 @@ async function callSimpleLLM(apiCfg, messages, temp = 0.9) {
   if (isClaude && (res.status === 401 || res.status === 403)) {
     res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiCfg.key.trim()}`, 'anthropic-version': '2023-06-01' },
+      headers: { ...baseHdrs, 'Authorization': `Bearer ${apiCfg.key.trim()}`, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify(payload)
     });
   }
@@ -295,7 +302,7 @@ async function runCalHtmlSpec(spec) {
   let bodyObj = { ...spec.bodyObj, stream: false };
   let r = await fetch(spec.url, {
     method: 'POST',
-    headers: spec.headers,
+    headers: { 'User-Agent': CHROME_UA, ...spec.headers },
     body: JSON.stringify(bodyObj)
   });
   if (r.status === 400 && !spec.isClaude && 'temperature' in bodyObj) {
@@ -303,7 +310,7 @@ async function runCalHtmlSpec(spec) {
     delete fallbackBody.temperature;
     r = await fetch(spec.url, {
       method: 'POST',
-      headers: spec.headers,
+      headers: { 'User-Agent': CHROME_UA, ...spec.headers },
       body: JSON.stringify(fallbackBody)
     });
   }
@@ -320,7 +327,6 @@ async function runCalHtmlSpec(spec) {
   return html;
 }
 
-/* === 定时微信推送：读取完整角色卡记忆 + 完整微信聊天框上下文，无条数限制，支持 MCP === */
 async function generateAndPushForUser(uid, cfg) {
   if (!cfg.subscription || !cfg.api?.key || !cfg.api?.base || !Array.isArray(cfg.contacts) || !cfg.contacts.length) {
     return { skipped: '配置不完整或未开启任何主动发消息的角色' };
@@ -374,7 +380,6 @@ async function generateAndPushForUser(uid, cfg) {
   return { ok: true, msg: msgObjs[0], messages: msgObjs, mcpCalls, expired: !!pushRes.expired };
 }
 
-/* === 原子更新单个日历任务 === */
 async function patchCalJob(uid, jobId, patchObj) {
   const jKey = 'caljobs:' + uid;
   const latest = (await KV.get(jKey, 'json')) || [];
@@ -516,7 +521,6 @@ function isInDnd(cfg) {
   return start < end ? (localHour >= start && localHour < end) : (localHour >= start || localHour < end);
 }
 
-/* === 每 20 秒巡检日历惊喜与定时事件 === */
 setInterval(async () => {
   try {
     const calList = await KV.list({ prefix: 'caljobs:', limit: 300 });
@@ -530,7 +534,6 @@ setInterval(async () => {
   } catch (_) {}
 }, 20 * 1000);
 
-/* === 每 2 分钟巡检微信主动发消息 === */
 setInterval(async () => {
   try {
     const listed = await KV.list({ prefix: 'u:', limit: 200 });
@@ -649,7 +652,6 @@ const server = http.createServer(async (req, res) => {
     } catch (e) { return sendJson(res, { ok: false, error: e.message }, 400); }
   }
 
-  /* === 通用代理：不强行伪装浏览器 UA，原生透传标准 API 请求头 === */
   if (p === '/api/proxy' && req.method === 'POST') {
     try {
       const { url, method = 'POST', headers = {}, body } = JSON.parse(await readBody(req));
@@ -662,6 +664,12 @@ const server = http.createServer(async (req, res) => {
         if ((mUpper === 'GET' || mUpper === 'HEAD') && lk === 'content-type') return;
         if (v !== undefined && v !== null) cleanHdrs[k] = v;
       });
+      if (!Object.keys(cleanHdrs).some(k => k.toLowerCase() === 'user-agent')) {
+        cleanHdrs['User-Agent'] = CHROME_UA;
+      }
+      if (!Object.keys(cleanHdrs).some(k => k.toLowerCase() === 'accept')) {
+        cleanHdrs['Accept'] = 'application/json, text/event-stream, */*';
+      }
       const ac = new AbortController();
       req.on('close', () => { if (!res.writableEnded) ac.abort(); });
       const fetchOpts = {
@@ -935,7 +943,6 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, { ok: true, jobId });
       }
 
-      /* === 主剧情服务器后台代跑：标准请求头，不伪装浏览器 UA === */
       if (p === '/api/push/story_run') {
         const jobId = String(body.jobId || ('sj_' + Date.now())).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
         const jKey = `sj:${uid}:${jobId}`;
@@ -951,7 +958,11 @@ const server = http.createServer(async (req, res) => {
             const wantStream = !!payloadObj.stream;
             const isClaude = !!body.isClaude;
             if (isClaude) payloadObj = stripClaudeCacheControl(payloadObj);
-            const hdrs = { ...(body.headers || {}) };
+            const hdrs = {
+              'Accept': 'application/json, text/event-stream, */*',
+              'User-Agent': CHROME_UA,
+              ...(body.headers || {})
+            };
             let r = await fetch(String(body.url || ''), {
               method: 'POST',
               headers: hdrs,

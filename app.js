@@ -930,8 +930,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function openStatusCreamCard(sc){
     const fields=normalizeStatusFields(sc);if(!fields.length)return;
-    const box=$('creamCardBox');
-    box.innerHTML=`
+    const box=$('creamCardBox');    box.innerHTML=`
       <div class="cream-head">
         <div class="cream-av">${ic('summary',22)}</div>
         <div style="min-width:0;flex:1;"><div class="cream-name">当前状态档案</div><div class="cream-sub">自动识别世界书全部栏目 (${fields.length}项)</div></div>
@@ -1088,7 +1087,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     feedEl.querySelectorAll('.html-eye-btn').forEach(b=>b.onclick=()=>{const c=previewHtmlList[Number(b.dataset.pid)];if(c!==undefined)openHtmlPreview(c);});
     feedEl.querySelectorAll('.html-cp-btn').forEach(b=>b.onclick=()=>{const c=previewHtmlList[Number(b.dataset.pid)];if(c!==undefined)copyText(c);});
     feedEl.querySelectorAll('.s-eye').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)],c=extractFirstHtmlCode(m?.content);if(c)openHtmlPreview(c);});
-    feedEl.querySelectorAll('.s-copy').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)];if(m)copyText(m.content);});
+    feedEl.querySelectorAll('.s-copy').forEach(b=>b.onclick=()=>{
+      const m=getCurSess().messages[Number(b.dataset.idx)];
+      if(!m)return;
+      const curSw=m.swipes?.[m.swipeIdx||0];
+      const txt=(m.content&&m.content.trim())?m.content:(curSw?.error?`请求失败：${curSw.error}`:'');
+      copyText(txt);
+    });
     feedEl.querySelectorAll('.s-prev').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)];if(m&&m.swipes&&m.swipeIdx>0){m.swipeIdx--;m.content=m.swipes[m.swipeIdx].text;saveState(true);renderStory(true);}});
     feedEl.querySelectorAll('.s-next').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.idx)];if(m&&m.swipes&&m.swipeIdx<m.swipes.length-1){m.swipeIdx++;m.content=m.swipes[m.swipeIdx].text;saveState(true);renderStory(true);}});
     feedEl.querySelectorAll('.s-edit').forEach(b=>b.onclick=()=>{const idx=Number(b.dataset.idx),m=getCurSess().messages[idx];if(!m)return;openEditModal(`编辑 #${idx+1}`,m.content,nv=>{m.content=nv;if(m.swipes&&m.swipes[m.swipeIdx]){m.swipes[m.swipeIdx].text=nv;m.swipes[m.swipeIdx].interrupted=false;m.swipes[m.swipeIdx].error='';}saveState(true);renderStory(true);toast('已保存修改');},true);});
