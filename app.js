@@ -746,7 +746,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     throw new Error(err||'未拉取到模型列表，请检查地址和 Key');
   }
 
-  function convertToClaudePayload(payload,model,temp,topP,stream){
+  /* === 酒馆级多断点 Claude Prompt Caching（System + 历史对话双断点，确保每轮高命中） === */
+  function markClaudeCacheBp(msg){
+    if(!msg)return;
+    if(typeof msg.content==='string'){
+      if(msg.content.trim())msg.content=[{type:'text',text:msg.content,cache_control:{type:'ephemeral'}}];
+    }else if(Array.isArray(msg.content)&&msg.content.length){
+      const last=msg.content[msg.content.length-1];
+      msg.content[msg.content.length-1]={...last,cache_control:{type:'ephemeral'}};
+    }
+  }
+
+  function convertToClaudePayload(payload,model,temp,topP,stream,useCache=true){
     const sysParts=[],msgs=[];
     payload.forEach(m=>{
       if(m.role==='system'){sysParts.push(typeof m.content==='string'?m.content:msgPlainText(m));return;}
@@ -762,7 +773,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const safeTemp=Number.isFinite(Number(temp))?Math.min(1,Math.max(0,Number(temp))):1;
     const sysStr=sysParts.filter(Boolean).join('\n\n').trim();
     const out={model,max_tokens:8192,messages:msgs,temperature:safeTemp,stream:!!stream};
-    if(sysStr)out.system=sysStr;
+    if(sysStr){
+      out.system=useCache?[{type:'text',text:sysStr,cache_control:{type:'ephemeral'}}]:sysStr;
+    }
+    if(useCache){
+      if(msgs.length>=5)markClaudeCacheBp(msgs[msgs.length-4]);
+      if(msgs.length>=3)markClaudeCacheBp(msgs[msgs.length-2]);
+    }
     return out;
   }
 
@@ -775,10 +792,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       ?{'Content-Type':'application/json','x-api-key':S.api.key.trim(),'anthropic-version':'2023-06-01'}
       :{'Content-Type':'application/json','Authorization':`Bearer ${S.api.key.trim()}`};
     const built=buildMessages(sysPrompt,msgs,extra,getPhoneSess());
-    const bodyObj=isClaude
-      ?convertToClaudePayload(built,S.api.model,0.9,0.95,false)
+    let bodyObj=isClaude
+      ?convertToClaudePayload(built,S.api.model,0.9,0.95,false,true)
       :{model:S.api.model,messages:built};
     let r=await smartFetch(url,{method:'POST',headers,body:JSON.stringify(bodyObj)},isClaude);
+    if(isClaude&&r.status===400){
+      bodyObj=convertToClaudePayload(built,S.api.model,0.9,0.95,false,false);
+      r=await smartFetch(url,{method:'POST',headers,body:JSON.stringify(bodyObj)},true);
+    }
     if(isClaude&&(r.status===401||r.status===403||r.status===502)){
       r=await smartFetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${S.api.key.trim()}`,'anthropic-version':'2023-06-01'},body:JSON.stringify(bodyObj)},true);
     }
@@ -877,7 +898,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function showWxBanner(ct,text,isCall){if(!ct)return;bannerTarget={cid:ct.id,isCall:!!isCall};$('wxBannerIc').innerHTML=ic(isCall?'call':'chat',19);$('wxBannerTitle').textContent=isCall?`${ct.name.split(' ')[0]} 发来语音通话`:`${ct.name.split(' ')[0]} 发来微信`;$('wxBannerText').textContent=text;$('wxBanner').classList.add('show');clearTimeout(showWxBanner._t);showWxBanner._t=setTimeout(()=>$('wxBanner').classList.remove('show'),7000);}
   $('wxBanner').onclick=()=>{$('wxBanner').classList.remove('show');if(!bannerTarget)return;openPhoneOverlay();$('lockCover').classList.add('swiped');$('lockSec').classList.add('unlocked');openApp('wechat');setTimeout(()=>{const r=document.querySelector(`[data-cid="${bannerTarget.cid}"]`);if(r)r.click();},120);};
 
-  function parseFallbackPanelCards(text,activeStats){
+    function parseFallbackPanelCards(text,activeStats){
     const out=[],re=/▸\s*([^\n（(]+?)(?:[（(]([^）)\n]*)[）)])?\s*\n([\s\S]*?)(?=\n▸|\n```|\n={4,}|$)/g;let m;
     while((m=re.exec(text))!==null){
       const nm=m[1].trim(),role=(m[2]||'').trim(),blk=m[3],stats={};
@@ -930,7 +951,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function openStatusCreamCard(sc){
     const fields=normalizeStatusFields(sc);if(!fields.length)return;
-    const box=$('creamCardBox');    box.innerHTML=`
+    const box=$('creamCardBox');
+    box.innerHTML=`
       <div class="cream-head">
         <div class="cream-av">${ic('summary',22)}</div>
         <div style="min-width:0;flex:1;"><div class="cream-name">当前状态档案</div><div class="cream-sub">自动识别世界书全部栏目 (${fields.length}项)</div></div>
@@ -1142,7 +1164,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function buildStoryBodyObj(isClaude,payload,model,cfg,streamFlag,cleanMode){
-    if(isClaude)return convertToClaudePayload(payload,model,cfg.temp,cfg.topP,streamFlag);
+    if(isClaude)return convertToClaudePayload(payload,model,cfg.temp,cfg.topP,streamFlag,!cleanMode);
     const msgs=sanitizeOpenAiPayload(payload,!!cleanMode);
     const body={model,messages:msgs,stream:!!streamFlag};
     const isReasoning=/^(?:o[134]|gpt-5)/i.test(model)||/reasoner/i.test(model);
@@ -1238,8 +1260,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     const phoneProto=isPh?`【手机联动协议】：若剧情中角色给用户发微信或打电话，在末尾附加：\n发微信：<phone_msg from="角色名">消息</phone_msg>\n打电话：<phone_call from="角色名">开场台词</phone_call>`:'';
     const mcpProto=window.StoryExtra?window.StoryExtra.buildMcpPrompt(sess):'';
 
-    const fullSys=[sess.sysPrompt,metaProto,phoneProto,mcpProto,cBlk,lmBlock,locBlock,savedMem,pMem].filter(Boolean).join('\n\n');
-    const payload=buildMessages(fullSys,hist,'',sess);
+    /* === 酒馆级缓存分离：静态设定/世界书留 System 稳命缓存，动态数值/定位/手机同步贴在最后一轮输入 === */
+    const staticSys=[sess.sysPrompt,metaProto,phoneProto,mcpProto,cBlk,lmBlock].filter(Boolean).join('\n\n');
+    const dynamicTail=[locBlock,savedMem,pMem].filter(Boolean).join('\n\n').trim();
+    const payload=buildMessages(staticSys,hist,'',sess);
+    if(dynamicTail&&payload.length){
+      const lastM=payload[payload.length-1];
+      if(lastM&&lastM.role==='user'){
+        if(typeof lastM.content==='string')lastM.content=`${dynamicTail}\n\n${lastM.content}`;
+        else if(Array.isArray(lastM.content))lastM.content=[{type:'text',text:dynamicTail},...lastM.content];
+      }else{
+        payload.push({role:'user',content:dynamicTail});
+      }
+    }
 
     if(S.activeSessionId===sid){
       renderStory(isMiddle);

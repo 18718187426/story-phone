@@ -38,6 +38,23 @@
     const cfg=loadCfg();
     let swReg=null,syncTimer=null,lastSig='',pulling=false,activeRunJobId='';
 
+    /* === 实时向服务器同步当前是否处于软件前台（用于源头屏蔽前台系统推送弹窗） === */
+    function reportPresence(active){
+      const body=JSON.stringify({uid:auth.uid,token:auth.token,active:!!active});
+      try{
+        if(!active&&navigator.sendBeacon){
+          navigator.sendBeacon('/api/push/presence',new Blob([body],{type:'application/json'}));
+          return;
+        }
+      }catch(_){}
+      fetch('/api/push/presence',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body,
+        keepalive:true
+      }).catch(()=>{});
+    }
+
     async function ensureSW(){
       if(!('serviceWorker' in navigator))return null;
       if(swReg)return swReg;
@@ -235,6 +252,7 @@
           sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(vd.publicKey)});
         }
         cfg.enabled=true;saveCfg(cfg);
+        reportPresence(document.visibilityState==='visible');
         const sr=await fetch('/api/push/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(buildSyncPayload(sub.toJSON()))});
         const sd=await sr.json();
         if(!sd.ok)throw new Error(sd.error||'同步失败');
@@ -269,7 +287,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <div>
               <b style="color:${cfg.enabled?'#389e0d':'var(--gold)'};">${cfg.enabled?'服务器推送运行中（全存档共用）':'服务器推送未开启'}</b>
-              <div style="font-size:11px;color:var(--sub);margin-top:2px;">仅在切后台/锁屏时弹通知；正在看本软件时静默同步不弹窗</div>
+              <div style="font-size:11px;color:var(--sub);margin-top:2px;">仅在切后台/锁屏时弹通知；正在看本软件时源头静默不弹窗</div>
             </div>
             <span class="sess-badge ${cfg.enabled?'ph':'cur'}">${cfg.enabled?'已开启':'未开启'}</span>
           </div>
@@ -385,6 +403,7 @@
       isStoryCloudEnabled:()=>!!cfg.storyCloud,
       syncToCloud,
       async sendWechatCloud({cid,fromName,messages,api,isVoice,voiceLang}){
+        if(document.visibilityState==='visible')reportPresence(true);
         const jobId='wx_'+Date.now()+'_'+Math.floor(Math.random()*999);
         const r=await fetch('/api/push/wechat_reply',{
           method:'POST',
@@ -418,6 +437,7 @@
         throw new Error('服务器回复超时');
       },
       async runStoryCloud({url,headers,bodyObj,isClaude,sessionTitle,signal,sid,aiIdx,prefixText,onChunk}){
+        if(document.visibilityState==='visible')reportPresence(true);
         const jobId='sj_'+Date.now()+'_'+Math.floor(Math.random()*999);
         const submitBody={...bodyObj};
         const wantStream=!!submitBody.stream;
@@ -520,6 +540,7 @@
       },
       async notifyNow(title,body,cid){
         if(!cfg.enabled)return;
+        if(document.visibilityState==='visible')return;
         const reg=await ensureSW();
         const sub=reg&&reg.pushManager?await reg.pushManager.getSubscription():null;
         const r=await fetch('/api/push/notify',{
@@ -574,10 +595,24 @@
         else if(e.data&&e.data.type==='PUSH_OPEN_WECHAT')pullCloudMessages(e.data.cid||'');
       });
     }
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pullCloudMessages('');});
-    window.addEventListener('focus',()=>pullCloudMessages(''));
+    document.addEventListener('visibilitychange',()=>{
+      const vis=document.visibilityState==='visible';
+      reportPresence(vis);
+      if(vis)pullCloudMessages('');
+    });
+    window.addEventListener('focus',()=>{reportPresence(true);pullCloudMessages('');});
+    window.addEventListener('pagehide',()=>reportPresence(false));
+    window.addEventListener('beforeunload',()=>reportPresence(false));
+
+    setInterval(()=>{
+      if(document.visibilityState==='visible'){
+        reportPresence(true);
+        if(cfg.enabled)pullCloudMessages('');
+      }
+    },18000);
 
     await ensureSW();
+    if(document.visibilityState==='visible')reportPresence(true);
     const openCid=new URLSearchParams(location.search).get('openWechat')||'';
     if(openCid){try{history.replaceState(null,'','/');}catch(_){}}
     pullCloudMessages(openCid);

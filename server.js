@@ -63,6 +63,18 @@ const KV = {
   }
 };
 
+/* === 实时在线前台状态表：用户在当前软件页面时，服务器源头不发系统推送 === */
+const userPresence = new Map();
+function setUserPresence(uid, active) {
+  if (!uid) return;
+  userPresence.set(uid, { active: !!active, ts: Date.now() });
+}
+function isUserForeground(uid) {
+  const p = userPresence.get(uid);
+  if (!p || !p.active) return false;
+  return (Date.now() - p.ts) < 40000;
+}
+
 const enc = new TextEncoder();
 function concatBytes(...arrs) {
   const len = arrs.reduce((s, a) => s + a.length, 0);
@@ -255,7 +267,12 @@ function toClaudeSimplePayload(messages, model, temp) {
     temperature: Math.min(1, Math.max(0, Number(temp) || 0.9))
   };
   const sysStr = sysParts.filter(Boolean).join('\n\n').trim();
-  if (sysStr) body.system = sysStr;
+  if (sysStr) body.system = [{ type: 'text', text: sysStr, cache_control: { type: 'ephemeral' } }];
+  if (chat.length >= 3) {
+    const bp = chat[chat.length - 2];
+    if (typeof bp.content === 'string') bp.content = [{ type: 'text', text: bp.content, cache_control: { type: 'ephemeral' } }];
+    else if (Array.isArray(bp.content) && bp.content.length) bp.content[bp.content.length - 1] = { ...bp.content[bp.content.length - 1], cache_control: { type: 'ephemeral' } };
+  }
   return body;
 }
 
@@ -273,11 +290,15 @@ async function callSimpleLLM(apiCfg, messages, temp = 0.9) {
   const headers = isClaude
     ? { ...baseHdrs, 'x-api-key': apiCfg.key.trim(), 'anthropic-version': '2023-06-01' }
     : { ...baseHdrs, 'Authorization': `Bearer ${apiCfg.key.trim()}` };
-  const payload = isClaude
+  let payload = isClaude
     ? toClaudeSimplePayload(messages, apiCfg.model, temp)
     : { model: apiCfg.model || 'deepseek-chat', messages, temperature: temp };
 
   let res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+  if (isClaude && res.status === 400) {
+    payload = stripClaudeCacheControl(payload);
+    res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+  }
   if (isClaude && (res.status === 401 || res.status === 403)) {
     res = await fetch(url, {
       method: 'POST',
@@ -368,11 +389,14 @@ async function generateAndPushForUser(uid, cfg) {
   ct.recentMsgs = Array.isArray(ct.recentMsgs) ? ct.recentMsgs : [];
   list.forEach(tx => ct.recentMsgs.push({ role: 'assistant', content: tx }));
 
-  const pushRes = await sendWebPush(cfg.subscription, {
-    title: ct.name,
-    body: list.join(' '),
-    cid: ct.id
-  });
+  let pushRes = { ok: true, expired: false };
+  if (!isUserForeground(uid)) {
+    pushRes = await sendWebPush(cfg.subscription, {
+      title: ct.name,
+      body: list.join(' '),
+      cid: ct.id
+    });
+  }
 
   cfg.lastPushTs = Date.now();
   if (pushRes.expired) cfg.enabled = false;
@@ -436,7 +460,7 @@ async function runSingleCalJob(uid, jobSnapshot) {
       await KV.put(gKey, JSON.stringify(ready.slice(0, 30)));
 
       const cfg = await KV.get('u:' + uid, 'json');
-      if (cfg?.subscription && cfg?.enabled !== false) {
+      if (cfg?.subscription && cfg?.enabled !== false && !isUserForeground(uid)) {
         await sendWebPush(cfg.subscription, {
           title: `${job.evTitle} · ${job.charName}的惊喜`,
           body: `${job.charName}为你准备了「${job.evTitle}」专属 3D 惊喜，点击查收！`,
@@ -447,7 +471,7 @@ async function runSingleCalJob(uid, jobSnapshot) {
     } else if (!job.html && (job.retryCount || 0) >= 3 && nowAfter >= unlockAt) {
       await patchCalJob(uid, job.id, { notified: true, running: false });
       const cfg = await KV.get('u:' + uid, 'json');
-      if (cfg?.subscription && cfg?.enabled !== false) {
+      if (cfg?.subscription && cfg?.enabled !== false && !isUserForeground(uid)) {
         await sendWebPush(cfg.subscription, {
           title: `${job.evTitle} · 惊喜生成失败`,
           body: `后台重试失败：${String(job.error || '请检查日历API配置').slice(0, 60)}`,
@@ -498,7 +522,7 @@ async function processUserEvents(uid, cfg) {
       const results = (await KV.get(resKey, 'json')) || [];
       results.unshift({ id: ev.id, appId: ev.appId || '', title: ev.title || '特别惊喜', text, imgUrl: '', ts: Date.now() });
       await KV.put(resKey, JSON.stringify(results.slice(0, 30)));
-      if (cfg?.subscription && cfg?.enabled !== false) {
+      if (cfg?.subscription && cfg?.enabled !== false && !isUserForeground(uid)) {
         await sendWebPush(cfg.subscription, {
           title: ev.title || '特别惊喜提醒',
           body: text.slice(0, 90),
@@ -720,6 +744,11 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, { ok: false, error: '设备令牌校验失败' }, 403);
       }
 
+      if (p === '/api/push/presence') {
+        setUserPresence(uid, !!body.active);
+        return sendJson(res, { ok: true });
+      }
+
       if (p === '/api/push/sync') {
         const prevContacts = Array.isArray(exist?.contacts) ? exist.contacts : [];
         const nextContacts = (Array.isArray(body.contacts) ? body.contacts.slice(0, 20) : []).map(nc => {
@@ -782,6 +811,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/push/notify') {
         const sub = body.subscription || exist?.subscription;
         if (!sub) return sendJson(res, { ok: false, error: '尚未开启云端推送' }, 400);
+        if (isUserForeground(uid)) return sendJson(res, { ok: true, skippedForeground: true });
         const r = await sendWebPush(sub, {
           title: String(body.title || '联动手机提醒').slice(0, 50),
           body: String(body.body || '').slice(0, 160),
@@ -928,7 +958,7 @@ const server = http.createServer(async (req, res) => {
             queue.push(...msgObjs);
             await KV.put(qKey, JSON.stringify(queue.slice(-80)));
             await KV.put(jKey, JSON.stringify({ status: 'done', messages: msgObjs, mcpCalls, ts: Date.now() }), { expirationTtl: 1800 });
-            if (exist?.subscription && exist?.enabled !== false) {
+            if (exist?.subscription && exist?.enabled !== false && !isUserForeground(uid)) {
               await sendWebPush(exist.subscription, {
                 title: String(body.fromName || '微信新消息'),
                 body: list.join(' '),
@@ -943,6 +973,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, { ok: true, jobId });
       }
 
+      /* === 主剧情服务器后台代跑：保留 Claude 缓存断点，仅 400 降级 === */
       if (p === '/api/push/story_run') {
         const jobId = String(body.jobId || ('sj_' + Date.now())).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
         const jKey = `sj:${uid}:${jobId}`;
@@ -957,7 +988,6 @@ const server = http.createServer(async (req, res) => {
             let payloadObj = body.bodyObj || {};
             const wantStream = !!payloadObj.stream;
             const isClaude = !!body.isClaude;
-            if (isClaude) payloadObj = stripClaudeCacheControl(payloadObj);
             const hdrs = {
               'Accept': 'application/json, text/event-stream, */*',
               'User-Agent': CHROME_UA,
@@ -969,6 +999,15 @@ const server = http.createServer(async (req, res) => {
               signal: ctrl.signal,
               body: JSON.stringify(payloadObj)
             });
+            if (isClaude && r.status === 400) {
+              payloadObj = stripClaudeCacheControl(payloadObj);
+              r = await fetch(String(body.url || ''), {
+                method: 'POST',
+                headers: hdrs,
+                signal: ctrl.signal,
+                body: JSON.stringify(payloadObj)
+              });
+            }
             if (isClaude && (r.status === 401 || r.status === 403) && hdrs['x-api-key']) {
               const altHdrs = { ...hdrs, 'Authorization': `Bearer ${hdrs['x-api-key']}` };
               delete altHdrs['x-api-key'];
@@ -1049,7 +1088,7 @@ const server = http.createServer(async (req, res) => {
             if (!text.trim()) throw new Error('模型返回为空（可能触发内容风控、余额不足或上游超时）');
             await KV.put(jKey, JSON.stringify({ status: 'done', text, ts: Date.now() }), { expirationTtl: 3600 });
 
-            if (exist?.subscription && exist?.enabled !== false) {
+            if (exist?.subscription && exist?.enabled !== false && !isUserForeground(uid)) {
               const pm = text.match(/<phone_msg\s+from=["']([^"']+)["']>([\s\S]*?)<\/phone_msg>/i);
               if (pm) {
                 await sendWebPush(exist.subscription, {
