@@ -63,7 +63,6 @@ const KV = {
   }
 };
 
-/* === 实时在线前台状态表：用户在当前软件页面时，服务器源头不发系统推送 === */
 const userPresence = new Map();
 function setUserPresence(uid, active) {
   if (!uid) return;
@@ -214,7 +213,7 @@ function buildApiUrl(base, p) {
   return b + pp;
 }
 
-function stripClaudeCacheControl(obj) {
+function stripAllCacheControl(obj) {
   if (!obj || typeof obj !== 'object') return obj;
   const copy = JSON.parse(JSON.stringify(obj));
   if (Array.isArray(copy.system)) {
@@ -224,6 +223,9 @@ function stripClaudeCacheControl(obj) {
     copy.messages.forEach(m => {
       if (Array.isArray(m.content)) {
         m.content.forEach(p => { if (p && typeof p === 'object') delete p.cache_control; });
+        if (m.content.length === 1 && m.content[0]?.type === 'text') {
+          m.content = String(m.content[0].text || '');
+        }
       }
     });
   }
@@ -296,7 +298,7 @@ async function callSimpleLLM(apiCfg, messages, temp = 0.9) {
 
   let res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
   if (isClaude && res.status === 400) {
-    payload = stripClaudeCacheControl(payload);
+    payload = stripAllCacheControl(payload);
     res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
   }
   if (isClaude && (res.status === 401 || res.status === 403)) {
@@ -973,7 +975,6 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, { ok: true, jobId });
       }
 
-      /* === 主剧情服务器后台代跑：保留 Claude 缓存断点，仅 400 降级 === */
       if (p === '/api/push/story_run') {
         const jobId = String(body.jobId || ('sj_' + Date.now())).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
         const jKey = `sj:${uid}:${jobId}`;
@@ -999,8 +1000,8 @@ const server = http.createServer(async (req, res) => {
               signal: ctrl.signal,
               body: JSON.stringify(payloadObj)
             });
-            if (isClaude && r.status === 400) {
-              payloadObj = stripClaudeCacheControl(payloadObj);
+            if (r.status === 400) {
+              payloadObj = stripAllCacheControl(payloadObj);
               r = await fetch(String(body.url || ''), {
                 method: 'POST',
                 headers: hdrs,
@@ -1155,7 +1156,7 @@ const server = http.createServer(async (req, res) => {
     if (!fs.existsSync(htmlPath)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('index.html not found'); return; }
     let html = fs.readFileSync(htmlPath, 'utf8');
     html = html.includes('</head>') ? html.replace('</head>', CLOUD_INJECT + '\n</head>') : (CLOUD_INJECT + html);
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache, no-store, must-revalidate' });
     res.end(html);
     return;
   }
@@ -1163,7 +1164,11 @@ const server = http.createServer(async (req, res) => {
   const fullPath = path.join(__dirname, path.normalize(p).replace(/^(\.\.[\/\\])+/, ''));
   if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
     const ext = path.extname(fullPath).toLowerCase();
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+    const hdr = { 'Content-Type': MIME[ext] || 'application/octet-stream' };
+    if (ext === '.js' || ext === '.css' || ext === '.html') {
+      hdr['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+    }
+    res.writeHead(200, hdr);
     fs.createReadStream(fullPath).pipe(res);
   } else {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });

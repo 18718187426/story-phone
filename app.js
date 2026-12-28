@@ -635,16 +635,23 @@ document.addEventListener('DOMContentLoaded', async () => {
   syncQuickModelBar();
   $('quickModelSel').onchange=e=>{const sess=getCurSess(),prov=getSessStoryProv(sess);sess.storyModel=e.target.value;if(prov)prov.model=e.target.value;saveState(true);toast('当前模型：'+sess.storyModel);};
 
-  function formatCardWithMemories(card){
+  function formatCardBase(card){
     if(!card)return '';const p=[`【角色卡 · ${card.name}】`];
     if(card.description)p.push(`【设定】：\n${card.description}`);
     if(card.personality)p.push(`【性格】：\n${card.personality}`);
     if(card.scenario)p.push(`【背景】：\n${card.scenario}`);
     if(card.system_prompt)p.push(`【指令】：\n${card.system_prompt}`);
     if(card.mes_example)p.push(`【示例】：\n${card.mes_example}`);
-    const ms=(card.memories||[]).filter(m=>m.enabled!==false&&m.text&&m.text.trim());
-    if(ms.length)p.push(`【${card.name} 与用户的长期记忆】：\n`+ms.map((m,i)=>`${i+1}. ${m.text.trim()}`).join('\n'));
     return p.join('\n\n');
+  }
+  function formatCardMemories(card){
+    if(!card)return '';
+    const ms=(card.memories||[]).filter(m=>m.enabled!==false&&m.text&&m.text.trim());
+    return ms.length?(`【${card.name} 与用户的长期记忆】：\n`+ms.map((m,i)=>`${i+1}. ${m.text.trim()}`).join('\n')):'';
+  }
+  function formatCardWithMemories(card){
+    if(!card)return '';
+    return [formatCardBase(card),formatCardMemories(card)].filter(Boolean).join('\n\n');
   }
   const getContactCardPrompt=ct=>{if(!ct)return '';if(ct.cardId){const k=S.cards.find(x=>x.id===ct.cardId);if(k)return formatCardWithMemories(k);}const k2=findCardByName(ct.name);if(k2)return formatCardWithMemories(k2);return ct.prompt||'';};
 
@@ -693,7 +700,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const hay=((msgs||[]).slice(-dp).map(msgPlainText).join('\n')+'\n'+locTxt+'\n'+(extra||'')+'\n'+sysPrompt).toLowerCase();
     const out=[];
     wbs.forEach(bk=>{(bk.entries||[]).forEach(e=>{if(e.disable||!e.content.trim())return;if(!det&&e.useProbability&&e.probability<100&&Math.random()*100>e.probability)return;if(e.constant){out.push(e);return;}if((e.key||[]).some(k=>k&&hay.includes(k.toLowerCase())))out.push(e);});});
-    out.sort((a,b)=>(Number(b.order)||0)-(Number(a.order)||0));return out;
+    out.sort((a,b)=>(Number(b.order)||0)-(Number(a.order)||0)||String(a.id||'').localeCompare(String(b.id||'')));return out;
   }
   function buildMessages(sysPrompt,msgs,extra,sess){
     const m=getMatchedWb(sess||getCurSess(),sysPrompt,msgs,extra,false);
@@ -746,14 +753,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     throw new Error(err||'未拉取到模型列表，请检查地址和 Key');
   }
 
-  /* === 酒馆级多断点 Claude Prompt Caching（System + 历史对话双断点，确保每轮高命中） === */
-  function markClaudeCacheBp(msg){
+  /* === 酒馆级多断点 Prompt Caching：同时支持 Claude 原生 & OpenAI 兼容跑 Claude === */
+  function markCacheBp(msg){
     if(!msg)return;
     if(typeof msg.content==='string'){
       if(msg.content.trim())msg.content=[{type:'text',text:msg.content,cache_control:{type:'ephemeral'}}];
     }else if(Array.isArray(msg.content)&&msg.content.length){
-      const last=msg.content[msg.content.length-1];
-      msg.content[msg.content.length-1]={...last,cache_control:{type:'ephemeral'}};
+      const cp=msg.content.slice();
+      cp[cp.length-1]={...cp[cp.length-1],cache_control:{type:'ephemeral'}};
+      msg.content=cp;
     }
   }
 
@@ -777,9 +785,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       out.system=useCache?[{type:'text',text:sysStr,cache_control:{type:'ephemeral'}}]:sysStr;
     }
     if(useCache){
-      if(msgs.length>=5)markClaudeCacheBp(msgs[msgs.length-4]);
-      if(msgs.length>=3)markClaudeCacheBp(msgs[msgs.length-2]);
+      if(msgs.length>=5)markCacheBp(msgs[msgs.length-4]);
+      if(msgs.length>=3)markCacheBp(msgs[msgs.length-2]);
     }
+    return out;
+  }
+
+  function applyOpenAiClaudeCache(msgs){
+    const out=msgs.map(m=>({...m}));
+    if(out.length&&out[0].role==='system')markCacheBp(out[0]);
+    const chatIdxs=[];
+    out.forEach((m,i)=>{if(m.role!=='system')chatIdxs.push(i);});
+    if(chatIdxs.length>=5)markCacheBp(out[chatIdxs[chatIdxs.length-4]]);
+    if(chatIdxs.length>=3)markCacheBp(out[chatIdxs[chatIdxs.length-2]]);
     return out;
   }
 
@@ -898,7 +916,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function showWxBanner(ct,text,isCall){if(!ct)return;bannerTarget={cid:ct.id,isCall:!!isCall};$('wxBannerIc').innerHTML=ic(isCall?'call':'chat',19);$('wxBannerTitle').textContent=isCall?`${ct.name.split(' ')[0]} 发来语音通话`:`${ct.name.split(' ')[0]} 发来微信`;$('wxBannerText').textContent=text;$('wxBanner').classList.add('show');clearTimeout(showWxBanner._t);showWxBanner._t=setTimeout(()=>$('wxBanner').classList.remove('show'),7000);}
   $('wxBanner').onclick=()=>{$('wxBanner').classList.remove('show');if(!bannerTarget)return;openPhoneOverlay();$('lockCover').classList.add('swiped');$('lockSec').classList.add('unlocked');openApp('wechat');setTimeout(()=>{const r=document.querySelector(`[data-cid="${bannerTarget.cid}"]`);if(r)r.click();},120);};
 
-    function parseFallbackPanelCards(text,activeStats){
+  function parseFallbackPanelCards(text,activeStats){
     const out=[],re=/▸\s*([^\n（(]+?)(?:[（(]([^）)\n]*)[）)])?\s*\n([\s\S]*?)(?=\n▸|\n```|\n={4,}|$)/g;let m;
     while((m=re.exec(text))!==null){
       const nm=m[1].trim(),role=(m[2]||'').trim(),blk=m[3],stats={};
@@ -1165,7 +1183,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function buildStoryBodyObj(isClaude,payload,model,cfg,streamFlag,cleanMode){
     if(isClaude)return convertToClaudePayload(payload,model,cfg.temp,cfg.topP,streamFlag,!cleanMode);
-    const msgs=sanitizeOpenAiPayload(payload,!!cleanMode);
+    let msgs=sanitizeOpenAiPayload(payload,!!cleanMode);
+    if(!cleanMode&&/claude|anthropic/i.test(model))msgs=applyOpenAiClaudeCache(msgs);
     const body={model,messages:msgs,stream:!!streamFlag};
     const isReasoning=/^(?:o[134]|gpt-5)/i.test(model)||/reasoner/i.test(model);
     const noTopP=/claude|anthropic|gemini/i.test(model)||isReasoning||cleanMode;
@@ -1243,7 +1262,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       hist.push({role:'assistant',content:prefixText});
       hist.push({role:'user',content:'（系统提示：上一段生成因网络中断停在了半截。请紧接着上面最后一句话自然无缝续写完剩下的剧情，不要重复前文已写内容，并在最末尾正常附带隐藏标签。）'});
     }
-    const triggeredCards=getMatchedCards(sess,hist,''),cBlk=triggeredCards.map(formatCardWithMemories).join('\n\n---\n\n');
+
+    const triggeredCards=getMatchedCards(sess,hist,'');
     const isPh=sess.id===S.phoneLinkedSessionId,pMem=isPh?collectPhoneMem(sess):'';
     const lmList=(sess.longMemories||[]).filter(m=>m.enabled!==false&&m.text&&m.text.trim());
     const lmBlock=lmList.length?`【当前窗口长期剧情记忆】：\n`+lmList.map((m,i)=>`${i+1}. ${m.text.trim()}`).join('\n'):'';
@@ -1260,10 +1280,27 @@ document.addEventListener('DOMContentLoaded', async () => {
     const phoneProto=isPh?`【手机联动协议】：若剧情中角色给用户发微信或打电话，在末尾附加：\n发微信：<phone_msg from="角色名">消息</phone_msg>\n打电话：<phone_call from="角色名">开场台词</phone_call>`:'';
     const mcpProto=window.StoryExtra?window.StoryExtra.buildMcpPrompt(sess):'';
 
-    /* === 酒馆级缓存分离：静态设定/世界书留 System 稳命缓存，动态数值/定位/手机同步贴在最后一轮输入 === */
-    const staticSys=[sess.sysPrompt,metaProto,phoneProto,mcpProto,cBlk,lmBlock].filter(Boolean).join('\n\n');
-    const dynamicTail=[locBlock,savedMem,pMem].filter(Boolean).join('\n\n').trim();
-    const payload=buildMessages(staticSys,hist,'',sess);
+    /* === 酒馆级冻结前缀缓存：静态常驻区 100% 不变放 System；所有动态/关键词/记忆/数值全放最后一轮输入 === */
+    const constCards=triggeredCards.filter(k=>k.triggerMode==='constant');
+    const dynCards=triggeredCards.filter(k=>k.triggerMode!=='constant');
+    const constCardBaseBlk=constCards.map(formatCardBase).filter(Boolean).join('\n\n---\n\n');
+    const dynCardBlk=[
+      ...constCards.map(formatCardMemories),
+      ...dynCards.map(formatCardWithMemories)
+    ].filter(Boolean).join('\n\n---\n\n');
+
+    const matchedWb=getMatchedWb(sess,[sess.sysPrompt,constCardBaseBlk].filter(Boolean).join('\n'),hist,'',false);
+    const isDepthWb=e=>e.position===4||String(e.position).startsWith('at_depth');
+    const constWbBef=matchedWb.filter(e=>e.constant&&!isDepthWb(e)&&(e.position===0||e.position===2||e.position==='before_char')).map(e=>`[${e.comment}]\n${e.content}`);
+    const constWbAft=matchedWb.filter(e=>e.constant&&!isDepthWb(e)&&!(e.position===0||e.position===2||e.position==='before_char')).map(e=>`[${e.comment}]\n${e.content}`);
+    const dynWbBlk=matchedWb.filter(e=>!e.constant||isDepthWb(e)).map(e=>`[${e.comment}]\n${e.content}`).join('\n\n');
+
+    const frozenSys=[...constWbBef,sess.sysPrompt,metaProto,phoneProto,mcpProto,constCardBaseBlk,...constWbAft].filter(Boolean).join('\n\n').trim();
+    const dynamicTail=[dynWbBlk,dynCardBlk,lmBlock,locBlock,savedMem,pMem].filter(Boolean).join('\n\n').trim();
+
+    const apiHist=toApiMsgs(hist.filter(x=>x.role==='user'||x.role==='assistant'));
+    if(!apiHist.length)apiHist.push({role:'user',content:'继续'});
+    const payload=frozenSys?[{role:'system',content:frozenSys},...apiHist]:apiHist;
     if(dynamicTail&&payload.length){
       const lastM=payload[payload.length-1];
       if(lastM&&lastM.role==='user'){
