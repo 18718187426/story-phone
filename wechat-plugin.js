@@ -31,7 +31,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
       label:'中文',mm:'Chinese',bcp:'zh-CN',
       sample:'喂，听得见吗？',
       rule:'必须全程只用自然中文普通话口语说话。严禁出现任何旁白、环境描写、动作神态描写、拟声词（严禁出现轻笑、大笑、叹气、括号内说明等任何内容），不要加引号。',
-      turnSuffix:'（系统最高指令：直接用自然中文口语回复，严禁任何旁白、括号内容、引号以及轻笑/叹气等动作提示词！）'
+      turnSuffix:'（系统最高指令：直接用自然中文口语回复，语气平稳连贯如真人说话，严禁任何旁白、括号内容、引号以及轻笑/叹气等动作提示词！）'
     },
     yue:{
       label:'粤语',mm:'Chinese,Yue',bcp:'zh-HK',
@@ -54,8 +54,21 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
   };
   const getLangMeta=code=>LANG_META[code]||LANG_META.zh;
 
+  const VALID_EMOS=new Set(['neutral','happy','sad','angry','fearful','disgusted','surprised']);
+  const VOICE_EMO_RULE='【语音语调稳定指令】：请在整条回复最开头附带一个情绪标签 <emo>情绪</emo>（仅限 neutral、happy、sad、angry、surprised 之一，日常聊天请用 neutral），系统会自动隐藏此标签并用它稳定语音基调；整条语音保持统一、自然、连贯的真人日常说话语气，不要情绪忽高忽低，少用感叹号和省略号。';
+
+  function extractEmoTag(raw){
+    let emo='neutral';
+    const text=String(raw||'').replace(/<emo>\s*([a-zA-Z]+)\s*<\/emo>/gi,(_,e)=>{
+      const k=String(e||'').trim().toLowerCase();
+      if(VALID_EMOS.has(k))emo=k;
+      return '';
+    }).replace(/<emo>[\s\S]*?(?:<\/emo>|$)/gi,'').trim();
+    return{emo,text};
+  }
+
   const ACTION_PAREN_RE=/[（(]\s*(?:轻笑|低笑|大笑|微笑|笑|嗤笑|冷笑|叹气|叹了口气|轻叹|沉默|停顿|挑眉|点头|摇头|哼|轻哼|咳嗽|喘息|chuckle|laughs|sighs|gasps|humming|coughs|snorts|pant|groan|yawns|whistles|clears-throat|em)\s*[）)]/gi;
-  const cleanNarration=t=>String(t||'').replace(/<sticker>[\s\S]*?(?:<\/sticker>|$)/gi,'').replace(ACTION_PAREN_RE,'').replace(/\*[^*]*\*/g,'').replace(/\[[^\]]*\]/g,'').replace(/[「」『』]/g,'').replace(/\s+/g,' ').trim();
+  const cleanNarration=t=>String(t||'').replace(/<emo>[\s\S]*?(?:<\/emo>|$)/gi,'').replace(/<sticker>[\s\S]*?(?:<\/sticker>|$)/gi,'').replace(ACTION_PAREN_RE,'').replace(/\*[^*]*\*/g,'').replace(/\[[^\]]*\]/g,'').replace(/[「」『』]/g,'').replace(/\s+/g,' ').trim();
   const stripParen=t=>cleanNarration(t).replace(/（[\s\S]*?）/g,'').replace(/\([\s\S]*?\)/g,'').replace(/\s+/g,' ').trim();
 
   function splitVoiceText(raw){
@@ -72,6 +85,16 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
       const noCjk=s.replace(/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]+/g,' ').replace(/\s+/g,' ').trim();
       if(noCjk)s=noCjk;
     }
+    // 标点柔化：防止 MiniMax 遇到感叹号/省略号/波浪号时突然亢奋或突然低落
+    s=s
+      .replace(/[！!]{2,}/g,'。')
+      .replace(/[！!]/g,'，')
+      .replace(/[？?]{2,}/g,'？')
+      .replace(/…+|\.{2,}|。{2,}/g,'，')
+      .replace(/[~～]+/g,'')
+      .replace(/，+/g,'，')
+      .replace(/^，+|，+$/g,'')
+      .trim();
     return s;
   }
 
@@ -164,12 +187,13 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
     }
 
     function cleanWxTextSafe(t){
-      const stripped=String(t||'').replace(/<sticker>[\s\S]*?(?:<\/sticker>|$)/gi,'');
+      const stripped=String(t||'').replace(/<emo>[\s\S]*?(?:<\/emo>|$)/gi,'').replace(/<sticker>[\s\S]*?(?:<\/sticker>|$)/gi,'');
       return B.cleanWxText(stripped);
     }
 
     function parseWxReplyParts(raw,isVoice){
-      const normalized=String(raw||'').replace(/<sticker>([\s\S]*?)<\/sticker>/gi,' ||| <sticker>$1</sticker> ||| ');
+      const {emo:globalEmo,text:noEmoRaw}=extractEmoTag(raw);
+      const normalized=String(noEmoRaw||'').replace(/<sticker>([\s\S]*?)<\/sticker>/gi,' ||| <sticker>$1</sticker> ||| ');
       const chunks=normalized.split('|||');
       const out=[];
       for(const ch of chunks){
@@ -189,11 +213,11 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         }
         const cleanChunk=trimmed.replace(/<sticker>[\s\S]*?(?:<\/sticker>|$)/gi,'').trim();
         const tx=isVoice?cleanNarration(cleanChunk):cleanWxTextSafe(cleanChunk);
-        if(tx)out.push({isSticker:false,text:tx});
+        if(tx)out.push({isSticker:false,text:tx,voiceEmo:globalEmo});
       }
       if(!out.length){
-        const fallback=isVoice?cleanNarration(raw):cleanWxTextSafe(raw);
-        if(fallback)out.push({isSticker:false,text:fallback});
+        const fallback=isVoice?cleanNarration(noEmoRaw):cleanWxTextSafe(noEmoRaw);
+        if(fallback)out.push({isSticker:false,text:fallback,voiceEmo:globalEmo});
       }
       return out;
     }
@@ -346,34 +370,46 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
       try{await ttsPlayer.play();}catch(_){if(onE)onE();toast('请点击重播按钮手动收听');}
     }
 
-    async function speakVoice(full,vid,onS,onE,diag,langOverride){
+    async function speakVoice(full,vid,onS,onE,diag,langOverride,emotionOverride){
       stopTts();
       const S=App.getState();
       const langCode=langOverride||'zh',lm=getLangMeta(langCode);
+      const emo=VALID_EMOS.has(String(emotionOverride||'').toLowerCase())?String(emotionOverride).toLowerCase():'neutral';
       const spoken=cleanForTts(full,langCode);
       if(!spoken){if(onE)onE();return;}
       const uv=(vid&&vid.trim())?vid.trim():(S.mm.voice||'male-qn-jingying');
-      const cacheKey=spoken+'||'+uv+'||'+langCode;
+      const cacheKey=spoken+'||'+uv+'||'+langCode+'||'+emo;
       if(lastAudioUrl&&lastAudioText===cacheKey&&!diag)return playBlob(lastAudioUrl,onS,onE);
 
       if(S.mm.enabled&&S.mm.key.trim()){
         try{
           let u=S.mm.url.trim();
           if(S.mm.group.trim()&&!u.includes('GroupId='))u+=(u.includes('?')?'&':'?')+'GroupId='+encodeURIComponent(S.mm.group.trim());
-          const r=await B.smartFetch(u,{
+          const makeReqBody=withEmo=>({
+            model:S.mm.model||'speech-2.6-hd',
+            text:spoken,
+            stream:false,
+            language_boost:lm.mm,
+            output_format:'hex',
+            voice_setting:withEmo
+              ?{voice_id:uv,speed:Number(S.mm.speed)||1,vol:1,pitch:0,emotion:emo}
+              :{voice_id:uv,speed:Number(S.mm.speed)||1,vol:1,pitch:0},
+            audio_setting:{sample_rate:32000,bitrate:128000,format:'mp3',channel:1}
+          });
+          let r=await B.smartFetch(u,{
             method:'POST',
             headers:{'Content-Type':'application/json','Authorization':`Bearer ${S.mm.key.trim()}`},
-            body:JSON.stringify({
-              model:S.mm.model||'speech-2.6-hd',
-              text:spoken,
-              stream:false,
-              language_boost:lm.mm,
-              output_format:'hex',
-              voice_setting:{voice_id:uv,speed:Number(S.mm.speed)||1,vol:1,pitch:0},
-              audio_setting:{sample_rate:32000,bitrate:128000,format:'mp3',channel:1}
-            })
+            body:JSON.stringify(makeReqBody(true))
           });
-          const d=JSON.parse(await r.text());
+          let d=JSON.parse(await r.text());
+          if(d?.base_resp?.status_code&&d.base_resp.status_code!==0){
+            r=await B.smartFetch(u,{
+              method:'POST',
+              headers:{'Content-Type':'application/json','Authorization':`Bearer ${S.mm.key.trim()}`},
+              body:JSON.stringify(makeReqBody(false))
+            });
+            d=JSON.parse(await r.text());
+          }
           if(d?.base_resp?.status_code&&d.base_resp.status_code!==0)throw new Error(d.base_resp.status_msg);
           const a=d?.data?.audio||d?.audio_file||d?.audio;
           if(!a)throw new Error('无音频');
@@ -541,7 +577,6 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
       },Math.max(20,Number(S.wcSet?.interval)||45)*1000);
     }
     startProactiveLoop();
-
     function renderWechat(c){
       const S=App.getState();
       ensureStickerIds(S);
@@ -588,7 +623,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
       </div>`;
 
       const wcRoot=c.querySelector('#wcRoot'),area=c.querySelector('#wArea'),room=c.querySelector('#wRoom'),msgsEl=c.querySelector('#rMsgs'),inp=c.querySelector('#rInp'),micB=c.querySelector('#rMic'),plusPanel=c.querySelector('#wPlusPanel'),stkPanel=c.querySelector('#wStickerPanel'),stkGrid=c.querySelector('#stkGrid'),wDraftBar=c.querySelector('#wDraftBar'),addL=c.querySelector('#wAddL'),addBd=c.querySelector('#addBody'),setL=c.querySelector('#wSetL'),memL=c.querySelector('#wMemL'),memBd=c.querySelector('#mBody'),callEl=c.querySelector('#wCall'),cSubs=c.querySelector('#cSubs');
-      let cur=null,curGroup=null,cTimer=null,cSec=0,lastSpoken='',wDraftImg='',mDraftImg='';
+      let cur=null,curGroup=null,cTimer=null,cSec=0,lastSpoken='',lastSpokenEmo='neutral',wDraftImg='',mDraftImg='';
 
       wr.innerHTML=`
         <button class="lg-ic-btn" id="topGrpBtn" title="发起群聊">${ic('users',17)}</button>
@@ -846,7 +881,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
           }).join('');
           msgsEl.querySelectorAll('.zoom-img').forEach(img=>img.onclick=()=>B.openImgView(img.src));
           msgsEl.querySelectorAll('.wx-av-card').forEach(el=>el.onclick=e=>{e.stopPropagation();B.openCreamCardByName(el.dataset.nm,B.getPhoneSess());});
-          msgsEl.querySelectorAll('.gvb').forEach(el=>el.onclick=()=>{unlockAudio();const m=S.chats[curGroup.id][Number(el.dataset.i)];if(!m)return;const ct=S.contacts.find(x=>x.id===m.senderId||x.name===m.senderName);speakVoice(m.text,ct?ct.voice:S.mm.voice,null,null,false,m.voiceLang||ct?.voiceLang||'zh');});
+          msgsEl.querySelectorAll('.gvb').forEach(el=>el.onclick=()=>{unlockAudio();const m=S.chats[curGroup.id][Number(el.dataset.i)];if(!m)return;const ct=S.contacts.find(x=>x.id===m.senderId||x.name===m.senderName);speakVoice(m.text,ct?ct.voice:S.mm.voice,null,null,false,m.voiceLang||ct?.voiceLang||'zh',m.voiceEmo||'neutral');});
           bindMsgDelBtns();
           msgsEl.scrollTop=msgsEl.scrollHeight;return;
         }
@@ -867,7 +902,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         }).join('');
         msgsEl.querySelectorAll('.zoom-img').forEach(img=>img.onclick=()=>B.openImgView(img.src));
         msgsEl.querySelectorAll('.wx-av-card').forEach(el=>el.onclick=e=>{e.stopPropagation();B.openCreamCardByName(el.dataset.nm,B.getPhoneSess());});
-        msgsEl.querySelectorAll('.rcb').forEach(el=>el.onclick=()=>{unlockAudio();const m=S.chats[cur.id][Number(el.dataset.i)];if(m)speakVoice(m.text,cur.voice,null,null,false,m.voiceLang||cur.voiceLang||'zh');});
+        msgsEl.querySelectorAll('.rcb').forEach(el=>el.onclick=()=>{unlockAudio();const m=S.chats[cur.id][Number(el.dataset.i)];if(m)speakVoice(m.text,cur.voice,null,null,false,m.voiceLang||cur.voiceLang||'zh',m.voiceEmo||'neutral');});
         bindMsgDelBtns();
         msgsEl.scrollTop=msgsEl.scrollHeight;
       }
@@ -957,7 +992,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         const stickerCatalog=getStickerCatalog();
         const stkPrompt=buildStickerPrompt(false);
         const modePrompt=vr
-          ?`【最高优先级·微信语音格式铁律】：你正在给${S.owner.name}发微信【语音消息】。\n${lm.rule}\n自由控制发送条数，分气泡时用 ||| 分隔，不要序号。`
+          ?`【最高优先级·微信语音格式铁律】：你正在给${S.owner.name}发微信【语音消息】。\n${lm.rule}\n${VOICE_EMO_RULE}\n自由控制发送条数，分气泡时用 ||| 分隔，不要序号。`
           :`【最高优先级·微信纯中文文字格式铁律】：你正在与${S.owner.name}进行【手机微信文字聊天】。\n1. 必须全程使用自然流畅的简体中文日常口语，绝对禁止出现任何英文、日文、粤语等其他语言（哪怕上文聊天记录里出现过外语语音也必须完全无视，严格只说简体中文）！\n2. 严禁出现任何旁白、环境描写、动作/心理描写、括号（）以及引号「」『』！只能用说出口的话表达感受。\n3. 像真人发微信一样自由决定发几条消息与长短（不限制条数），需要分气泡时用 ||| 分隔，不要序号。`;
         const mcpPrompt=window.StoryExtra?.buildWechatMcpPrompt?.()||'';
         const fullSys=[modePrompt,stkPrompt,getEffectivePrompt(),mcpPrompt,ctxNote,getPureCardPrompt(tC)].filter(Boolean).join('\n\n');
@@ -980,6 +1015,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
             if(mcpCalls.length)window.StoryExtra?.executeMcpCalls(mcpCalls,B.getPhoneSess(),{fromWechat:true});
             if(!S.contacts.some(x=>x.id===tC.id))return;
             S.chats[tC.id]=S.chats[tC.id]||[];
+            let cloudEmo='neutral';
             msgObjs.forEach(item=>{
               if(!item)return;
               if(S.chats[tC.id].some(m=>m.pushId&&m.pushId===item.id))return;
@@ -989,9 +1025,11 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
                 S.chats[tC.id].push(makeStickerMsgObj(st,{ts:item.ts||Date.now(),pushId:item.id}));
                 tC.last='[表情包]';
               }else if(item.text){
-                const cleanT=vr?cleanNarration(item.text):cleanWxTextSafe(item.text);
+                const ex=extractEmoTag(item.text);
+                if(ex.emo&&ex.emo!=='neutral')cloudEmo=ex.emo;
+                const cleanT=vr?cleanNarration(ex.text):cleanWxTextSafe(ex.text);
                 if(!cleanT)return;
-                S.chats[tC.id].push({from:'them',text:cleanT,isVoiceReply:!!item.isVoiceReply,voiceLang:item.voiceLang||vl,ts:item.ts||Date.now(),pushId:item.id});
+                S.chats[tC.id].push({from:'them',text:cleanT,isVoiceReply:!!item.isVoiceReply,voiceLang:item.voiceLang||vl,voiceEmo:cloudEmo,ts:item.ts||Date.now(),pushId:item.id});
                 tC.last=(item.isVoiceReply?'[语音] ':'')+stripParen(cleanT);
               }
             });
@@ -1014,7 +1052,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
               S.chats[tC.id].push(makeStickerMsgObj(p.sticker));
               tC.last='[表情包]';
             }else if(p.text){
-              S.chats[tC.id].push({from:'them',text:p.text,isVoiceReply:vr,voiceLang:vl,ts:Date.now()});
+              S.chats[tC.id].push({from:'them',text:p.text,isVoiceReply:vr,voiceLang:vl,voiceEmo:p.voiceEmo||'neutral',ts:Date.now()});
               tC.last=(vr?'[语音] ':'')+stripParen(p.text);
             }
             App.saveState(true);
@@ -1172,7 +1210,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         area.querySelector('#meAd').onclick=openAdd;area.querySelector('#meGrp').onclick=openCreateGroup;area.querySelector('#meSt').onclick=openMainWechatSet;
       }
 
-      const addSub=(w,f)=>{const d=document.createElement('div');d.className='sline '+w;if(w==='them'){const s=splitVoiceText(f);d.innerHTML=`<b>${escHtml(s.main)}</b>${s.cn?`<div style="font-size:11px;color:var(--gold);margin-top:2px;">（${escHtml(s.cn)}）</div>`:''}`;d.onclick=()=>{unlockAudio();if(cur)speakVoice(f,cur.voice,()=>c.querySelector('#cAv').classList.add('spk'),()=>c.querySelector('#cAv').classList.remove('spk'),false,cur.voiceLang||'zh');};}else d.textContent=f;cSubs.appendChild(d);cSubs.scrollTop=cSubs.scrollHeight;return d;};
+      const addSub=(w,f,emo)=>{const d=document.createElement('div');d.className='sline '+w;if(w==='them'){const s=splitVoiceText(f);d.innerHTML=`<b>${escHtml(s.main)}</b>${s.cn?`<div style="font-size:11px;color:var(--gold);margin-top:2px;">（${escHtml(s.cn)}）</div>`:''}`;d.onclick=()=>{unlockAudio();if(cur)speakVoice(f,cur.voice,()=>c.querySelector('#cAv').classList.add('spk'),()=>c.querySelector('#cAv').classList.remove('spk'),false,cur.voiceLang||'zh',emo||'neutral');};}else d.textContent=f;cSubs.appendChild(d);cSubs.scrollTop=cSubs.scrollHeight;return d;};
 
       function endCall(){
         const wasActive=callEl.classList.contains('active'),dur=`${String(Math.floor(cSec/60)).padStart(2,'0')}:${String(cSec%60).padStart(2,'0')}`;
@@ -1190,27 +1228,29 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         plusPanel.classList.remove('show');stkPanel.classList.remove('show');
         const vl=cur.voiceLang||'zh',lm=getLangMeta(vl);
         unlockAudio();stopTts();abortActiveRec();
-        if(cTimer)clearInterval(cTimer);cSec=0;lastSpoken='';
+        if(cTimer)clearInterval(cTimer);cSec=0;lastSpoken='';lastSpokenEmo='neutral';
         const cavEl=c.querySelector('#cAv'),av=B.getCtAv(cur);cavEl.style.backgroundImage=av.img?`url(${av.img})`:'';cavEl.textContent=av.img?'':av.txt;
         c.querySelector('#cNm').textContent=cur.name;c.querySelector('#cSt').textContent='接通中...';cSubs.innerHTML='';callEl.classList.add('active');
         const tC=cur;cTimer=setInterval(()=>{cSec++;c.querySelector('#cSt').textContent=`${String(Math.floor(cSec/60)).padStart(2,'0')}:${String(cSec%60).padStart(2,'0')} · ${lm.label}通话`;},1000);
         if(typeof incomingText==='string'&&incomingText.trim()){
-          const g=cleanNarration(incomingText);lastSpoken=g;
-          S.chats[tC.id]=S.chats[tC.id]||[];S.chats[tC.id].push({from:'them',text:g,voiceLang:vl,ts:Date.now(),isCall:true});
-          tC.last='[通话] '+stripParen(g);App.saveState(true);drawMsgs();addSub('them',g);
-          speakVoice(g,tC.voice,()=>c.querySelector('#cAv').classList.add('spk'),()=>c.querySelector('#cAv').classList.remove('spk'),false,vl);
+          const ex=extractEmoTag(incomingText);
+          const g=cleanNarration(ex.text);lastSpoken=g;lastSpokenEmo=ex.emo;
+          S.chats[tC.id]=S.chats[tC.id]||[];S.chats[tC.id].push({from:'them',text:g,voiceLang:vl,voiceEmo:ex.emo,ts:Date.now(),isCall:true});
+          tC.last='[通话] '+stripParen(g);App.saveState(true);drawMsgs();addSub('them',g,ex.emo);
+          speakVoice(g,tC.voice,()=>c.querySelector('#cAv').classList.add('spk'),()=>c.querySelector('#cAv').classList.remove('spk'),false,vl,ex.emo);
           return;
         }
         const wEl=addSub('wait','正在接通...');
         try{
           const {hist,ctxNote}=buildHist(tC.id);
           hist.push({role:'user',content:`（${S.owner.name}拨通了语音电话，请用${lm.label}开口打招呼）\n${lm.turnSuffix}`});
-          const raw=await callWechatLLM(`【最高优先级·语音通话格式铁律】：你正在接听${S.owner.name}的微信语音电话。\n${lm.rule}\n${ctxNote}\n\n${getEffectivePrompt()}\n\n${getPureCardPrompt(tC)}`,hist);
-          const g=cleanNarration(raw);
+          const raw=await callWechatLLM(`【最高优先级·语音通话格式铁律】：你正在接听${S.owner.name}的微信语音电话。\n${lm.rule}\n${VOICE_EMO_RULE}\n${ctxNote}\n\n${getEffectivePrompt()}\n\n${getPureCardPrompt(tC)}`,hist);
+          const ex=extractEmoTag(raw);
+          const g=cleanNarration(ex.text);
           if(wEl)wEl.remove();if(!callEl.classList.contains('active'))return;
-          lastSpoken=g;S.chats[tC.id]=S.chats[tC.id]||[];S.chats[tC.id].push({from:'them',text:g,voiceLang:vl,ts:Date.now(),isCall:true});
-          tC.last='[通话] '+stripParen(g);App.saveState(true);drawMsgs();addSub('them',g);
-          speakVoice(g,tC.voice,()=>c.querySelector('#cAv').classList.add('spk'),()=>c.querySelector('#cAv').classList.remove('spk'),false,vl);
+          lastSpoken=g;lastSpokenEmo=ex.emo;S.chats[tC.id]=S.chats[tC.id]||[];S.chats[tC.id].push({from:'them',text:g,voiceLang:vl,voiceEmo:ex.emo,ts:Date.now(),isCall:true});
+          tC.last='[通话] '+stripParen(g);App.saveState(true);drawMsgs();addSub('them',g,ex.emo);
+          speakVoice(g,tC.voice,()=>c.querySelector('#cAv').classList.add('spk'),()=>c.querySelector('#cAv').classList.remove('spk'),false,vl,ex.emo);
         }catch(e){if(wEl)wEl.remove();alertBox('通话失败',e.message);}
       }
 
@@ -1224,12 +1264,13 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         try{
           const {hist,ctxNote}=buildHist(tC.id);
           const lockedHist=appendLangLock(hist,lm.turnSuffix);
-          const raw=await callWechatLLM(`【最高优先级·语音通话格式铁律】：你正在与${S.owner.name}进行微信语音通话。\n${lm.rule}\n${ctxNote}\n\n${getEffectivePrompt()}\n\n${getPureCardPrompt(tC)}`,lockedHist);
-          const rep=cleanNarration(raw);
+          const raw=await callWechatLLM(`【最高优先级·语音通话格式铁律】：你正在与${S.owner.name}进行微信语音通话。\n${lm.rule}\n${VOICE_EMO_RULE}\n${ctxNote}\n\n${getEffectivePrompt()}\n\n${getPureCardPrompt(tC)}`,lockedHist);
+          const ex=extractEmoTag(raw);
+          const rep=cleanNarration(ex.text);
           if(wEl)wEl.remove();if(!callEl.classList.contains('active'))return;
-          lastSpoken=rep;S.chats[tC.id].push({from:'them',text:rep,voiceLang:vl,ts:Date.now(),isCall:true});
-          tC.last='[通话] '+stripParen(rep);App.saveState(true);drawMsgs();addSub('them',rep);
-          speakVoice(rep,tC.voice,()=>c.querySelector('#cAv').classList.add('spk'),()=>c.querySelector('#cAv').classList.remove('spk'),false,vl);
+          lastSpoken=rep;lastSpokenEmo=ex.emo;S.chats[tC.id].push({from:'them',text:rep,voiceLang:vl,voiceEmo:ex.emo,ts:Date.now(),isCall:true});
+          tC.last='[通话] '+stripParen(rep);App.saveState(true);drawMsgs();addSub('them',rep,ex.emo);
+          speakVoice(rep,tC.voice,()=>c.querySelector('#cAv').classList.add('spk'),()=>c.querySelector('#cAv').classList.remove('spk'),false,vl,ex.emo);
         }catch(e){if(wEl)wEl.remove();alertBox('通话回复失败',e.message);}
       }
 
@@ -1256,7 +1297,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         startSTT(t=>send(t,true),st=>micB.classList.toggle('rec',st));
       };
       c.querySelector('#cEnd').onclick=endCall;
-      c.querySelector('#cRep').onclick=()=>{unlockAudio();if(lastSpoken&&cur)speakVoice(lastSpoken,cur.voice,()=>c.querySelector('#cAv').classList.add('spk'),()=>c.querySelector('#cAv').classList.remove('spk'),false,cur.voiceLang||'zh');};
+      c.querySelector('#cRep').onclick=()=>{unlockAudio();if(lastSpoken&&cur)speakVoice(lastSpoken,cur.voice,()=>c.querySelector('#cAv').classList.add('spk'),()=>c.querySelector('#cAv').classList.remove('spk'),false,cur.voiceLang||'zh',lastSpokenEmo);};
       c.querySelector('#cSend').onclick=()=>{const v=c.querySelector('#cInp').value.trim();if(v){c.querySelector('#cInp').value='';callSay(v);}};
       c.querySelector('#cInp').onkeydown=e=>{if(e.key==='Enter'){const v=c.querySelector('#cInp').value.trim();if(v){c.querySelector('#cInp').value='';callSay(v);}}};
       c.querySelector('#cMic').onclick=()=>{
@@ -1289,3 +1330,4 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
   if(window.StoryApp)initWechatPlugin();
   else window.addEventListener('StoryAppReady',initWechatPlugin,{once:true});
 })();
+
