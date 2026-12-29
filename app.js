@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     summary:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
     chart:'<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
     search:'<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
-    settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
     phone:'<rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
     clip:'<path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
     globe:'<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     chat:'<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
     forum:'<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>',
     star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
-    note:'<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>',
+        note:'<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>',
     diary:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
     bag:'<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>',
     wallet:'<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>',
@@ -1064,6 +1064,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       const si=sw?(m.swipeIdx||0):0,st=sw?sw.length:1,curSw=sw?sw[si]:null;
       const cm=ai&&curSw?.model?curSw.model:'';
       const tsStr=fmtMsgTime(curSw?.ts||m.ts);
+      const isHidden=!!m.hiddenFromAi;
+      const hideTag=isHidden?` <button class="bmini s-unhide" data-idx="${i}" style="padding:1px 6px;font-size:10px;border-color:var(--gold);color:var(--gold);margin-left:4px;" title="点击恢复发送给模型">已隐藏·不发送</button>`:'';
       const swH=`<div style="display:flex;align-items:center;gap:6px;">${cm?`<span class="swipe-model-tag">${escHtml(cm)}</span>`:''}${st>1?`<div class="swipe-bar"><button class="swipe-btn s-prev" data-idx="${i}" ${si<=0?'disabled':''}>‹</button><span class="swipe-info">${si+1}/${st}</span><button class="swipe-btn s-next" data-idx="${i}" ${si>=st-1?'disabled':''}>›</button></div>`:''}</div>`;
       const hasHtml=!!extractFirstHtmlCode(m.content);
       const atts=Array.isArray(curSw?.attachments)?curSw.attachments:(Array.isArray(m.attachments)?m.attachments:[]);
@@ -1110,9 +1112,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       else if(errMsg&&!dispText)bubBody=`<div style="color:#ff4d4f;font-weight:600;line-height:1.6;">请求失败：${escHtml(errMsg)}</div>`;
       else bubBody=rich?renderRichContent(dispText):escHtml(dispText);
 
-      return `<div class="s-msg ${m.role}" data-idx="${i}"><div class="s-meta"><span>${ai?'剧情':'我'} · #${i+1}${tsStr?` · ${tsStr}`:''}</span>${swH}</div><div class="s-bubble ${rich?'rendered':'plain'}" id="sb_${i}">${bubBody}${attHtml}</div>${interruptHtml}${genImgHtml}${statusCardHtml}${avStripHtml}${choicesHtml}<div class="s-actions"><button class="s-act s-copy" data-idx="${i}" title="复制">${ic('copy',13)}</button><button class="s-act s-edit" data-idx="${i}" title="编辑">${ic('edit',13)}</button><button class="s-act s-fork" data-idx="${i}" title="从此条创建分支窗口">${ic('fork',13)}</button>${hasHtml?`<button class="s-act eye s-eye" data-idx="${i}" title="预览HTML">${ic('eye',13)}</button>`:''}${ai?`<button class="s-act imgb s-genimg" data-idx="${i}" title="生成竖屏画面">${ic('image',13)}</button>`:''}${ai?`<button class="s-act gold s-roll" data-idx="${i}" title="原地重Roll此楼">${ic('refresh',13)}</button>`:''}${ai&&!isGenHere?`<button class="s-act s-cont" data-idx="${i}" title="从此处无缝续写">${ic('play',13)}</button>`:''}${isGenHere?`<button class="s-act stop-on s-stop" title="暂停输出">${ic('pause',13)}</button>`:''}${!ai?`<button class="s-act gold s-uroll" data-idx="${i}" title="修改并重Roll下方回复">${ic('refresh',13)}</button>`:''}${st>1?`<button class="s-act s-ds" data-idx="${i}" title="删此页">${ic('x',13)}</button>`:''}<button class="s-act s-del" data-idx="${i}" title="删整楼">${ic('trash',13)}</button></div></div>`;
+      return `<div class="s-msg ${m.role}" data-idx="${i}"><div class="s-meta"><span>${ai?'剧情':'我'} · #${i+1}${tsStr?` · ${tsStr}`:''}${hideTag}</span>${swH}</div><div class="s-bubble ${rich?'rendered':'plain'}" id="sb_${i}" style="${isHidden?'opacity:.72;':''}">${bubBody}${attHtml}</div>${interruptHtml}${genImgHtml}${statusCardHtml}${avStripHtml}${choicesHtml}<div class="s-actions"><button class="s-act s-copy" data-idx="${i}" title="复制">${ic('copy',13)}</button><button class="s-act s-edit" data-idx="${i}" title="编辑">${ic('edit',13)}</button><button class="s-act s-fork" data-idx="${i}" title="从此条创建分支窗口">${ic('fork',13)}</button>${hasHtml?`<button class="s-act eye s-eye" data-idx="${i}" title="预览HTML">${ic('eye',13)}</button>`:''}${ai?`<button class="s-act imgb s-genimg" data-idx="${i}" title="生成竖屏画面">${ic('image',13)}</button>`:''}${ai?`<button class="s-act gold s-roll" data-idx="${i}" title="原地重Roll此楼">${ic('refresh',13)}</button>`:''}${ai&&!isGenHere?`<button class="s-act s-cont" data-idx="${i}" title="从此处无缝续写">${ic('play',13)}</button>`:''}${isGenHere?`<button class="s-act stop-on s-stop" title="暂停输出">${ic('pause',13)}</button>`:''}${!ai?`<button class="s-act gold s-uroll" data-idx="${i}" title="修改并重Roll下方回复">${ic('refresh',13)}</button>`:''}${st>1?`<button class="s-act s-ds" data-idx="${i}" title="删此页">${ic('x',13)}</button>`:''}<button class="s-act s-del" data-idx="${i}" title="删整楼">${ic('trash',13)}</button></div></div>`;
     }).join('');
     hydrateCachedVideos(feedEl);
+    feedEl.querySelectorAll('.s-unhide').forEach(b=>b.onclick=()=>{const idx=Number(b.dataset.idx),m=getCurSess().messages[idx];if(!m)return;delete m.hiddenFromAi;saveState(true);renderStory(true);toast(`#${idx+1} 已恢复发送给模型`);});
     feedEl.querySelectorAll('.zoom-img').forEach(img=>img.onclick=()=>openImgView(img.src));
     feedEl.querySelectorAll('.s-st-card').forEach(el=>el.onclick=()=>{const m=getCurSess().messages[Number(el.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],sc=sw?.statusCard||stripMetaAndChoices(m?.content||'').statusCard;if(sc)openStatusCreamCard(sc);});
     feedEl.querySelectorAll('.s-opt-go').forEach(b=>b.onclick=()=>{const m=getCurSess().messages[Number(b.dataset.mi)],sw=m?.swipes?.[m.swipeIdx||0],chs=(Array.isArray(sw?.choices)&&sw.choices.length)?sw.choices:stripMetaAndChoices(m?.content||'').choices,txt=chs[Number(b.dataset.ci)];if(txt)sendChoiceDirect(txt);});
@@ -1257,7 +1260,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateWakeLock();syncSendBtn();
 
     const isMiddle=aiIdx<sess.messages.length-1;
-    const hist=sess.messages.slice(0,aiIdx).slice(-Math.max(2,Number(cfg.maxTurns)||500)).map(m=>{const csw=m.swipes?.[m.swipeIdx||0];return{role:m.role,content:m.content,attachments:csw?.attachments||m.attachments||[]};});
+    const hist=sess.messages.slice(0,aiIdx).filter(m=>!m.hiddenFromAi).slice(-Math.max(2,Number(cfg.maxTurns)||500)).map(m=>{const csw=m.swipes?.[m.swipeIdx||0];return{role:m.role,content:m.content,attachments:csw?.attachments||m.attachments||[]};});
     if(isContinue&&prefixText){
       hist.push({role:'assistant',content:prefixText});
       hist.push({role:'user',content:'（系统提示：上一段生成因网络中断停在了半截。请紧接着上面最后一句话自然无缝续写完剩下的剧情，不要重复前文已写内容，并在最末尾正常附带隐藏标签。）'});
@@ -1266,7 +1269,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const triggeredCards=getMatchedCards(sess,hist,'');
     const isPh=sess.id===S.phoneLinkedSessionId,pMem=isPh?collectPhoneMem(sess):'';
     const lmList=(sess.longMemories||[]).filter(m=>m.enabled!==false&&m.text&&m.text.trim());
-    const lmBlock=lmList.length?`【当前窗口长期剧情记忆】：\n`+lmList.map((m,i)=>`${i+1}. ${m.text.trim()}`).join('\n'):'';
+    const lmBlock=lmList.length?`【当前窗口长期剧情记忆】：\n`+lmList.map((m,i)=>`${i+1}. ${m.range?`[${m.range}] `:''}${m.text.trim()}`).join('\n'):'';
     const locBlock=sess.curLoc?`【用户当前所在地图位置】：${sess.curLoc.regionName} - ${sess.curLoc.placeName}${sess.curLoc.desc?`（${sess.curLoc.desc}）`:''}。请严格以该地点为当前场景展开剧情。`:'';
     const savedEntries=Object.entries(sess.charStats||{});
     const savedMem=savedEntries.length?`【后台永久存档·各角色当前数值】：\n`+savedEntries.map(([nm,v])=>`- ${nm}: `+Object.entries(v.stats||{}).map(([k,o])=>`${k}=${o.val===null?'未解锁':o.val}${o.label?`(${o.label})`:''}`).join('，')).join('\n'):'';
@@ -1280,7 +1283,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const phoneProto=isPh?`【手机联动协议】：若剧情中角色给用户发微信或打电话，在末尾附加：\n发微信：<phone_msg from="角色名">消息</phone_msg>\n打电话：<phone_call from="角色名">开场台词</phone_call>`:'';
     const mcpProto=window.StoryExtra?window.StoryExtra.buildMcpPrompt(sess):'';
 
-    /* === 酒馆级冻结前缀缓存：静态常驻区 100% 不变放 System；所有动态/关键词/记忆/数值全放最后一轮输入 === */
+    /* === 酒馆级冻结前缀缓存：静态常驻区 + 长期剧情记忆放 System；动态/关键词/数值放最后一轮输入 === */
     const constCards=triggeredCards.filter(k=>k.triggerMode==='constant');
     const dynCards=triggeredCards.filter(k=>k.triggerMode!=='constant');
     const constCardBaseBlk=constCards.map(formatCardBase).filter(Boolean).join('\n\n---\n\n');
@@ -1295,8 +1298,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const constWbAft=matchedWb.filter(e=>e.constant&&!isDepthWb(e)&&!(e.position===0||e.position===2||e.position==='before_char')).map(e=>`[${e.comment}]\n${e.content}`);
     const dynWbBlk=matchedWb.filter(e=>!e.constant||isDepthWb(e)).map(e=>`[${e.comment}]\n${e.content}`).join('\n\n');
 
-    const frozenSys=[...constWbBef,sess.sysPrompt,metaProto,phoneProto,mcpProto,constCardBaseBlk,...constWbAft].filter(Boolean).join('\n\n').trim();
-    const dynamicTail=[dynWbBlk,dynCardBlk,lmBlock,locBlock,savedMem,pMem].filter(Boolean).join('\n\n').trim();
+    const frozenSys=[...constWbBef,sess.sysPrompt,metaProto,phoneProto,mcpProto,constCardBaseBlk,...constWbAft,lmBlock].filter(Boolean).join('\n\n').trim();
+    const dynamicTail=[dynWbBlk,dynCardBlk,locBlock,savedMem,pMem].filter(Boolean).join('\n\n').trim();
 
     const apiHist=toApiMsgs(hist.filter(x=>x.role==='user'||x.role==='assistant'));
     if(!apiHist.length)apiHist.push({role:'user',content:'继续'});

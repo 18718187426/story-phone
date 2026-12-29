@@ -92,7 +92,64 @@ function b64uToBuf(str) {
   return new Uint8Array(Buffer.from(pad, 'base64'));
 }
 function cleanWxText(t) {
-  return String(t || '').replace(/（[\s\S]*?）/g, '').replace(/\([\s\S]*?\)/g, '').replace(/\*[^*]*\*/g, '').replace(/[「」『』]/g, '').replace(/\s+/g, ' ').trim();
+  return String(t || '')
+    .replace(/<sticker>[\s\S]*?<\/sticker>/gi, '')
+    .replace(/（[\s\S]*?）/g, '')
+    .replace(/\([\s\S]*?\)/g, '')
+    .replace(/\*[^*]*\*/g, '')
+    .replace(/[「」『』]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function matchStickerFromCatalog(ref, catalog) {
+  if (!Array.isArray(catalog) || !catalog.length) return null;
+  const r = String(ref || '').trim();
+  if (!r) return null;
+  const rl = r.toLowerCase();
+  const numM = r.match(/^#?(\d+)$/);
+  let hit = catalog.find(s => s && String(s.id || '').toLowerCase() === rl);
+  if (!hit && numM) hit = catalog.find(s => s && String(s.idx) === numM[1]);
+  if (!hit) hit = catalog.find(s => s && s.label && String(s.label).trim().toLowerCase() === rl);
+  if (!hit) hit = catalog.find(s => s && s.label && (String(s.label).toLowerCase().includes(rl) || rl.includes(String(s.label).toLowerCase())));
+  return hit || null;
+}
+function parseWxReplyParts(raw, isVoice, stickerCatalog) {
+  const normalized = String(raw || '').replace(/<sticker>([\s\S]*?)<\/sticker>/gi, ' ||| <sticker>$1</sticker> ||| ');
+  const chunks = normalized.split('|||');
+  const out = [];
+  for (const ch of chunks) {
+    const trimmed = ch.trim();
+    if (!trimmed) continue;
+    const sm = trimmed.match(/^<sticker>([\s\S]*?)<\/sticker>$/i);
+    if (sm) {
+      const hit = matchStickerFromCatalog(sm[1], stickerCatalog);
+      if (hit) {
+        out.push({
+          isSticker: true,
+          stickerId: String(hit.id || ''),
+          stickerLabel: String(hit.label || ''),
+          text: hit.label ? `[表情包:${hit.label}]` : '[表情包]'
+        });
+      }
+      continue;
+    }
+    const cleanChunk = trimmed.replace(/<sticker>[\s\S]*?(?:<\/sticker>|$)/gi, '').trim();
+    const tx = isVoice ? cleanChunk : cleanWxText(cleanChunk);
+    if (tx) out.push({ isSticker: false, text: tx });
+  }
+  if (!out.length) {
+    const fallback = isVoice
+      ? String(raw || '').replace(/<sticker>[\s\S]*?<\/sticker>/gi, '').trim()
+      : cleanWxText(raw);
+    if (fallback) out.push({ isSticker: false, text: fallback });
+  }
+  return out;
+}
+function buildStickerPrompt(catalog) {
+  if (!Array.isArray(catalog) || !catalog.length) return '';
+  const list = catalog.filter(s => s && s.label).map(s => `[${s.idx}] ${s.label}`).join('、');
+  if (!list) return '';
+  return `【微信表情包权限】：\n你可以像真人聊微信一样，根据当下情绪自然地穿插发送本地表情包（不要每句都发，符合情绪时偶尔发即可）。\n发送格式：单独输出 <sticker>编号</sticker>（例如 <sticker>1</sticker>），系统会自动渲染成真正的表情包图片气泡。\n铁律：只能从下方列表选编号，绝对不要在正常聊天文字里写出“表情包”或编号。\n可用表情包：${list}`;
 }
 function extractMcpFromRaw(raw) {
   const calls = [];
@@ -356,9 +413,12 @@ async function generateAndPushForUser(uid, cfg) {
   }
   const ct = cfg.contacts[Math.floor(Math.random() * cfg.contacts.length)];
   const ownerName = cfg.ownerName || '你';
+  const stickerCatalog = Array.isArray(cfg.stickers) ? cfg.stickers : [];
   const sysParts = [
     '【最高优先级·微信纯中文文字铁律】：你现在是在手机微信上给对方主动发文字消息！\n1. 必须全程使用自然流畅的简体中文日常口语，绝对禁止出现任何英文、日文、粤语等其他语言！\n2. 严禁出现任何旁白、环境描写、动作/心理描写、括号（）以及引号「」『』！只能通过说出口的文字表达情绪。\n3. 像真人发微信一样自由决定发几条消息与长短（不限制条数），需要分气泡发送时用 ||| 分隔，不要序号。\n4. 必须紧密承接上方完整的微信聊天上下文与记忆，绝不能无视刚刚聊过的话（比如对方刚说去睡觉、刚发生情绪波动等）。'
   ];
+  const stkPrompt = buildStickerPrompt(stickerCatalog);
+  if (stkPrompt) sysParts.push(stkPrompt);
   if (cfg.wxCustomPrompt) sysParts.push(String(cfg.wxCustomPrompt));
   if (cfg.wxMcpPrompt) sysParts.push(String(cfg.wxMcpPrompt));
   if (ct.prompt) sysParts.push(`【你的角色卡设定与记忆】：\n${ct.prompt}`);
@@ -371,14 +431,17 @@ async function generateAndPushForUser(uid, cfg) {
 
   const rawFull = await callSimpleLLM(cfg.api, msgs, 0.95);
   const { text: raw, mcpCalls } = extractMcpFromRaw(rawFull);
-  const parts = raw.split('|||').map(cleanWxText).filter(Boolean);
-  const list = parts.length ? parts : [cleanWxText(raw) || raw.trim()];
+  const parsedList = parseWxReplyParts(raw, false, stickerCatalog);
+  const list = parsedList.length ? parsedList : [{ isSticker: false, text: cleanWxText(raw) || raw.trim() }];
   const now = Date.now();
-  const msgObjs = list.map((tx, idx) => ({
+  const msgObjs = list.map((it, idx) => ({
     id: `pm_${now}_${idx}_${Math.floor(Math.random() * 999)}`,
     cid: ct.id,
     fromName: ct.name,
-    text: tx,
+    isSticker: !!it.isSticker,
+    stickerId: it.stickerId || '',
+    stickerLabel: it.stickerLabel || '',
+    text: it.text,
     ts: now + idx,
     mcpCalls: idx === 0 && mcpCalls.length ? mcpCalls : undefined
   }));
@@ -389,13 +452,14 @@ async function generateAndPushForUser(uid, cfg) {
   await KV.put(qKey, JSON.stringify(queue.slice(-80)));
 
   ct.recentMsgs = Array.isArray(ct.recentMsgs) ? ct.recentMsgs : [];
-  list.forEach(tx => ct.recentMsgs.push({ role: 'assistant', content: tx }));
+  list.forEach(it => ct.recentMsgs.push({ role: 'assistant', content: it.text }));
 
   let pushRes = { ok: true, expired: false };
   if (!isUserForeground(uid)) {
+    const previewBody = list.map(it => it.isSticker ? '[表情包]' : it.text).join(' ');
     pushRes = await sendWebPush(cfg.subscription, {
       title: ct.name,
-      body: list.join(' '),
+      body: previewBody,
       cid: ct.id
     });
   }
@@ -769,6 +833,7 @@ const server = http.createServer(async (req, res) => {
           ownerName: String(body.ownerName || '我').slice(0, 24),
           wxCustomPrompt: typeof body.wxCustomPrompt === 'string' ? body.wxCustomPrompt : (exist?.wxCustomPrompt || ''),
           wxMcpPrompt: typeof body.wxMcpPrompt === 'string' ? body.wxMcpPrompt : (exist?.wxMcpPrompt || ''),
+          stickers: Array.isArray(body.stickers) ? body.stickers.slice(0, 120) : (exist?.stickers || []),
           api: body.api || exist?.api || null,
           imgApi: body.imgApi || exist?.imgApi || null,
           contacts: nextContacts,
@@ -939,18 +1004,22 @@ const server = http.createServer(async (req, res) => {
         (async () => {
           try {
             const apiCfg = body.api || exist?.api;
+            const stickerCatalog = Array.isArray(body.stickers) ? body.stickers : (exist?.stickers || []);
             const rawFull = await callSimpleLLM(apiCfg, body.messages || [], 0.9);
             const { text: raw, mcpCalls } = extractMcpFromRaw(rawFull);
             const isVoice = !!body.isVoice;
-            const parts = raw.split('|||').map(s => isVoice ? s.trim() : cleanWxText(s)).filter(Boolean);
-            const list = parts.length ? parts : [isVoice ? raw.trim() : (cleanWxText(raw) || raw.trim())];
+            const parsedList = parseWxReplyParts(raw, isVoice, stickerCatalog);
+            const list = parsedList.length ? parsedList : [{ isSticker: false, text: isVoice ? raw.trim() : (cleanWxText(raw) || raw.trim()) }];
             const now = Date.now();
-            const msgObjs = list.map((tx, idx) => ({
+            const msgObjs = list.map((it, idx) => ({
               id: `${jobId}_${idx}`,
               cid: String(body.cid || ''),
               fromName: String(body.fromName || '好友'),
-              text: tx,
-              isVoiceReply: isVoice,
+              isSticker: !!it.isSticker,
+              stickerId: it.stickerId || '',
+              stickerLabel: it.stickerLabel || '',
+              text: it.text,
+              isVoiceReply: !it.isSticker && isVoice,
               voiceLang: String(body.voiceLang || 'zh'),
               ts: now + idx,
               mcpCalls: idx === 0 && mcpCalls.length ? mcpCalls : undefined
@@ -961,9 +1030,10 @@ const server = http.createServer(async (req, res) => {
             await KV.put(qKey, JSON.stringify(queue.slice(-80)));
             await KV.put(jKey, JSON.stringify({ status: 'done', messages: msgObjs, mcpCalls, ts: Date.now() }), { expirationTtl: 1800 });
             if (exist?.subscription && exist?.enabled !== false && !isUserForeground(uid)) {
+              const previewBody = list.map(it => it.isSticker ? '[表情包]' : it.text).join(' ');
               await sendWebPush(exist.subscription, {
                 title: String(body.fromName || '微信新消息'),
-                body: list.join(' '),
+                body: previewBody,
                 cid: String(body.cid || '')
               }).catch(() => {});
             }

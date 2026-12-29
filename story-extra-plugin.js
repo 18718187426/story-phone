@@ -337,12 +337,12 @@ ${lines.join('\n')}`;
       }catch(e){alertBox('动态化失败',e.message);}finally{cgAnimBusy=false;}
     }
 
-    /* === 5. 剧情一键总结与长期记忆 === */
+    /* === 5. 剧情一键总结、无痛换窗隐藏楼层与长期记忆 === */
     function openStorySummaryDrawer(){
       const S=App.getState(),sess=C.getCurSess(),b=$('storyDrawerBody');
       b.dataset.memKey='';
       if(!Array.isArray(sess.longMemories))sess.longMemories=[];
-      App.setDrawerHead(`剧情一键总结 · ${sess.title}`,null);
+      App.setDrawerHead(`总结与无痛换窗 · ${sess.title}`,null);
 
       const rounds=[];
       const msgs=sess.messages||[];
@@ -351,58 +351,113 @@ ${lines.join('\n')}`;
         if(m.role==='user'){
           const nx=msgs[i+1];
           if(nx&&nx.role==='assistant'){
-            rounds.push({num:rounds.length+1,userTxt:String(m.content||''),aiTxt:String(nx.content||''),msgSpan:`#${i+1}-${i+2}`});
+            rounds.push({num:rounds.length+1,userTxt:String(m.content||''),aiTxt:String(nx.content||''),msgSpan:`#${i+1}-${i+2}`,msgIdxs:[i,i+1],isHidden:!!(m.hiddenFromAi&&nx.hiddenFromAi)});
             i+=2;
           }else{
-            rounds.push({num:rounds.length+1,userTxt:String(m.content||''),aiTxt:'',msgSpan:`#${i+1}`});
+            rounds.push({num:rounds.length+1,userTxt:String(m.content||''),aiTxt:'',msgSpan:`#${i+1}`,msgIdxs:[i],isHidden:!!m.hiddenFromAi});
             i+=1;
           }
         }else{
-          rounds.push({num:rounds.length+1,userTxt:'',aiTxt:String(m.content||''),msgSpan:`#${i+1}`});
+          rounds.push({num:rounds.length+1,userTxt:'',aiTxt:String(m.content||''),msgSpan:`#${i+1}`,msgIdxs:[i],isHidden:!!m.hiddenFromAi});
           i+=1;
         }
       }
-      const defPick=Math.min(10,rounds.length);
-      const defStartIdx=Math.max(0,rounds.length-defPick);
+      const hiddenMsgCnt=msgs.filter(m=>m.hiddenFromAi).length;
+      const visibleRounds=rounds.map((r,idx)=>({r,idx})).filter(x=>!x.r.isHidden);
+      const defPickList=visibleRounds.slice(-Math.min(10,visibleRounds.length)).map(x=>x.idx);
+      const defPickSet=new Set(defPickList);
+      const defWordTarget=Number(sess.lastSumWords)||600;
+
+      const pushMemToCard=(cardId,txt)=>{
+        const k=S.cards.find(x=>x.id===cardId);
+        if(!k||!txt)return null;
+        if(!Array.isArray(k.memories))k.memories=[];
+        if(!k.memories.some(m=>m.text===txt)){
+          k.memories.push({id:'m_'+Date.now()+'_'+Math.floor(Math.random()*999),text:txt,enabled:true});
+        }
+        return k;
+      };
 
       b.innerHTML=`
+        <div class="card" style="border-color:rgba(82,196,26,.45);padding:10px 12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="font-size:11.5px;line-height:1.5;">
+              <b style="color:var(--gold);">无痛换窗 · 楼层隐藏状态</b><br>
+              <span style="color:var(--sub);">共 <b>${msgs.length}</b> 条消息 · 已隐藏 <b style="color:var(--ok);">${hiddenMsgCnt}</b> 条（界面保留可翻看，不发给模型）</span>
+            </div>
+            ${hiddenMsgCnt>0?`<button class="bmini" id="sumUnhideAll">恢复全部隐藏</button>`:''}
+          </div>
+        </div>
+
         <div class="card" style="border-color:var(--b-gold);">
-          <div class="ctitle"><b>选择要总结的轮次（共 ${rounds.length} 轮）</b><span id="sumSelInfo" style="font-size:11px;color:var(--gold);">已选 ${defPick} 轮</span></div>
-          <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
-            <span style="font-size:11.5px;color:var(--sub);">最近</span>
-            <input type="number" class="inp" id="sumCnt" value="${Math.max(1,defPick)}" min="1" max="${Math.max(1,rounds.length)}" style="width:62px;padding:5px 7px;text-align:center;">
-            <button class="bmini" id="sumPickLast">勾最近N轮</button>
+          <div class="ctitle"><b>选择要总结的轮次（共 ${rounds.length} 轮）</b><span id="sumSelInfo" style="font-size:11px;color:var(--gold);">已选 ${defPickSet.size} 轮</span></div>
+          <div style="display:flex;gap:5px;align-items:center;margin-bottom:7px;flex-wrap:wrap;">
+            <button class="bmini" id="sumPickExcept5" style="border-color:var(--gold);color:var(--gold);">除最后5轮外</button>
+            <button class="bmini" id="sumPickVisible">全选未隐藏</button>
+            <input type="number" class="inp" id="sumCnt" value="${Math.max(1,Math.min(10,rounds.length||1))}" min="1" max="${Math.max(1,rounds.length)}" style="width:52px;padding:4px 6px;text-align:center;font-size:12px;">
+            <button class="bmini" id="sumPickLast">最近N轮</button>
             <button class="bmini" id="sumAll">全选</button>
             <button class="bmini" id="sumNone">清空</button>
           </div>
-          <div id="sumRoundList" style="max-height:220px;overflow-y:auto;border:1px solid var(--b-light);border-radius:10px;padding:4px 8px;background:var(--inp-bg);margin-bottom:9px;">
+          <div id="sumRoundList" style="max-height:210px;overflow-y:auto;border:1px solid var(--b-light);border-radius:10px;padding:4px 8px;background:var(--inp-bg);margin-bottom:9px;">
             ${rounds.length?rounds.map((r,idx)=>{
               const prevU=r.userTxt.replace(/\s+/g,' ').slice(0,32);
               const prevA=r.aiTxt.replace(/\s+/g,' ').slice(0,48);
-              return `<label style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid var(--b-light);font-size:12px;cursor:pointer;">
-                <input type="checkbox" class="sum-rd-chk" value="${idx}" ${idx>=defStartIdx?'checked':''} style="margin-top:2px;width:16px;height:16px;accent-color:var(--gold);flex-shrink:0;">
+              return `<label style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid var(--b-light);font-size:12px;cursor:pointer;${r.isHidden?'opacity:.58;':''}">
+                <input type="checkbox" class="sum-rd-chk" value="${idx}" ${defPickSet.has(idx)?'checked':''} style="margin-top:2px;width:16px;height:16px;accent-color:var(--gold);flex-shrink:0;">
                 <div style="flex:1;min-width:0;line-height:1.45;">
-                  <div style="color:var(--gold);font-weight:700;font-size:11.5px;">第 ${r.num} 轮 <span style="font-weight:400;color:var(--sub);">(${r.msgSpan})</span></div>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span style="color:var(--gold);font-weight:700;font-size:11.5px;">第 ${r.num} 轮 <span style="font-weight:400;color:var(--sub);">(${r.msgSpan})</span></span>
+                    ${r.isHidden?'<span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(128,128,128,.22);color:var(--sub);">已隐藏·不发送</span>':''}
+                  </div>
                   ${prevU?`<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><b>我：</b>${escHtml(prevU)}</div>`:''}
                   ${prevA?`<div style="color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">剧情：${escHtml(prevA)}</div>`:''}
                 </div>
               </label>`;
             }).join(''):'<div style="font-size:12px;color:var(--sub);text-align:center;padding:16px 0;">当前窗口暂无剧情记录</div>'}
           </div>
+
           <div style="margin-bottom:8px;">
-            <div style="font-size:11px;color:var(--sub);margin-bottom:4px;">存入目标</div>
-            <select class="sel" id="sumTarget" style="padding:7px;"><option value="__long__">当前窗口长期记忆</option>${S.cards.map(k=>`<option value="${k.id}">角色卡：${escHtml(k.name)}</option>`).join('')}</select>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+              <span style="font-size:11.5px;color:var(--sub);">AI 总结目标字数</span>
+              <div style="display:flex;gap:4px;">
+                ${[300,600,1000,1500].map(w=>`<button type="button" class="bmini sum-w-pre" data-w="${w}" style="padding:2px 7px;font-size:10.5px;">${w}字</button>`).join('')}
+              </div>
+            </div>
+            <input type="number" class="inp" id="sumWordTarget" value="${defWordTarget}" min="100" max="4000" step="50" placeholder="输入期望总结字数，例如 600" style="padding:7px 9px;font-size:12.5px;">
           </div>
-          <button class="btn" id="sumRunBtn">${ic('summary',14)} 总结已勾选的轮次</button>
+
+          <label style="display:flex;align-items:flex-start;gap:7px;font-size:12px;margin-bottom:8px;cursor:pointer;line-height:1.45;">
+            <input type="checkbox" id="sumAutoHide" checked style="margin-top:2px;width:16px;height:16px;accent-color:var(--gold);flex-shrink:0;">
+            <span>保存总结后，<b>自动隐藏已总结的楼层</b>（界面仍可上翻查看，不再发给模型，省 Token 且稳缓存）</span>
+          </label>
+
+          <div style="margin-bottom:9px;">
+            <div style="font-size:11px;color:var(--sub);margin-bottom:4px;">同时加入角色记忆库（可选，总结默认存入当前窗口长期记忆）</div>
+            <select class="sel" id="sumSyncCard" style="padding:7px;">
+              <option value="">不加入（仅存为当前窗口长期记忆）</option>
+              ${S.cards.map(k=>`<option value="${k.id}">同时加入角色卡：${escHtml(k.name)}</option>`).join('')}
+            </select>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr auto;gap:7px;">
+            <button class="btn" id="sumRunBtn">${ic('summary',14)} 总结已勾选轮次</button>
+            <button class="bmini" id="sumHideSelOnly" style="padding:0 10px;white-space:nowrap;">仅隐藏已选</button>
+          </div>
         </div>
+
         <div class="card">
           <div class="ctitle"><b>当前窗口长期记忆 (${sess.longMemories.filter(m=>m.enabled!==false).length}/${sess.longMemories.length})</b><button class="bmini" id="sumAddMan">+ 手动添加</button></div>
-          <div style="font-size:11px;color:var(--sub);margin-bottom:8px;">已勾选的长期记忆会在每次对话时自动注入系统提示词。</div>
+          <div style="font-size:11px;color:var(--sub);margin-bottom:8px;">已勾选的长期记忆会注入缓存冻结区（与旧楼层隐藏配合，大幅省钱并稳定命中缓存）。点 <b>+角色</b> 可随时导入任意角色卡记忆库。</div>
           ${sess.longMemories.length?sess.longMemories.map((m,i)=>`
             <div class="mem-item" style="${m.enabled===false?'opacity:.5;':''}">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-                <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--gold);cursor:pointer;"><input type="checkbox" class="lm-tg" data-i="${i}" ${m.enabled!==false?'checked':''} style="accent-color:var(--gold);"><span>长期记忆 #${i+1}</span></label>
-                <div style="display:flex;gap:5px;"><button class="bmini lm-ed" data-i="${i}" style="padding:2px 7px;">修改</button><button class="bmini danger lm-dl" data-i="${i}" style="padding:2px 7px;">删除</button></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;gap:4px;flex-wrap:wrap;">
+                <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--gold);cursor:pointer;"><input type="checkbox" class="lm-tg" data-i="${i}" ${m.enabled!==false?'checked':''} style="accent-color:var(--gold);"><span>长期记忆 #${i+1}${m.range?` · ${escHtml(m.range)}`:''}</span></label>
+                <div style="display:flex;gap:4px;">
+                  <button class="bmini lm-tocd" data-i="${i}" style="padding:2px 7px;">+角色</button>
+                  <button class="bmini lm-ed" data-i="${i}" style="padding:2px 7px;">修改</button>
+                  <button class="bmini danger lm-dl" data-i="${i}" style="padding:2px 7px;">删除</button>
+                </div>
               </div>
               <div style="font-size:12.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;">${escHtml(m.text)}</div>
             </div>`).join(''):'<div style="font-size:12px;color:var(--sub);text-align:center;padding:16px 0;">暂无长期记忆</div>'}
@@ -410,30 +465,78 @@ ${lines.join('\n')}`;
 
       const updSelInfo=()=>{const cnt=b.querySelectorAll('.sum-rd-chk:checked').length;const el=b.querySelector('#sumSelInfo');if(el)el.textContent=`已选 ${cnt} 轮`;};
       b.querySelectorAll('.sum-rd-chk').forEach(el=>el.onchange=updSelInfo);
+      b.querySelectorAll('.sum-w-pre').forEach(btn=>btn.onclick=()=>{b.querySelector('#sumWordTarget').value=btn.dataset.w;});
       b.querySelector('#sumAll').onclick=()=>{b.querySelectorAll('.sum-rd-chk').forEach(x=>x.checked=true);updSelInfo();};
       b.querySelector('#sumNone').onclick=()=>{b.querySelectorAll('.sum-rd-chk').forEach(x=>x.checked=false);updSelInfo();};
+      b.querySelector('#sumPickVisible').onclick=()=>{
+        b.querySelectorAll('.sum-rd-chk').forEach(x=>{const r=rounds[Number(x.value)];x.checked=!!(r&&!r.isHidden);});
+        updSelInfo();
+      };
+      b.querySelector('#sumPickExcept5').onclick=()=>{
+        const keepLast=5;
+        const cutIdx=Math.max(0,rounds.length-keepLast);
+        let hit=0;
+        b.querySelectorAll('.sum-rd-chk').forEach(x=>{
+          const idx=Number(x.value),r=rounds[idx];
+          const ok=!!(r&&!r.isHidden&&idx<cutIdx);
+          x.checked=ok;if(ok)hit++;
+        });
+        updSelInfo();
+        if(!hit)toast(rounds.length<=keepLast?`当前总轮次不超过 ${keepLast} 轮`:'除最后 5 轮外均已隐藏');
+      };
       b.querySelector('#sumPickLast').onclick=()=>{
         const n=Math.max(1,Math.min(rounds.length,Number(b.querySelector('#sumCnt').value)||10));
         const start=Math.max(0,rounds.length-n);
         b.querySelectorAll('.sum-rd-chk').forEach(x=>{x.checked=Number(x.value)>=start;});
         updSelInfo();
       };
+      const unhideBtn=b.querySelector('#sumUnhideAll');
+      if(unhideBtn)unhideBtn.onclick=()=>{
+        msgs.forEach(m=>{if(m.hiddenFromAi)delete m.hiddenFromAi;});
+        App.saveState(true);C.renderStory(true);openStorySummaryDrawer();
+        toast('已恢复全部隐藏楼层，重新参与上下文发送');
+      };
+      b.querySelector('#sumHideSelOnly').onclick=()=>{
+        const pickedIdxs=Array.from(b.querySelectorAll('.sum-rd-chk:checked')).map(x=>Number(x.value));
+        if(!pickedIdxs.length){toast('请先勾选要隐藏的轮次');return;}
+        let cnt=0;
+        pickedIdxs.forEach(ri=>{const r=rounds[ri];if(r)r.msgIdxs.forEach(mi=>{if(msgs[mi]){msgs[mi].hiddenFromAi=true;cnt++;}});});
+        App.saveState(true);C.renderStory(true);openStorySummaryDrawer();
+        toast(`已隐藏 ${cnt} 条楼层（界面仍可翻看，不再发给模型）`);
+      };
 
       b.querySelector('#sumAddMan').onclick=()=>C.openEditModal('手动添加长期记忆','',nv=>{if(nv.trim()){sess.longMemories.unshift({id:'lm_'+Date.now(),text:nv.trim(),enabled:true,ts:Date.now()});App.saveState(true);openStorySummaryDrawer();toast('已存入长期记忆');}},true);
       b.querySelectorAll('.lm-tg').forEach(el=>el.onchange=()=>{const m=sess.longMemories[Number(el.dataset.i)];if(m){m.enabled=el.checked;App.saveState(true);openStorySummaryDrawer();}});
       b.querySelectorAll('.lm-ed').forEach(btn=>btn.onclick=()=>{const m=sess.longMemories[Number(btn.dataset.i)];if(!m)return;C.openEditModal('修改长期记忆',m.text,nv=>{if(nv.trim()){m.text=nv.trim();App.saveState(true);openStorySummaryDrawer();toast('已修改');}},true);});
       b.querySelectorAll('.lm-dl').forEach(btn=>btn.onclick=()=>{sess.longMemories.splice(Number(btn.dataset.i),1);App.saveState(true);openStorySummaryDrawer();toast('已删除');});
+      b.querySelectorAll('.lm-tocd').forEach(btn=>btn.onclick=()=>{
+        const m=sess.longMemories[Number(btn.dataset.i)];if(!m||!m.text)return;
+        if(!S.cards.length){toast('后台暂无角色卡，请先创建角色卡');return;}
+        openFormModal('导入到角色卡记忆库',[
+          {key:'cardIds',label:'选择要加入的角色卡（可多选）',type:'multicheck',value:[],options:S.cards.map(k=>({v:k.id,t:k.name}))}
+        ],d=>{
+          const ids=Array.isArray(d.cardIds)?d.cardIds:[];
+          if(!ids.length){toast('未选择角色卡');return;}
+          const names=[];
+          ids.forEach(cid=>{const k=pushMemToCard(cid,m.text.trim());if(k)names.push(k.name);});
+          if(names.length){App.saveState(true);toast(`已导入至角色记忆：${names.join('、')}`);}
+        },'确认导入');
+      });
 
       b.querySelector('#sumRunBtn').onclick=async()=>{
         const pickedIdxs=Array.from(b.querySelectorAll('.sum-rd-chk:checked')).map(x=>Number(x.value)).sort((a,b2)=>a-b2);
         if(!pickedIdxs.length){toast('请至少勾选 1 轮剧情');return;}
-        const target=b.querySelector('#sumTarget').value;
+        const wordTarget=Math.max(100,Math.min(4000,parseInt(b.querySelector('#sumWordTarget').value)||600));
+        sess.lastSumWords=wordTarget;
+        const autoHide=!!b.querySelector('#sumAutoHide')?.checked;
+        const syncCardId=b.querySelector('#sumSyncCard')?.value||'';
         const pickedRounds=pickedIdxs.map(i=>rounds[i]).filter(Boolean);
-        const perAiMax=pickedRounds.length>20?450:(pickedRounds.length>10?750:1100);
-        const scriptText=pickedRounds.map(r=>`【第 ${r.num} 轮】\n${r.userTxt?`用户行动：${r.userTxt.slice(0,400)}\n`:''}${r.aiTxt?`剧情发展：${r.aiTxt.slice(0,perAiMax)}`:''}`).join('\n\n---\n\n');
-        toast(`正在按时间顺序总结已选的 ${pickedRounds.length} 轮剧情...`);
+        const perAiMax=pickedRounds.length>50?260:(pickedRounds.length>20?420:(pickedRounds.length>10?750:1100));
+        const scriptText=pickedRounds.map(r=>`【第 ${r.num} 轮】\n${r.userTxt?`用户行动：${r.userTxt.slice(0,360)}\n`:''}${r.aiTxt?`剧情发展：${r.aiTxt.slice(0,perAiMax)}`:''}`).join('\n\n---\n\n');
+        const minW=Math.max(80,Math.round(wordTarget*0.85)),maxW=Math.round(wordTarget*1.15);
+        toast(`正在按时间顺序总结 ${pickedRounds.length} 轮剧情（目标约 ${wordTarget} 字）...`);
         try{
-          const sysPrompt=`你是专业的长篇剧情记忆整理员。用户提供了【共 ${pickedRounds.length} 轮】按时间顺序排列的剧情记录（从第 ${pickedRounds[0].num} 轮到第 ${pickedRounds[pickedRounds.length-1].num} 轮）。\n【严格要求】：\n1. 必须从第一轮一直梳理到最后一轮，完整覆盖所有已选轮次的核心事件，严禁只总结最后 1 轮或遗漏前半段剧情！\n2. 按时间线分阶段/分条提炼，保留关键时间点、地点切换、重要对话与约定、物品变动以及人物关系/好感变化。\n3. 字数根据轮次多少自然控制在 ${Math.min(900,Math.max(220,pickedRounds.length*45))}~${Math.min(1200,Math.max(360,pickedRounds.length*65))} 字之间，客观精炼，直接输出总结正文，不要开场白或多余解释。`;
+          const sysPrompt=`你是专业的长篇剧情记忆整理员。用户提供了【共 ${pickedRounds.length} 轮】按时间顺序排列的剧情记录（从第 ${pickedRounds[0].num} 轮到第 ${pickedRounds[pickedRounds.length-1].num} 轮）。\n【严格要求】：\n1. 必须从第一轮一直梳理到最后一轮，完整覆盖所有已选轮次的核心事件，严禁只总结最后 1 轮或遗漏前半段剧情！\n2. 按时间线分阶段/分条提炼，保留关键时间点、地点切换、重要对话与约定、物品变动以及人物关系/好感变化。\n3. 字数请严格控制在约 ${wordTarget} 字左右（${minW}~${maxW} 字之间），客观精炼，直接输出总结正文，不要开场白或多余解释。`;
           const userMsg=`以下是需要完整总结的 ${pickedRounds.length} 轮剧情：\n\n${scriptText}`;
           let resText='';
           if(S.api.enabled&&S.api.key.trim()){
@@ -446,17 +549,30 @@ ${lines.join('\n')}`;
             const isCl=sp.vendor==='claude';
             const u=C.apiUrl(sp.base,sp.path||(isCl?'/v1/messages':'/v1/chat/completions'));
             const hdr=isCl?{'Content-Type':'application/json','x-api-key':sp.key.trim(),'anthropic-version':'2023-06-01'}:{'Content-Type':'application/json','Authorization':`Bearer ${sp.key.trim()}`};
-            const bd=isCl?{model:sess.storyModel||sp.model,max_tokens:4096,system:sysPrompt,messages:[{role:'user',content:userMsg}],temperature:0.4}:{model:sess.storyModel||sp.model,temperature:0.4,messages:[{role:'system',content:sysPrompt},{role:'user',content:userMsg}]};
+            const bd=isCl?{model:sess.storyModel||sp.model,max_tokens:Math.max(4096,wordTarget*3),system:sysPrompt,messages:[{role:'user',content:userMsg}],temperature:0.4}:{model:sess.storyModel||sp.model,temperature:0.4,messages:[{role:'system',content:sysPrompt},{role:'user',content:userMsg}]};
             const r=await C.smartFetch(u,{method:'POST',headers:hdr,body:JSON.stringify(bd)},isCl);
             if(!r.ok)throw new Error('HTTP '+r.status);
             const d=await r.json();resText=isCl?(d?.content?.map(x=>x.text||'').join('')||''):(d?.choices?.[0]?.message?.content||'');
           }
           if(!resText.trim())throw new Error('模型返回为空');
-          const tCard=target==='__long__'?null:S.cards.find(x=>x.id===target);
-          C.openEditModal(tCard?`确认存入【${tCard.name}】角色记忆`:`确认存入长期记忆（已选 ${pickedRounds.length} 轮）`,resText.trim(),finalTxt=>{
+          const rangeLabel=pickedRounds.length===1?`第${pickedRounds[0].num}轮`:`第${pickedRounds[0].num}-${pickedRounds[pickedRounds.length-1].num}轮`;
+          const syncCard=syncCardId?S.cards.find(x=>x.id===syncCardId):null;
+          const modalTitle=`确认保存长期记忆（${rangeLabel}${autoHide?' · 并隐藏已选楼层':''}${syncCard?` · +${syncCard.name}`:''}）`;
+          C.openEditModal(modalTitle,resText.trim(),finalTxt=>{
             const tx=finalTxt.trim();if(!tx)return;
-            if(tCard){tCard.memories=tCard.memories||[];tCard.memories.push({id:'m_'+Date.now(),text:tx,enabled:true});App.saveState(true);toast(`已存入【${tCard.name}】角色记忆`);}
-            else{sess.longMemories.unshift({id:'lm_'+Date.now(),text:tx,enabled:true,ts:Date.now()});App.saveState(true);openStorySummaryDrawer();toast('已存入当前窗口长期记忆');}
+            sess.longMemories.unshift({id:'lm_'+Date.now(),text:tx,enabled:true,ts:Date.now(),range:rangeLabel});
+            let hidCnt=0;
+            if(autoHide){
+              pickedRounds.forEach(r=>r.msgIdxs.forEach(mi=>{if(msgs[mi]){msgs[mi].hiddenFromAi=true;hidCnt++;}}));
+            }
+            const syncedCard=syncCardId?pushMemToCard(syncCardId,tx):null;
+            App.saveState(true);
+            C.renderStory(true);
+            openStorySummaryDrawer();
+            const parts=['已存入长期记忆'];
+            if(hidCnt>0)parts.push(`已隐藏 ${hidCnt} 条楼层`);
+            if(syncedCard)parts.push(`已加入【${syncedCard.name}】`);
+            toast(parts.join(' · '));
           },true);
         }catch(e){alertBox('总结失败',e.message);}
       };

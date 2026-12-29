@@ -38,7 +38,29 @@
     const cfg=loadCfg();
     let swReg=null,syncTimer=null,lastSig='',pulling=false,activeRunJobId='';
 
-    /* === 实时向服务器同步当前是否处于软件前台（用于源头屏蔽前台系统推送弹窗） === */
+    function getStickerCatalog(S){
+      if(window.StoryWechat&&typeof window.StoryWechat.getStickerCatalog==='function'){
+        return window.StoryWechat.getStickerCatalog();
+      }
+      const out=[];
+      let idx=1;
+      (S.stickers||[]).forEach(st=>{
+        const label=String(st?.label||'').trim();
+        if(st&&st.id&&label)out.push({id:String(st.id),idx:idx++,label});
+      });
+      return out;
+    }
+
+    function findLocalSticker(S,stickerId,stickerLabel){
+      const list=S.stickers||[];
+      let hit=stickerId?list.find(x=>x&&String(x.id)===String(stickerId)):null;
+      if(!hit&&stickerLabel){
+        const lb=String(stickerLabel).trim().toLowerCase();
+        hit=list.find(x=>x&&String(x.label||'').trim().toLowerCase()===lb);
+      }
+      return hit&&hit.data?hit:null;
+    }
+
     function reportPresence(active){
       const body=JSON.stringify({uid:auth.uid,token:auth.token,active:!!active});
       try{
@@ -61,7 +83,6 @@
       try{swReg=await navigator.serviceWorker.register('/sw.js');return swReg;}catch(_){return null;}
     }
 
-    /* === 完整读取角色卡设定与全部启用记忆（不做截断） === */
     function buildContactCardPrompt(S,ct){
       const card=(ct.cardId?(S.cards||[]).find(x=>x.id===ct.cardId):null)
         ||(S.cards||[]).find(x=>x.name===ct.name);
@@ -82,12 +103,14 @@
     function buildSyncPayload(subJson){
       const S=App.getState();
       const ph=(S.sessions||[]).find(x=>x.id===S.phoneLinkedSessionId)||(S.sessions||[])[0];
-      // 后端定时微信推送：完整读取角色卡设定 + 全部长期记忆 + 整个微信聊天框全部上下文（不截断）
       const contacts=(S.contacts||[]).filter(ct=>ct.proactive).map(ct=>{
         const prompt=buildContactCardPrompt(S,ct);
         const recentMsgs=((S.chats&&S.chats[ct.id])||[])
-          .filter(m=>!m.isCallEnd&&m.text)
-          .map(m=>({role:m.from==='me'?'user':'assistant',content:String(m.text)}));
+          .filter(m=>!m.isCallEnd&&(m.text||m.isSticker))
+          .map(m=>({
+            role:m.from==='me'?'user':'assistant',
+            content:m.isSticker?(m.text||(m.stickerLabel?`[表情包:${m.stickerLabel}]`:'[表情包]')):String(m.text)
+          }));
         return{id:ct.id,name:ct.name,prompt,recentMsgs};
       });
       const ip=(S.imgProviders||[]).find(p=>p.id===ph?.imgProviderId)||(S.imgProviders||[])[0];
@@ -99,6 +122,7 @@
       const wxMcpPrompt=(window.StoryExtra&&typeof window.StoryExtra.buildWechatMcpPrompt==='function')
         ?window.StoryExtra.buildWechatMcpPrompt()
         :'';
+      const stickers=getStickerCatalog(S);
       return{
         uid:auth.uid,
         token:auth.token,
@@ -111,6 +135,7 @@
         ownerName:(S.owner&&S.owner.name)||'我',
         wxCustomPrompt,
         wxMcpPrompt,
+        stickers,
         api:{
           vendor:S.api?.vendor||'openai',
           base:S.api?.base||'',
@@ -132,6 +157,7 @@
       const sig=JSON.stringify([
         payload.intervalMin,payload.dndStart,payload.dndEnd,payload.ownerName,payload.api,payload.imgApi?.model,
         payload.wxCustomPrompt.length,payload.wxMcpPrompt.length,
+        payload.stickers.map(s=>[s.id,s.label]),
         payload.contacts.map(c=>[c.id,c.name,c.recentMsgs.length,c.recentMsgs[c.recentMsgs.length-1]?.content?.slice(0,40)||'',c.prompt.length])
       ]);
       if(!force&&sig===lastSig)return;
@@ -187,7 +213,7 @@
             if(Array.isArray(item.mcpCalls)&&item.mcpCalls.length){
               window.StoryExtra?.executeMcpCalls(item.mcpCalls,App.core?.getPhoneSess?.(),{fromWechat:true});
             }
-            if(!item.text)return;
+            if(!item.text&&!item.isSticker)return;
             let ct=(S.contacts||[]).find(x=>x.id===item.cid||x.name===item.fromName);
             if(!ct){
               const id=item.cid||('c_'+Date.now());
@@ -196,8 +222,24 @@
             }
             S.chats[ct.id]=S.chats[ct.id]||[];
             if(S.chats[ct.id].some(m=>m.pushId&&m.pushId===item.id))return;
-            S.chats[ct.id].push({from:'them',text:item.text,isVoiceReply:!!item.isVoiceReply,voiceLang:item.voiceLang||ct.voiceLang||'zh',ts:item.ts||Date.now(),pushId:item.id});
-            ct.last=(item.isVoiceReply?'[语音] ':'')+item.text;
+            if(item.isSticker){
+              const st=findLocalSticker(S,item.stickerId,item.stickerLabel);
+              if(!st)return;
+              S.chats[ct.id].push({
+                from:'them',
+                isSticker:true,
+                img:st.data,
+                stickerId:st.id,
+                stickerLabel:st.label||item.stickerLabel||'',
+                text:st.label?`[表情包:${st.label}]`:'[表情包]',
+                ts:item.ts||Date.now(),
+                pushId:item.id
+              });
+              ct.last='[表情包]';
+            }else{
+              S.chats[ct.id].push({from:'them',text:item.text,isVoiceReply:!!item.isVoiceReply,voiceLang:item.voiceLang||ct.voiceLang||'zh',ts:item.ts||Date.now(),pushId:item.id});
+              ct.last=(item.isVoiceReply?'[语音] ':'')+item.text;
+            }
             S.story.unreadPhone=(S.story.unreadPhone||0)+1;
             added++;
           });
@@ -402,13 +444,14 @@
       isPushEnabled:()=>!!cfg.enabled,
       isStoryCloudEnabled:()=>!!cfg.storyCloud,
       syncToCloud,
-      async sendWechatCloud({cid,fromName,messages,api,isVoice,voiceLang}){
+      async sendWechatCloud({cid,fromName,messages,api,isVoice,voiceLang,stickers}){
         if(document.visibilityState==='visible')reportPresence(true);
         const jobId='wx_'+Date.now()+'_'+Math.floor(Math.random()*999);
+        const stkList=Array.isArray(stickers)?stickers:getStickerCatalog(App.getState());
         const r=await fetch('/api/push/wechat_reply',{
           method:'POST',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({uid:auth.uid,token:auth.token,jobId,cid,fromName,messages,api,isVoice:!!isVoice,voiceLang:voiceLang||'zh'})
+          body:JSON.stringify({uid:auth.uid,token:auth.token,jobId,cid,fromName,messages,api,isVoice:!!isVoice,voiceLang:voiceLang||'zh',stickers:stkList})
         });
         const d=await r.json();
         if(!r.ok||!d.ok)throw new Error(d.error||'服务器微信请求失败');

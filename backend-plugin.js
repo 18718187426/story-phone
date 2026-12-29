@@ -14,7 +14,7 @@
 
     function calcStats(sess){
       const S=App.getState();
-      const maxT=Math.max(2,Number(S.story.api.maxTurns)||500),all=sess.messages||[],sent=all.slice(-maxT);
+      const maxT=Math.max(2,Number(S.story.api.maxTurns)||500),all=sess.messages||[],visible=all.filter(m=>!m.hiddenFromAi),hiddenCnt=all.length-visible.length,sent=visible.slice(-maxT);
       const rounds=Math.max(all.filter(m=>m.role==='user').length,all.filter(m=>m.role==='assistant').length);
       const sysTk=C.estTokens(sess.sysPrompt||''),histObjs=sent.map(m=>({role:m.role,content:m.content}));
       const trigCards=C.getMatchedCards(sess,histObjs,''),cBlk=trigCards.map(C.formatCardWithMemories).join('\n\n---\n\n');
@@ -39,7 +39,7 @@
         });
       });
       const tot=sysTk+lmTk+cardTk+wbTrTk+phTk+hSentTk+attTk;
-      return{rounds,totalMsgs:all.length,sentCnt:sent.length,maxT,sysTk,lmTk,cardTk,trigCardCnt:trigCards.length,boundCardCnt:C.getBoundCardsForSess(sess).length,isPh,phTk,wbTrCnt:mat.length,wbTrTk,wbAllCnt,wbAllTk,hSentTk,attTk,attFiles,attImgs,tot,pct:Math.min(100,(tot/C.MAX_CTX)*100),rem:Math.max(0,C.MAX_CTX-tot)};
+      return{rounds,totalMsgs:all.length,hiddenCnt,sentCnt:sent.length,maxT,sysTk,lmTk,cardTk,trigCardCnt:trigCards.length,boundCardCnt:C.getBoundCardsForSess(sess).length,isPh,phTk,wbTrCnt:mat.length,wbTrTk,wbAllCnt,wbAllTk,hSentTk,attTk,attFiles,attImgs,tot,pct:Math.min(100,(tot/C.MAX_CTX)*100),rem:Math.max(0,C.MAX_CTX-tot)};
     }
 
     function openCtxInfoDrawer(){
@@ -47,7 +47,7 @@
       b.dataset.memKey='';
       App.setDrawerHead(`上下文容量 (1M) · ${sess.title}`,null);
       const lmCnt=(sess.longMemories||[]).filter(m=>m.enabled!==false).length;
-      b.innerHTML=`<div class="card" style="border-color:var(--gold);"><div style="display:flex;justify-content:space-between;align-items:baseline;"><b style="color:var(--gold);font-size:15px;">已用 ${C.fmtNum(st.tot)} / 1,000,000</b><span style="font-size:12px;color:var(--gold);font-weight:700;">${st.pct.toFixed(2)}%</span></div><div class="ctx-track"><div class="ctx-fill" style="width:${Math.max(st.tot>0?1:0,st.pct)}%;"></div></div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--sub);"><span>剩余：${st.rem.toLocaleString()} tk</span><span>当前对话：<b>${st.rounds} 轮</b>（${st.totalMsgs} 条）</span></div></div><div class="card"><div class="ctitle"><b style="color:var(--gold);">当前窗口上下文构成</b></div><div class="ctx-row"><span>系统提示词</span><b>${st.sysTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>窗口长期记忆 (${lmCnt}条)</span><b>${st.lmTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>本次触发世界书 (${st.wbTrCnt}条)</span><b>${st.wbTrTk.toLocaleString()} tk</b></div><div class="ctx-row"><span style="color:var(--sub);font-size:11.5px;">　↳ 本窗已勾选世界书 (${C.getActiveBooksForSess(sess).length}本/${st.wbAllCnt}条)</span><span style="color:var(--sub);font-size:11.5px;">${st.wbAllTk.toLocaleString()} tk</span></div><div class="ctx-row"><span>本次触发角色卡 (${st.trigCardCnt}/${st.boundCardCnt}张)</span><b>${st.cardTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>小手机同步记忆 ${st.isPh?'<span style="color:var(--ok);font-size:10px;">(已绑定)</span>':'<span style="color:var(--sub);font-size:10px;">(未绑定)</span>'}</span><b>${st.phTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>剧情对话 (携 ${st.sentCnt}/${st.totalMsgs} 条)</span><b>${st.hSentTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>附件占用 (${st.attFiles}文件 / ${st.attImgs}图)</span><b>${st.attTk.toLocaleString()} tk</b></div></div>`;
+      b.innerHTML=`<div class="card" style="border-color:var(--gold);"><div style="display:flex;justify-content:space-between;align-items:baseline;"><b style="color:var(--gold);font-size:15px;">已用 ${C.fmtNum(st.tot)} / 1,000,000</b><span style="font-size:12px;color:var(--gold);font-weight:700;">${st.pct.toFixed(2)}%</span></div><div class="ctx-track"><div class="ctx-fill" style="width:${Math.max(st.tot>0?1:0,st.pct)}%;"></div></div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--sub);"><span>剩余：${st.rem.toLocaleString()} tk</span><span>当前对话：<b>${st.rounds} 轮</b>（${st.totalMsgs} 条${st.hiddenCnt?` · 已隐藏 ${st.hiddenCnt} 条`:''}）</span></div>${st.hiddenCnt?`<div style="font-size:11px;color:var(--ok);margin-top:5px;">已有 ${st.hiddenCnt} 条旧楼层隐藏，本轮未发送（不计入 Token）</div>`:''}</div><div class="card"><div class="ctitle"><b style="color:var(--gold);">当前窗口上下文构成</b></div><div class="ctx-row"><span>系统提示词</span><b>${st.sysTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>窗口长期记忆 (${lmCnt}条 · 冻结缓存区)</span><b>${st.lmTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>本次触发世界书 (${st.wbTrCnt}条)</span><b>${st.wbTrTk.toLocaleString()} tk</b></div><div class="ctx-row"><span style="color:var(--sub);font-size:11.5px;">　↳ 本窗已勾选世界书 (${C.getActiveBooksForSess(sess).length}本/${st.wbAllCnt}条)</span><span style="color:var(--sub);font-size:11.5px;">${st.wbAllTk.toLocaleString()} tk</span></div><div class="ctx-row"><span>本次触发角色卡 (${st.trigCardCnt}/${st.boundCardCnt}张)</span><b>${st.cardTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>小手机同步记忆 ${st.isPh?'<span style="color:var(--ok);font-size:10px;">(已绑定)</span>':'<span style="color:var(--sub);font-size:10px;">(未绑定)</span>'}</span><b>${st.phTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>剧情对话 (实发 ${st.sentCnt}/${st.totalMsgs} 条${st.hiddenCnt?` · 藏${st.hiddenCnt}`:''})</span><b>${st.hSentTk.toLocaleString()} tk</b></div><div class="ctx-row"><span>附件占用 (${st.attFiles}文件 / ${st.attImgs}图)</span><b>${st.attTk.toLocaleString()} tk</b></div></div>`;
     }
 
     function openSessSidebar(){
@@ -202,7 +202,7 @@
       });
 
       b.querySelector('#wsExpChat').onclick=()=>{
-        const exp={version:1,type:'chat_history',title:sess.title,exportedAt:Date.now(),messages:sess.messages.map(m=>({role:m.role,content:m.content,ts:m.ts||Date.now(),swipes:m.swipes,swipeIdx:m.swipeIdx}))};
+        const exp={version:1,type:'chat_history',title:sess.title,exportedAt:Date.now(),messages:sess.messages.map(m=>({role:m.role,content:m.content,ts:m.ts||Date.now(),swipes:m.swipes,swipeIdx:m.swipeIdx,hiddenFromAi:!!m.hiddenFromAi}))};
         const a=document.createElement('a');
         a.href=URL.createObjectURL(new Blob([JSON.stringify(exp,null,2)],{type:'application/json'}));
         a.download=`${sess.title}_chat_${new Date().toISOString().slice(0,10)}.json`;
@@ -217,7 +217,7 @@
             const txt=typeof m.content==='string'?m.content:(Array.isArray(m.parts)?m.parts.map(p=>p.text||'').join(''):String(m.text||''));
             const role=(m.role==='user'||m.role==='human')?'user':'assistant';
             const sw=Array.isArray(m.swipes)&&m.swipes.length?m.swipes:[{text:txt,model:'导入记录',ts:m.ts||Date.now()}];
-            return{id:'imp_'+Date.now()+'_'+i,role,content:txt,swipes:sw,swipeIdx:Math.min(sw.length-1,Number(m.swipeIdx)||0),ts:m.ts||Date.now()};
+            return{id:'imp_'+Date.now()+'_'+i,role,content:txt,swipes:sw,swipeIdx:Math.min(sw.length-1,Number(m.swipeIdx)||0),ts:m.ts||Date.now(),hiddenFromAi:!!m.hiddenFromAi};
           });
           App.saveState(true);C.renderStory(false);$('storyDrawer').classList.remove('show');
           toast(`已导入 ${sess.messages.length} 条对话`);
