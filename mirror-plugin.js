@@ -6,8 +6,9 @@
     const {ic,escHtml,toast,alertBox,confirmBox}=App.ui;
 
     const MIRROR_ICON_SVG='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="7"/><path d="M9.5 7.5a3.5 3.5 0 0 1 5 0"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="8.5" y1="22" x2="15.5" y2="22"/></svg>';
+    const LS_JOBS_KEY='mirror_pending_jobs_v1';
 
-    /* === 注入独立样式（实底色 + 高层级防穿透） === */
+    /* === 独立样式 === */
     if(!document.getElementById('mirrorPluginStyle')){
       const st=document.createElement('style');
       st.id='mirrorPluginStyle';
@@ -18,10 +19,12 @@
         .mr-title{font-size:15px;font-weight:700;letter-spacing:.5px;color:var(--gold,#b8922a);}
         .mr-charbar{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 8px;border-bottom:1px solid var(--b-light,rgba(128,128,128,.16));flex-shrink:0;scrollbar-width:none;}
         .mr-charbar::-webkit-scrollbar{display:none;}
-        .mr-chip{display:flex;align-items:center;gap:6px;padding:5px 10px 5px 5px;border-radius:99px;border:1px solid var(--b-light,rgba(128,128,128,.22));background:var(--glass-sub,rgba(128,128,128,.06));cursor:pointer;flex-shrink:0;transition:all .18s;}
+        .mr-chip{display:flex;align-items:center;gap:6px;padding:5px 10px 5px 5px;border-radius:99px;border:1px solid var(--b-light,rgba(128,128,128,.22));background:var(--glass-sub,rgba(128,128,128,.06));cursor:pointer;flex-shrink:0;transition:all .18s;position:relative;}
         .mr-chip.active{border-color:var(--gold,#b8922a);background:rgba(212,175,55,.18);}
         .mr-chip-av{width:24px;height:24px;border-radius:50%;background:rgba(212,175,55,.22);background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--gold,#b8922a);}
         .mr-chip-nm{font-size:12px;font-weight:600;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+        .mr-dot{width:7px;height:7px;border-radius:50%;background:var(--gold,#d4af37);animation:mrPulse 1.2s infinite;flex-shrink:0;}
+        @keyframes mrPulse{0%,100%{opacity:.35;transform:scale(.85);}50%{opacity:1;transform:scale(1.15);}}
         .mr-body{flex:1;overflow-y:auto;padding:12px;-webkit-overflow-scrolling:touch;}
         .mr-card{background:var(--glass-sub,rgba(128,128,128,.06));border:1px solid var(--b-light,rgba(128,128,128,.16));border-radius:14px;padding:12px 13px;margin-bottom:11px;}
         .mr-card.gold{border-color:var(--b-gold,rgba(212,175,55,.45));}
@@ -54,8 +57,20 @@
         .mr-layer{position:absolute;inset:0;z-index:20;background:inherit;display:none;flex-direction:column;}
         .mr-layer.open{display:flex;}
         .mr-wb-item{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:rgba(128,128,128,.08);margin-bottom:6px;font-size:12.5px;cursor:pointer;}
+        .mr-run-banner{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:11px;background:rgba(212,175,55,.12);border:1px solid var(--b-gold,rgba(212,175,55,.45));font-size:12px;color:var(--gold,#b8922a);margin-bottom:10px;}
       `;
       document.head.appendChild(st);
+    }
+
+    /* === 同步持久化 pendingJobs 到 localStorage（防杀后台丢任务单） === */
+    function loadLsJobs(){
+      try{
+        const arr=JSON.parse(localStorage.getItem(LS_JOBS_KEY)||'[]');
+        return Array.isArray(arr)?arr:[];
+      }catch(_){return [];}
+    }
+    function saveLsJobs(list){
+      try{localStorage.setItem(LS_JOBS_KEY,JSON.stringify(list||[]));}catch(_){}
     }
 
     function getData(){
@@ -72,16 +87,29 @@
           wbMode:'follow',
           customWbIds:[],
           byChar:{},
-          forum:[]
+          forum:[],
+          pendingJobs:[]
         };
       }
       const d=S.pluginData.mirror;
       if(!d.byChar||typeof d.byChar!=='object')d.byChar={};
       if(!Array.isArray(d.forum))d.forum=[];
       if(!Array.isArray(d.customWbIds))d.customWbIds=[];
+      if(!Array.isArray(d.pendingJobs))d.pendingJobs=[];
       if(!d.wbMode)d.wbMode='follow';
       return d;
     }
+
+    // 启动时把 localStorage 里未完成的云端任务单合并回来
+    (function mergeLsJobsOnBoot(){
+      const md=getData(),ls=loadLsJobs();
+      if(!ls.length)return;
+      ls.forEach(j=>{
+        if(j&&j.jobId&&!j.local&&!md.pendingJobs.some(x=>x.jobId===j.jobId)){
+          md.pendingJobs.push(j);
+        }
+      });
+    })();
 
     function getCharBox(cardId){
       const d=getData();
@@ -104,11 +132,28 @@
       );
     }
 
-    /* === 世界书兼容读取 === */
+    /* === 次元镜专属云端标识（绝不与推送插件冲突报 403） === */
+    function getCloudCreds(){
+      let uid='',token='';
+      try{
+        uid=localStorage.getItem('mirror_cloud_uid_v2')||'';
+        token=localStorage.getItem('mirror_cloud_tok_v2')||'';
+      }catch(_){}
+      if(!uid){
+        uid='mr_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);
+        try{localStorage.setItem('mirror_cloud_uid_v2',uid);}catch(_){}
+      }
+      if(!token){
+        token='mtk_'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+        try{localStorage.setItem('mirror_cloud_tok_v2',token);}catch(_){}
+      }
+      return {uid,token};
+    }
+
+    /* === 世界书读取 === */
     function getAllWorldbooks(){
       const S=App.getState();
-      const list=S.worldbooks||S.worldBooks||S.wbs||S.lorebooks||S.worldBook||[];
-      return Array.isArray(list)?list:[];
+      return Array.isArray(S.worldBooks)?S.worldBooks:[];
     }
 
     function getActiveWorldbooks(){
@@ -118,13 +163,7 @@
         const set=new Set(md.customWbIds||[]);
         return all.filter(b=>set.has(b.id));
       }
-      const curSess=C.getCurSess?.();
-      const sessIds=curSess&&(curSess.worldbookIds||curSess.wbIds||curSess.worldBooks||curSess.selectedWbIds||curSess.wbs);
-      if(Array.isArray(sessIds)){
-        const set=new Set(sessIds);
-        return all.filter(b=>set.has(b.id));
-      }
-      return all.filter(b=>b.enabled===true||b.active===true||b.checked===true||b.on===true);
+      return C.getActiveBooksForSess(C.getCurSess())||[];
     }
 
     function formatWorldbooksText(){
@@ -132,35 +171,27 @@
       if(!active.length)return '';
       const blocks=[];
       active.forEach(wb=>{
-        const title=wb.name||wb.title||'未命名世界书';
+        const title=wb.name||'未命名世界书';
         const parts=[];
-        if(typeof wb.content==='string'&&wb.content.trim())parts.push(wb.content.trim());
-        if(typeof wb.text==='string'&&wb.text.trim())parts.push(wb.text.trim());
-        if(typeof wb.desc==='string'&&wb.desc.trim())parts.push(wb.desc.trim());
-        const entries=wb.entries||wb.items||wb.nodes||[];
-        if(Array.isArray(entries)){
-          entries.forEach(en=>{
-            if(!en||en.enabled===false||en.disabled===true)return;
-            const et=en.title||en.name||en.key||(Array.isArray(en.keys)?en.keys.join('/'):'');
-            const ec=en.content||en.text||en.value||'';
-            if(ec&&String(ec).trim())parts.push(et?`[${et}] ${String(ec).trim()}`:String(ec).trim());
-          });
-        }
-        if(parts.length)blocks.push(`《${title}》\n${parts.join('\n')}`);
+        (wb.entries||[]).forEach(e=>{
+          if(!e||e.disable||!String(e.content||'').trim())return;
+          parts.push(e.comment?`[${e.comment}]\n${String(e.content).trim()}`:String(e.content).trim());
+        });
+        if(parts.length)blocks.push(`《${title}》\n${parts.join('\n\n')}`);
       });
       return blocks.length?`【已启用的世界书设定】：\n${blocks.join('\n\n')}`:'';
     }
 
-    /* === 角色卡格式化（不含主线记忆） === */
+    /* === 角色卡基础人设（不含主线记忆） === */
     function formatCardPurePersona(card){
       if(!card)return '';
       const lines=[`姓名：${card.name||'未命名'}`];
       const fields=[
-        ['身份/简介',card.description||card.desc||card.bio],
+        ['设定/外貌',card.description],
         ['性格特征',card.personality],
-        ['背景设定',card.background||card.setting||card.lore],
-        ['说话风格/示例',card.mes_example||card.style||card.speech],
-        ['补充设定',card.note||card.extra||card.system_prompt]
+        ['背景设定',card.scenario],
+        ['说话风格/示例',card.mes_example],
+        ['补充设定',card.system_prompt]
       ];
       fields.forEach(([label,val])=>{
         if(val&&String(val).trim())lines.push(`${label}：${String(val).trim()}`);
@@ -213,7 +244,7 @@
         if(p.authorName===cardName||myReplies.length){
           const seg=[`[树洞帖 #${posts.length-pi}] 标题《${p.title}》（楼主：${p.alias}${p.authorName===cardName?'[即本人]':''}）\n正文：${p.content}`];
           if((p.replies||[]).length){
-            seg.push('楼内互动：\n'+p.replies.map(r=>`  - ${r.alias}${r.authorName===cardName?'[即本人]':(r.isUserAnomaly?'[神秘账号]':'')}：${r.text}`).join('\n'));
+            seg.push('楼内互动：\n'+p.replies.map(r=>`  - ${r.alias}${r.authorName===cardName?'[即本人]':(r.isUserAnomaly?'[神秘ID]':'')}：${r.text}`).join('\n'));
           }
           hits.push(seg.join('\n'));
         }
@@ -221,11 +252,10 @@
       return hits.join('\n\n');
     }
 
-    /* === 模型调用 === */
-    async function callMirrorLLM(staticSysPrompt,contextBlock,userTask,temp=0.95){
+    /* === 构建请求参数 === */
+    function buildMirrorRequestSpec(staticSysPrompt,contextBlock,userTask,temp=0.95){
       const S=App.getState(),md=getData();
       let isClaude=false,url='',key='',model='';
-
       const usePhone=md.apiSource==='phone'||!(S.storyProviders||[]).some(p=>p.key&&p.key.trim());
       if(usePhone){
         if(!S.api?.key?.trim())throw new Error('请先在【小手机设置】或【后台剧情API】配置 API Key');
@@ -245,7 +275,6 @@
         const activeMs=C.getProvActiveModels(prov);
         model=(md.model&&activeMs.includes(md.model))?md.model:(curSess?.storyProviderId===prov.id&&curSess.storyModel?curSess.storyModel:(prov.model||activeMs[0]));
       }
-
       const headers=isClaude
         ?{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'}
         :{'Content-Type':'application/json','Authorization':`Bearer ${key}`};
@@ -254,79 +283,235 @@
       if(isClaude){
         const sysBlocks=[{type:'text',text:staticSysPrompt,cache_control:{type:'ephemeral'}}];
         const userParts=[];
-        if(contextBlock&&contextBlock.trim()){
-          userParts.push({type:'text',text:contextBlock,cache_control:{type:'ephemeral'}});
-        }
+        if(contextBlock&&contextBlock.trim())userParts.push({type:'text',text:contextBlock,cache_control:{type:'ephemeral'}});
         userParts.push({type:'text',text:userTask});
-        bodyObj={
-          model,
-          max_tokens:4096,
-          system:sysBlocks,
-          messages:[{role:'user',content:userParts}],
-          temperature:Math.min(1,Math.max(0,temp))
-        };
+        bodyObj={model,max_tokens:4096,stream:false,system:sysBlocks,messages:[{role:'user',content:userParts}],temperature:Math.min(1,Math.max(0,temp))};
       }else{
         const fullUser=contextBlock&&contextBlock.trim()?`${contextBlock}\n\n${userTask}`:userTask;
-        bodyObj={
-          model,
-          messages:[{role:'system',content:staticSysPrompt},{role:'user',content:fullUser}],
-          temperature:temp
-        };
+        bodyObj={model,stream:false,messages:[{role:'system',content:staticSysPrompt},{role:'user',content:fullUser}],temperature:temp};
       }
-
-      let r=await C.smartFetch(url,{method:'POST',headers,body:JSON.stringify(bodyObj)},isClaude);
-      if(isClaude&&(r.status===401||r.status===403)){
-        r=await C.smartFetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`,'anthropic-version':'2023-06-01'},body:JSON.stringify(bodyObj)},true);
-      }
-      if(isClaude&&r.status===400){
-        const plainUser=contextBlock&&contextBlock.trim()?`${contextBlock}\n\n${userTask}`:userTask;
-        const fb={model,max_tokens:4096,system:staticSysPrompt,messages:[{role:'user',content:plainUser}],temperature:Math.min(1,Math.max(0,temp))};
-        r=await C.smartFetch(url,{method:'POST',headers,body:JSON.stringify(fb)},true);
-      }
-      if(r.status===400&&!isClaude&&'temperature' in bodyObj){
-        const fb={...bodyObj};delete fb.temperature;
-        r=await C.smartFetch(url,{method:'POST',headers,body:JSON.stringify(fb)},false);
-      }
-
-      const rawTxt=await r.text().catch(()=>'');
-      if(!r.ok)throw new Error(`HTTP ${r.status}: ${rawTxt.slice(0,220)}`);
-      let d=null;try{d=JSON.parse(rawTxt);}catch(_){throw new Error('返回非JSON: '+rawTxt.slice(0,140));}
-      if(d?.error)throw new Error(d.error.message||JSON.stringify(d.error).slice(0,180));
-      const out=isClaude?(d?.content?.map(x=>x.text||'').join('')||''):(d?.choices?.[0]?.message?.content||'');
-      if(!out.trim())throw new Error('模型返回为空');
-      return out.trim();
+      return {url,headers,bodyObj,isClaude};
     }
 
-    /* === 状态与界面（精准避开顶部状态栏 + 实底色防穿透） === */
+    /* === 云端后台任务队列（锁屏/切出/杀后台 100% 恢复） === */
+    const activePollTimers={};
+    const inFlightPolls=new Set();
+
+    function hasPendingJob(matchFn){
+      return getData().pendingJobs.some(matchFn);
+    }
+
+    function applyCompletedJob(job,rawOut){
+      const md=getData();
+      try{
+        if(job.kind==='observe'){
+          const box=getCharBox(job.cardId);
+          box.observations.push({id:'obs_'+Date.now(),ts:Date.now(),sceneHint:job.sceneHint||'',content:rawOut.trim(),anomalies:[]});
+          toast(`次元镜 · ${job.label||'日常'} 已生成`);
+        }else if(job.kind==='anomaly'){
+          const box=getCharBox(job.cardId);
+          const target=box.observations.find(x=>x.id===job.obsId)||box.observations[box.observations.length-1];
+          if(target){
+            target.anomalies=Array.isArray(target.anomalies)?target.anomalies:[];
+            target.anomalies.push({ts:Date.now(),sent:job.sent||'',reaction:rawOut.trim()});
+          }
+          toast(`次元镜 · ${job.label||'隔屏回应'} 已生成`);
+        }else if(job.kind==='phone'){
+          const box=getCharBox(job.cardId);
+          const parsed=C.extractJson(rawOut);
+          box.phoneData={
+            updatedAt:Date.now(),
+            cardTitle:String(parsed.cardTitle||'关于你'),
+            cardDesc:String(parsed.cardDesc||''),
+            cardPrompt:String(parsed.cardPrompt||''),
+            memories:Array.isArray(parsed.memories)?parsed.memories:[],
+            searches:Array.isArray(parsed.searches)?parsed.searches:[],
+            cart:Array.isArray(parsed.cart)?parsed.cart:[]
+          };
+          toast(`次元镜 · ${job.label||'手机记录'} 已更新`);
+        }else if(job.kind==='forum_new'){
+          const parsed=C.extractJson(rawOut);
+          const cards=App.getState().cards||[];
+          md.forum.unshift({
+            id:'mp_'+Date.now(),
+            ts:Date.now(),
+            authorName:String(parsed.authorName||cards[0]?.name||''),
+            alias:String(parsed.alias||'匿名用户'),
+            title:String(parsed.title||'无题'),
+            content:String(parsed.content||''),
+            replies:Array.isArray(parsed.replies)?parsed.replies.map(r=>({
+              authorName:String(r.authorName||''),
+              alias:String(r.alias||'匿名路人'),
+              isUserAnomaly:false,
+              text:String(r.text||'')
+            })).filter(r=>r.text):[]
+          });
+          toast('次元镜 · 匿名树洞有新帖');
+        }else if(job.kind==='forum_follow'){
+          const post=md.forum.find(p=>p.id===job.postId);
+          const arr=C.extractJson(rawOut);
+          if(post&&Array.isArray(arr)){
+            arr.forEach(r=>{
+              if(!r||!r.text)return;
+              post.replies.push({
+                authorName:String(r.authorName||''),
+                alias:String(r.alias||'匿名用户'),
+                isUserAnomaly:false,
+                text:String(r.text)
+              });
+            });
+          }
+          toast('次元镜 · 树洞后续评论已刷新');
+        }
+        App.saveState(true);
+      }catch(e){
+        alertBox('解析后台结果失败',e.message);
+      }
+    }
+
+    function removePendingJob(jobId){
+      const md=getData();
+      md.pendingJobs=md.pendingJobs.filter(j=>j.jobId!==jobId);
+      saveLsJobs(md.pendingJobs.filter(j=>!j.local));
+      clearTimeout(activePollTimers[jobId]);
+      delete activePollTimers[jobId];
+      inFlightPolls.delete(jobId);
+      App.saveState(true);
+      if(document.getElementById('mirrorWin')?.classList.contains('open'))renderAll();
+    }
+
+    function pollCloudJob(job,forceNow=false){
+      if(!job||!job.jobId||job.local)return;
+      if(forceNow&&activePollTimers[job.jobId]){
+        clearTimeout(activePollTimers[job.jobId]);
+        delete activePollTimers[job.jobId];
+      }
+      if(activePollTimers[job.jobId]||inFlightPolls.has(job.jobId))return;
+
+      const runCheck=async()=>{
+        delete activePollTimers[job.jobId];
+        const stillThere=getData().pendingJobs.find(x=>x.jobId===job.jobId);
+        if(!stillThere)return;
+        inFlightPolls.add(job.jobId);
+        try{
+          const r=await fetch('/api/push/story_poll',{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({uid:job.uid,token:job.token,jobId:job.jobId,ack:false})
+          });
+          const d=await r.json().catch(()=>null);
+          inFlightPolls.delete(job.jobId);
+          if(!d||d.status==='missing'){
+            if(Date.now()-(job.ts||0)>120000)removePendingJob(job.jobId);
+            else activePollTimers[job.jobId]=setTimeout(runCheck,3000);
+            return;
+          }
+          if(d.status==='done'){
+            fetch('/api/push/story_poll',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:job.uid,token:job.token,jobId:job.jobId,ack:true})}).catch(()=>{});
+            removePendingJob(job.jobId);
+            applyCompletedJob(job,String(d.text||''));
+            if(document.getElementById('mirrorWin')?.classList.contains('open'))renderAll();
+            return;
+          }
+          if(d.status==='error'||d.status==='aborted'){
+            fetch('/api/push/story_poll',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:job.uid,token:job.token,jobId:job.jobId,ack:true})}).catch(()=>{});
+            removePendingJob(job.jobId);
+            if(d.status==='error')alertBox(`次元镜后台报错 (${job.label||''})`,d.error||'生成失败');
+            return;
+          }
+          activePollTimers[job.jobId]=setTimeout(runCheck,2000);
+        }catch(_){
+          inFlightPolls.delete(job.jobId);
+          activePollTimers[job.jobId]=setTimeout(runCheck,3000);
+        }
+      };
+      runCheck();
+    }
+
+    function resumeAllPendingJobs(forceNow=false){
+      const md=getData();
+      const ls=loadLsJobs();
+      ls.forEach(j=>{
+        if(j&&j.jobId&&!j.local&&!md.pendingJobs.some(x=>x.jobId===j.jobId)){
+          md.pendingJobs.push(j);
+        }
+      });
+      (md.pendingJobs||[]).forEach(j=>pollCloudJob(j,forceNow));
+    }
+
+    async function submitMirrorJob(jobMeta,staticSys,ctxBlock,userTask,temp=0.95){
+      const spec=buildMirrorRequestSpec(staticSys,ctxBlock,userTask,temp);
+      const {uid,token}=getCloudCreds();
+      const jobId='mr_'+Date.now()+'_'+Math.floor(Math.random()*9999);
+
+      let cloudErr='';
+      try{
+        const r=await fetch('/api/push/story_run',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({
+            uid,token,jobId,
+            url:spec.url,
+            headers:spec.headers,
+            bodyObj:spec.bodyObj,
+            isClaude:spec.isClaude,
+            sessionTitle:`次元镜 · ${jobMeta.label||'番外'}`
+          })
+        });
+        const d=await r.json().catch(()=>null);
+        if(r.ok&&d&&d.ok){
+          const job={...jobMeta,jobId,uid,token,ts:Date.now()};
+          const md=getData();
+          md.pendingJobs.push(job);
+          saveLsJobs(md.pendingJobs.filter(j=>!j.local));
+          App.saveState(true);
+          renderAll();
+          toast('已交由阿里云后台生成，可随时切屏/锁屏');
+          pollCloudJob(job,true);
+          return;
+        }
+        cloudErr=`HTTP ${r.status} ${d?.error||''}`.trim();
+      }catch(e){
+        cloudErr=e.message||'网络异常';
+      }
+
+      toast(`云端后台未接通(${cloudErr})，改为当前页生成`);
+      const fakeJob={...jobMeta,jobId,ts:Date.now(),local:true};
+      getData().pendingJobs.push(fakeJob);
+      renderAll();
+      try{
+        const r=await C.smartFetch(spec.url,{method:'POST',headers:spec.headers,body:JSON.stringify(spec.bodyObj)},spec.isClaude);
+        const rawTxt=await r.text().catch(()=>'');
+        if(!r.ok)throw new Error(`HTTP ${r.status}: ${rawTxt.slice(0,200)}`);
+        const d=JSON.parse(rawTxt);
+        const out=spec.isClaude?(d?.content?.map(x=>x.text||'').join('')||''):(d?.choices?.[0]?.message?.content||'');
+        if(!out.trim())throw new Error('模型返回为空');
+        removePendingJob(jobId);
+        applyCompletedJob(fakeJob,out);
+        if(document.getElementById('mirrorWin')?.classList.contains('open'))renderAll();
+      }catch(e){
+        removePendingJob(jobId);
+        alertBox('生成失败',e.message);
+      }
+    }
+
+    /* === 状态与界面 === */
     let activeTab='observe';
     let inputMode='observe';
-    let busy=false;
 
     function syncMirrorLayout(){
       const dev=document.getElementById('device');
       const w=document.getElementById('mirrorWin');
       if(!dev||!w)return;
-
-      // 1. 动态读取宿主实底色，防止半透明透出桌面图标
       const refEl=document.getElementById('win')||dev;
       const bgCol=getComputedStyle(refEl).backgroundColor;
-      if(bgCol&&bgCol!=='rgba(0, 0, 0, 0)'&&bgCol!=='transparent'){
-        w.style.backgroundColor=bgCol;
-      }
-
-      // 2. 自动测量「返回剧情」状态栏的底部位置，绝不被挡住
+      if(bgCol&&bgCol!=='rgba(0, 0, 0, 0)'&&bgCol!=='transparent')w.style.backgroundColor=bgCol;
       let topOffset=54;
       const devRect=dev.getBoundingClientRect();
-      const sbar=dev.querySelector('#status,.status,.statusbar,.sbar,.top-bar');
+      const sbar=dev.querySelector('.sbar');
       if(sbar&&sbar.offsetHeight>0){
         const r=sbar.getBoundingClientRect();
         topOffset=Math.max(44,Math.ceil(r.bottom-devRect.top));
-      }else{
-        const backStoryBtn=[...dev.querySelectorAll('button,div,span')].find(el=>el.textContent&&el.textContent.includes('返回剧情')&&el.offsetHeight>0&&el.offsetHeight<60);
-        if(backStoryBtn){
-          const r=backStoryBtn.getBoundingClientRect();
-          topOffset=Math.max(44,Math.ceil(r.bottom-devRect.top+8));
-        }
       }
       w.style.paddingTop=topOffset+'px';
       const setLayer=w.querySelector('#mrSetLayer');
@@ -372,7 +557,12 @@
         renderAll();
       });
 
-      // 监听 device 状态：如果主程序切回剧情/关闭了 app-open，自动收起次元镜，绝不和主屏幕重合
+      const backStoryBtn=document.getElementById('btnBackStory');
+      if(backStoryBtn&&!backStoryBtn.dataset.mrHooked){
+        backStoryBtn.dataset.mrHooked='1';
+        backStoryBtn.addEventListener('click',()=>closeMirrorApp(),true);
+      }
+
       new MutationObserver(()=>{
         if(!dev.classList.contains('app-open')&&w.classList.contains('open')){
           w.querySelector('#mrSetLayer')?.classList.remove('open');
@@ -397,6 +587,7 @@
       document.getElementById('device')?.classList.add('app-open');
       w.classList.add('open');
       syncMirrorLayout();
+      resumeAllPendingJobs(true);
       renderAll();
     }
 
@@ -421,11 +612,14 @@
         bar.innerHTML='<span style="font-size:12px;color:var(--sub);">请先在后台「角色卡库」添加至少 1 位角色</span>';
         return;
       }
-      bar.innerHTML=cards.map(k=>`
-        <div class="mr-chip ${cur&&cur.id===k.id?'active':''}" data-kid="${k.id}">
+      bar.innerHTML=cards.map(k=>{
+        const running=hasPendingJob(j=>j.cardId===k.id);
+        return `<div class="mr-chip ${cur&&cur.id===k.id?'active':''}" data-kid="${k.id}">
           <div class="mr-chip-av" style="${C.avStyle(k.avImg)}">${k.avImg?'':escHtml(k.name.slice(0,1))}</div>
           <span class="mr-chip-nm">${escHtml(k.name)}</span>
-        </div>`).join('');
+          ${running?'<span class="mr-dot" title="后台生成中"></span>':''}
+        </div>`;
+      }).join('');
       bar.querySelectorAll('.mr-chip').forEach(el=>el.onclick=()=>{
         const md=getData();
         md.selectedCardId=el.dataset.kid;
@@ -453,9 +647,11 @@
         return;
       }
       const box=getCharBox(card.id),list=box.observations;
+      const charBusy=hasPendingJob(j=>j.cardId===card.id&&(j.kind==='observe'||j.kind==='anomaly'));
       if(!list.length)inputMode='observe';
 
-      body.innerHTML=list.length?list.map((ob,idx)=>`
+      const runBanner=charBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span>${escHtml(card.name)} 正在阿里云后台生成中，可随时切去别的角色或锁屏...</span></div>`:'';
+      body.innerHTML=runBanner+(list.length?list.map((ob,idx)=>`
         <div class="mr-card ${idx===list.length-1?'gold':''}">
           <div class="mr-obs-meta">
             <span>日常片段 #${idx+1}${ob.sceneHint?` · ${escHtml(ob.sceneHint)}`:''} · ${C.fmtMsgTime(ob.ts)}</span>
@@ -472,7 +668,7 @@
               <div class="mr-obs-txt">${escHtml(an.reaction)}</div>
             </div>`).join('')}
         </div>`).join('')
-        :`<div class="mr-empty">这是一个身份互换的平行番外。<br>在 <b style="color:var(--gold);">${escHtml(card.name)}</b> 所在的真实世界里，根本没有「你」这个人。<br>你对他来说，只是一个虚构的纸片人/虚拟角色。<br><br>点下方「看看他在干嘛」，偷看他私下为了虚拟的你做了什么。</div>`;
+        :`<div class="mr-empty">这是一个身份互换的平行番外。<br>在 <b style="color:var(--gold);">${escHtml(card.name)}</b> 所在的真实世界里，根本没有「你」这个人。<br>你对他来说，只是一个虚构的纸片人/虚拟角色。<br><br>点下方「看看ta」，偷看他私下为了虚拟的你做了什么。</div>`);
 
       body.querySelectorAll('.mr-cp-obs').forEach(b=>b.onclick=()=>{
         const ob=list[Number(b.dataset.i)];if(!ob)return;
@@ -494,7 +690,7 @@
         </div>
         <div class="mr-inp-row">
           <input class="inp" id="mrObsInp" placeholder="${inputMode==='observe'?'可留空直接看，或填时间/场景（如：第二天晚上）...':'输入你想隔着屏幕对ta说的话...'}" style="padding:8px 10px;font-size:12.5px;">
-          <button class="btn" id="mrObsGo" style="width:78px;padding:8px 0;font-size:12.5px;flex-shrink:0;" ${busy?'disabled':''}>${busy?'加载中':(inputMode==='observe'?'看看ta':'发送')}</button>
+          <button class="btn" id="mrObsGo" style="width:78px;padding:8px 0;font-size:12.5px;flex-shrink:0;" ${charBusy?'disabled':''}>${charBusy?'后台中':(inputMode==='observe'?'看看ta':'发送')}</button>
         </div>`;
 
       bar.querySelector('#mrModeObs').onclick=()=>{inputMode='observe';renderObserveTab();};
@@ -505,17 +701,13 @@
     }
 
     async function runObservation(card,hint){
-      if(busy)return;
-      busy=true;renderObserveTab();
-      toast(`正在偷看 ${card.name} 的日常...`);
-      try{
-        const box=getCharBox(card.id);
-        const wbText=formatWorldbooksText();
-        const obsHist=formatFullCharObservations(card.id);
-        const phoneMem=formatCharPhoneMemory(card.id);
-        const forumMem=formatCharForumMemory(card.name);
+      if(hasPendingJob(j=>j.cardId===card.id&&(j.kind==='observe'||j.kind==='anomaly')))return;
+      const wbText=formatWorldbooksText();
+      const obsHist=formatFullCharObservations(card.id);
+      const phoneMem=formatCharPhoneMemory(card.id);
+      const forumMem=formatCharForumMemory(card.name);
 
-        const staticSys=`你正在写一篇「身份互换」设定的独立平行番外。
+      const staticSys=`你正在写一篇「身份互换」设定的独立平行番外。
 【核心前提（务必准确理解，切勿跑偏成科幻/灵异！）】：
 1. 这是一个与主线无关的平行番外。在「${card.name}」生活的正常现实世界里，根本没有用户这个真人。
 2. 对「${card.name}」来说，用户就是一个**虚构的虚拟角色 / 纸片人**（就像现实生活中人们喜欢二次元角色、游戏角色、小说角色或聊天软件里的虚拟恋人一样）。
@@ -533,38 +725,30 @@ ${formatCardPurePersona(card)}
 【在 ta 的世界里，作为虚拟角色的你】：
 ${getUserVirtualBrief()}`;
 
-        const ctxParts=[];
-        if(obsHist)ctxParts.push(`【本番外此前已发生的全部时间线（请牢记并自然承接）】：\n${obsHist}`);
-        if(phoneMem)ctxParts.push(`【ta 手机/私下已存在的关于你的记录】：\n${phoneMem}`);
-        if(forumMem)ctxParts.push(`【ta 曾在匿名树洞里发过/回过的内容】：\n${forumMem}`);
+      const ctxParts=[];
+      if(obsHist)ctxParts.push(`【本番外此前已发生的全部时间线（请牢记并自然承接）】：\n${obsHist}`);
+      if(phoneMem)ctxParts.push(`【ta 手机/私下已存在的关于你的记录】：\n${phoneMem}`);
+      if(forumMem)ctxParts.push(`【ta 曾在匿名树洞里发过/回过的内容】：\n${forumMem}`);
+      const userTask=`${hint?`【本次片段的时间/场景线索】：${hint}\n`:''}请写出此刻「${card.name}」在没有你的现实生活里，私下正做着什么。`;
 
-        const userTask=`${hint?`【本次片段的时间/场景线索】：${hint}\n`:''}请写出此刻「${card.name}」在没有你的现实生活里，私下正做着什么。`;
-
-        const out=await callMirrorLLM(staticSys,ctxParts.join('\n\n====================\n\n'),userTask,0.95);
-        box.observations.push({id:'obs_'+Date.now(),ts:Date.now(),sceneHint:hint,content:out,anomalies:[]});
-        App.saveState(true);
-      }catch(e){
-        alertBox('加载失败',e.message);
-      }finally{
-        busy=false;renderObserveTab();
-      }
+      try{
+        await submitMirrorJob({kind:'observe',cardId:card.id,sceneHint:hint,label:`${card.name}日常`},staticSys,ctxParts.join('\n\n====================\n\n'),userTask,0.95);
+      }catch(e){alertBox('提交失败',e.message);}
     }
 
     async function runAnomaly(card,sentText){
-      if(busy)return;
+      if(hasPendingJob(j=>j.cardId===card.id&&(j.kind==='observe'||j.kind==='anomaly')))return;
       const txt=String(sentText||'').trim();
       if(!txt){toast('请先输入你想隔着屏幕对ta说的话');return;}
       const box=getCharBox(card.id);
       const lastObs=box.observations[box.observations.length-1];
       if(!lastObs){toast('请先看一个日常片段');return;}
-      busy=true;renderObserveTab();
-      toast('正在隔屏发送你的回应...');
-      try{
-        const wbText=formatWorldbooksText();
-        const obsHist=formatFullCharObservations(card.id);
-        const phoneMem=formatCharPhoneMemory(card.id);
 
-        const staticSys=`你正在续写「身份互换」平行番外中“打破次元壁”的一刻。
+      const wbText=formatWorldbooksText();
+      const obsHist=formatFullCharObservations(card.id);
+      const phoneMem=formatCharPhoneMemory(card.id);
+
+      const staticSys=`你正在续写「身份互换」平行番外中“打破次元壁”的一刻。
 【核心前提】：
 在「${card.name}」的认知里，用户只是个虚构的纸片人/虚拟角色，绝不可能真的有自我意识、也不可能知道他在现实里正做什么。
 但就在此刻，用户在他的手机/电脑/屏幕里，突然发出了下面这句完全超出常理、仿佛真的在看着他本人的真实回应。
@@ -581,21 +765,14 @@ ${formatCardPurePersona(card)}
 【作为虚拟角色的你】：
 ${getUserVirtualBrief()}`;
 
-        const ctxParts=[];
-        if(obsHist)ctxParts.push(`【截至目前的全部番外时间线与刚刚正在发生的场景】：\n${obsHist}`);
-        if(phoneMem)ctxParts.push(`【ta 手机里已有的关于你的记录】：\n${phoneMem}`);
+      const ctxParts=[];
+      if(obsHist)ctxParts.push(`【截至目前的全部番外时间线与刚刚正在发生的场景】：\n${obsHist}`);
+      if(phoneMem)ctxParts.push(`【ta 手机里已有的关于你的记录】：\n${phoneMem}`);
+      const userTask=`【此刻，屏幕里的你突然向「${card.name}」发出了这句真实回应】：\n${txt}\n\n请紧接此处，写出「${card.name}」的实时反应。`;
 
-        const userTask=`【此刻，屏幕里的你突然向「${card.name}」发出了这句真实回应】：\n${txt}\n\n请紧接此处，写出「${card.name}」的实时反应。`;
-
-        const reaction=await callMirrorLLM(staticSys,ctxParts.join('\n\n====================\n\n'),userTask,0.95);
-        lastObs.anomalies=Array.isArray(lastObs.anomalies)?lastObs.anomalies:[];
-        lastObs.anomalies.push({ts:Date.now(),sent:txt,reaction});
-        App.saveState(true);
-      }catch(e){
-        alertBox('发送失败',e.message);
-      }finally{
-        busy=false;renderObserveTab();
-      }
+      try{
+        await submitMirrorJob({kind:'anomaly',cardId:card.id,obsId:lastObs.id,sent:txt,label:`${card.name}隔屏回应`},staticSys,ctxParts.join('\n\n====================\n\n'),userTask,0.95);
+      }catch(e){alertBox('提交失败',e.message);}
     }
 
     /* === 模块 2：他手机里的你 === */
@@ -609,20 +786,23 @@ ${getUserVirtualBrief()}`;
         return;
       }
       const box=getCharBox(card.id),pd=box.phoneData;
+      const phoneBusy=hasPendingJob(j=>j.cardId===card.id&&j.kind==='phone');
+      const runBanner=phoneBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span>正在阿里云后台同步 ${escHtml(card.name)} 的手机记录，可切屏或锁屏...</span></div>`:'';
+
       if(!pd){
-        body.innerHTML=`
+        body.innerHTML=runBanner+`
           <div class="mr-empty">
             还没有翻看过 <b style="color:var(--gold);">${escHtml(card.name)}</b> 的手机。<br>
             看看在这个没有你的世界里，他是怎么记录虚拟的你、偷偷搜索了什么、又为你花过什么心思。<br><br>
-            <button class="btn" id="mrPeekGo" style="width:auto;padding:10px 22px;" ${busy?'disabled':''}>${busy?'翻看中...':'偷看他的手机记录'}</button>
+            <button class="btn" id="mrPeekGo" style="width:auto;padding:10px 22px;" ${phoneBusy?'disabled':''}>${phoneBusy?'后台读取中...':'偷看他的手机记录'}</button>
           </div>`;
         body.querySelector('#mrPeekGo').onclick=()=>runPeekPhone(card);
         return;
       }
-      body.innerHTML=`
+      body.innerHTML=runBanner+`
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding:0 2px;">
           <span style="font-size:11.5px;color:var(--sub);">上次同步：${C.fmtMsgTime(pd.updatedAt)}</span>
-          <button class="bmini" id="mrPeekRef" ${busy?'disabled':''}>${busy?'同步更新中...':'同步最新记录'}</button>
+          <button class="bmini" id="mrPeekRef" ${phoneBusy?'disabled':''}>${phoneBusy?'后台同步中...':'同步最新记录'}</button>
         </div>
 
         <div class="mr-card gold">
@@ -662,17 +842,13 @@ ${getUserVirtualBrief()}`;
     }
 
     async function runPeekPhone(card){
-      if(busy)return;
-      busy=true;renderPhoneTab();
-      toast(`正在翻看 ${card.name} 的手机...`);
-      try{
-        const box=getCharBox(card.id);
-        const wbText=formatWorldbooksText();
-        const obsHist=formatFullCharObservations(card.id);
-        const prevPhone=formatCharPhoneMemory(card.id);
-        const forumMem=formatCharForumMemory(card.name);
+      if(hasPendingJob(j=>j.cardId===card.id&&j.kind==='phone'))return;
+      const wbText=formatWorldbooksText();
+      const obsHist=formatFullCharObservations(card.id);
+      const prevPhone=formatCharPhoneMemory(card.id);
+      const forumMem=formatCharForumMemory(card.name);
 
-        const staticSys=`你是「身份互换」平行番外的手机记录生成器。
+      const staticSys=`你是「身份互换」平行番外的手机记录生成器。
 【核心前提（切勿写成科幻或外星人！）】：
 这是一个独立平行番外。在「${card.name}」的正常现实生活里，用户并不真实存在，只是「${card.name}」深深喜欢着的一个**虚构的纸片人 / 虚拟角色**（就像现实中人们喜欢二次元或虚拟恋人一样）。
 严禁把用户写成外星人、电子幽灵、神秘数据流或高维观测者！
@@ -698,35 +874,20 @@ ${formatCardPurePersona(card)}
 【作为虚拟角色的你】：
 ${getUserVirtualBrief()}`;
 
-        const ctxParts=[];
-        if(obsHist)ctxParts.push(`【本番外已发生的全部日常与互动记录】：\n${obsHist}`);
-        if(prevPhone)ctxParts.push(`【上一次读取到的手机记录（请在此基础上保留并自然更新）】：\n${prevPhone}`);
-        if(forumMem)ctxParts.push(`【ta 在匿名树洞里说过的话】：\n${forumMem}`);
+      const ctxParts=[];
+      if(obsHist)ctxParts.push(`【本番外已发生的全部日常与互动记录】：\n${obsHist}`);
+      if(prevPhone)ctxParts.push(`【上一次读取到的手机记录（请在此基础上保留并自然更新）】：\n${prevPhone}`);
+      if(forumMem)ctxParts.push(`【ta 在匿名树洞里说过的话】：\n${forumMem}`);
+      const userTask=prevPhone
+        ?`请结合最新番外进展，同步更新「${card.name}」手机里的最新记录 JSON。`
+        :`请生成「${card.name}」手机里关于用户的私密记录 JSON（memories、searches、cart 各 3~5 条）。`;
 
-        const userTask=prevPhone
-          ?`请结合最新番外进展，同步更新「${card.name}」手机里的最新记录 JSON。`
-          :`请生成「${card.name}」手机里关于用户的私密记录 JSON（memories、searches、cart 各 3~5 条）。`;
-
-        const raw=await callMirrorLLM(staticSys,ctxParts.join('\n\n====================\n\n'),userTask,0.95);
-        const parsed=C.extractJson(raw);
-        box.phoneData={
-          updatedAt:Date.now(),
-          cardTitle:String(parsed.cardTitle||'关于你'),
-          cardDesc:String(parsed.cardDesc||''),
-          cardPrompt:String(parsed.cardPrompt||''),
-          memories:Array.isArray(parsed.memories)?parsed.memories:[],
-          searches:Array.isArray(parsed.searches)?parsed.searches:[],
-          cart:Array.isArray(parsed.cart)?parsed.cart:[]
-        };
-        App.saveState(true);
-      }catch(e){
-        alertBox('读取失败',e.message);
-      }finally{
-        busy=false;renderPhoneTab();
-      }
+      try{
+        await submitMirrorJob({kind:'phone',cardId:card.id,label:`${card.name}的手机`},staticSys,ctxParts.join('\n\n====================\n\n'),userTask,0.95);
+      }catch(e){alertBox('提交失败',e.message);}
     }
 
-    /* === 模块 4：匿名树洞（多角色修罗场） === */
+    /* === 模块 4：匿名树洞 === */
     function renderForumTab(){
       const w=document.getElementById('mirrorWin');if(!w)return;
       const body=w.querySelector('#mrBody'),bar=w.querySelector('#mrBar');
@@ -736,13 +897,16 @@ ${getUserVirtualBrief()}`;
         body.innerHTML='<div class="mr-empty">请先在后台「角色卡库」添加角色卡，树洞里才会出现他们的匿名帖子。</div>';
         return;
       }
-      body.innerHTML=`
+      const forumBusy=hasPendingJob(j=>j.kind==='forum_new'||j.kind==='forum_follow');
+      const runBanner=forumBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span>匿名树洞正在阿里云后台刷新中，可随时切屏或锁屏...</span></div>`:'';
+
+      body.innerHTML=runBanner+`
         <div class="mr-card gold" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;">
           <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
             <input type="checkbox" id="mrRevealChk" ${md.revealRealNames?'checked':''} style="accent-color:var(--gold);width:16px;height:16px;">
             <span>上帝透视真名</span>
           </label>
-          <button class="btn" id="mrNewPost" style="width:auto;padding:7px 14px;font-size:12px;" ${busy?'disabled':''}>${busy?'刷新中...':'刷新一条匿名帖'}</button>
+          <button class="btn" id="mrNewPost" style="width:auto;padding:7px 14px;font-size:12px;" ${forumBusy?'disabled':''}>${forumBusy?'后台中...':'刷新一条匿名帖'}</button>
         </div>
         ${posts.length?posts.map((p,pi)=>`
           <div class="mr-post">
@@ -750,7 +914,7 @@ ${getUserVirtualBrief()}`;
             <div class="mr-post-meta">
               <span><b>${escHtml(p.alias)}</b>${md.revealRealNames&&p.authorName?`<span class="mr-real-tag">${escHtml(p.authorName)}</span>`:''} · ${C.fmtMsgTime(p.ts)}</span>
               <div style="display:flex;gap:5px;">
-                <button class="bmini mr-f-more" data-i="${pi}" ${busy?'disabled':''} style="padding:2px 7px;font-size:10.5px;">蹲后续</button>
+                <button class="bmini mr-f-more" data-i="${pi}" ${forumBusy?'disabled':''} style="padding:2px 7px;font-size:10.5px;">蹲后续</button>
                 <button class="bmini danger mr-f-del" data-i="${pi}" style="padding:2px 6px;font-size:10.5px;">删</button>
               </div>
             </div>
@@ -767,7 +931,7 @@ ${getUserVirtualBrief()}`;
               </div>`:''}
             <div style="display:flex;gap:6px;margin-top:9px;">
               <input class="inp mr-f-inp" data-i="${pi}" placeholder="以「神秘ID」亲自下场回复..." style="padding:7px 9px;font-size:12px;">
-              <button class="bmini mr-f-send" data-i="${pi}" ${busy?'disabled':''} style="flex-shrink:0;padding:6px 10px;">发送</button>
+              <button class="bmini mr-f-send" data-i="${pi}" ${forumBusy?'disabled':''} style="flex-shrink:0;padding:6px 10px;">发送</button>
             </div>
           </div>`).join('')
           :'<div class="mr-empty">他们彼此都不知道对方的真实身份，却都在匿名树洞里提起同一个不存在于现实的人。<br><br>点右上角「刷新一条匿名帖」看看谁先忍不住发了帖。</div>'}`;
@@ -804,17 +968,13 @@ ${getUserVirtualBrief()}`;
     }
 
     async function runNewForumPost(){
-      if(busy)return;
-      const S=App.getState(),cards=S.cards||[];
+      if(hasPendingJob(j=>j.kind==='forum_new'||j.kind==='forum_follow'))return;
+      const cards=App.getState().cards||[];
       if(!cards.length)return;
-      busy=true;renderForumTab();
-      toast('正在刷新匿名树洞...');
-      try{
-        const md=getData();
-        const wbText=formatWorldbooksText();
-        const {roster,oldPosts}=buildForumRosterAndMirrorCtx();
+      const wbText=formatWorldbooksText();
+      const {roster,oldPosts}=buildForumRosterAndMirrorCtx();
 
-        const staticSys=`你是「身份互换」平行番外的匿名树洞论坛生成引擎。
+      const staticSys=`你是「身份互换」平行番外的匿名树洞论坛生成引擎。
 【核心设定（生活化，勿写科幻灵异）】：
 以下角色都生活在同一个现实世界里（不含主线记忆），他们彼此不知道对方在网上的匿名马甲，却都不约而同地喜欢上了同一个**虚构的纸片人 / 虚拟角色**（用户）。
 请挑选 1 位角色匿名发帖，并让其他 1~4 位角色（或楼主本人）在评论区以匿名马甲互动。
@@ -840,47 +1000,25 @@ ${roster}
 【他们共同喜欢的虚拟角色】：
 ${getUserVirtualBrief()}`;
 
-        const raw=await callMirrorLLM(staticSys,oldPosts,'生成一条全新的匿名树洞帖子及初始评论区互动。',0.95);
-        const parsed=C.extractJson(raw);
-        md.forum.unshift({
-          id:'mp_'+Date.now(),
-          ts:Date.now(),
-          authorName:String(parsed.authorName||cards[0].name),
-          alias:String(parsed.alias||'匿名用户'),
-          title:String(parsed.title||'无题'),
-          content:String(parsed.content||''),
-          replies:Array.isArray(parsed.replies)?parsed.replies.map(r=>({
-            authorName:String(r.authorName||''),
-            alias:String(r.alias||'匿名路人'),
-            isUserAnomaly:false,
-            text:String(r.text||'')
-          })).filter(r=>r.text):[]
-        });
-        App.saveState(true);
-      }catch(e){
-        alertBox('刷新树洞失败',e.message);
-      }finally{
-        busy=false;renderForumTab();
-      }
+      try{
+        await submitMirrorJob({kind:'forum_new',label:'匿名树洞新帖'},staticSys,oldPosts,'生成一条全新的匿名树洞帖子及初始评论区互动。',0.95);
+      }catch(e){alertBox('提交失败',e.message);}
     }
 
     async function runForumFollowup(postIdx,userAnomalyText){
-      if(busy)return;
+      if(hasPendingJob(j=>j.kind==='forum_new'||j.kind==='forum_follow'))return;
       const md=getData(),post=md.forum[postIdx];
       if(!post)return;
       if(userAnomalyText){
         post.replies.push({authorName:'',alias:'[神秘ID]',isUserAnomaly:true,text:userAnomalyText});
         App.saveState(true);
       }
-      busy=true;renderForumTab();
-      toast(userAnomalyText?'已发送回复，等待楼内反应...':'正在刷新后续评论...');
-      try{
-        const wbText=formatWorldbooksText();
-        const {roster}=buildForumRosterAndMirrorCtx();
-        const histText=`【标题】：${post.title}\n【楼主 ${post.alias}(真名:${post.authorName})】：${post.content}\n【完整楼内评论】：\n`+
-          (post.replies||[]).map(r=>`- ${r.alias}${r.authorName?`(真名:${r.authorName})`:''}: ${r.text}`).join('\n');
+      const wbText=formatWorldbooksText();
+      const {roster}=buildForumRosterAndMirrorCtx();
+      const histText=`【标题】：${post.title}\n【楼主 ${post.alias}(真名:${post.authorName})】：${post.content}\n【完整楼内评论】：\n`+
+        (post.replies||[]).map(r=>`- ${r.alias}${r.authorName?`(真名:${r.authorName})`:''}: ${r.text}`).join('\n');
 
-        const staticSys=`你是「身份互换」平行番外匿名树洞的评论区续写引擎。
+      const staticSys=`你是「身份互换」平行番外匿名树洞的评论区续写引擎。
 根据本帖与已有评论，让名单中的 2~3 位角色继续用各自的匿名马甲回复（之前出现过的角色沿用原马甲）。
 ${userAnomalyText?'【特别注意】：刚才楼里出现了一个「[神秘ID]」的回复，口吻和内容像极了他们共同喜欢的那个“本不该真实存在的虚拟角色”本人！请按每个角色的性格写出他们看到这条回复后的真实反应（怀疑是恶作剧、心头一震、追问等，完全自由发挥）。':'请自然推进楼里的交流或暗自较劲，完全按角色性格自由发挥。'}
 
@@ -893,25 +1031,9 @@ ${roster}
 【作为虚拟角色的你】：
 ${getUserVirtualBrief()}`;
 
-        const raw=await callMirrorLLM(staticSys,histText,'请生成后续评论 JSON 数组。',0.95);
-        const arr=C.extractJson(raw);
-        if(Array.isArray(arr)){
-          arr.forEach(r=>{
-            if(!r||!r.text)return;
-            post.replies.push({
-              authorName:String(r.authorName||''),
-              alias:String(r.alias||'匿名用户'),
-              isUserAnomaly:false,
-              text:String(r.text)
-            });
-          });
-          App.saveState(true);
-        }
-      }catch(e){
-        alertBox('加载后续失败',e.message);
-      }finally{
-        busy=false;renderForumTab();
-      }
+      try{
+        await submitMirrorJob({kind:'forum_follow',postId:post.id,label:'树洞后续'},staticSys,histText,'请生成后续评论 JSON 数组。',0.95);
+      }catch(e){alertBox('提交失败',e.message);}
     }
 
     /* === 次元镜独立设置 === */
@@ -925,7 +1047,7 @@ ${getUserVirtualBrief()}`;
 
       sb.innerHTML=`
         <div class="mr-card gold">
-          <div class="mr-sec-hd"><span>使用的模型线路（实时保存）</span></div>
+          <div class="mr-sec-hd"><span>使用的模型线路（支持阿里云后台代跑）</span></div>
           <select class="sel" id="mrApiSrc" style="margin-bottom:8px;">
             <option value="story" ${md.apiSource!=='phone'?'selected':''}>使用主剧情 API 线路</option>
             <option value="phone" ${md.apiSource==='phone'?'selected':''}>使用小手机独立 API</option>
@@ -951,7 +1073,7 @@ ${getUserVirtualBrief()}`;
             ${allWbs.length?allWbs.map(wb=>`
               <label class="mr-wb-item">
                 <input type="checkbox" class="mr-wb-chk" value="${escHtml(wb.id)}" ${(md.customWbIds||[]).includes(wb.id)?'checked':''} style="accent-color:var(--gold);width:16px;height:16px;">
-                <span style="flex:1;">${escHtml(wb.name||wb.title||'未命名世界书')}</span>
+                <span style="flex:1;">${escHtml(wb.name||'未命名世界书')}</span>
               </label>`).join('')
               :'<div style="font-size:12px;color:var(--sub);">后台暂未创建世界书</div>'}
           </div>
@@ -1003,8 +1125,11 @@ ${getUserVirtualBrief()}`;
         md.userProfile=e.target.value;
         App.saveState();
       };
-      sb.querySelector('#mrClearAll').onclick=()=>confirmBox('清空次元镜','确定清空所有日常记录、手机记录和匿名树洞吗？',()=>{
-        md.byChar={};md.forum=[];
+      sb.querySelector('#mrClearAll').onclick=()=>confirmBox('清空次元镜','确定清空所有日常记录、手机记录、匿名树洞和进行中的后台任务吗？',()=>{
+        md.byChar={};md.forum=[];md.pendingJobs=[];
+        saveLsJobs([]);
+        Object.keys(activePollTimers).forEach(k=>{clearTimeout(activePollTimers[k]);delete activePollTimers[k];});
+        inFlightPolls.clear();
         App.saveState(true);
         w.querySelector('#mrSetLayer').classList.remove('open');
         renderAll();
@@ -1031,6 +1156,14 @@ ${getUserVirtualBrief()}`;
       ensureMirrorIcon();
       new MutationObserver(()=>ensureMirrorIcon()).observe(g1El,{childList:true});
     }
+
+    // 切回前台 / 解锁 / 页面恢复时，强制立刻拉取阿里云后台任务
+    document.addEventListener('visibilitychange',()=>{
+      if(document.visibilityState==='visible')resumeAllPendingJobs(true);
+    });
+    window.addEventListener('pageshow',()=>resumeAllPendingJobs(true));
+    window.addEventListener('focus',()=>resumeAllPendingJobs(true));
+    setTimeout(()=>resumeAllPendingJobs(true),800);
 
     window.StoryMirror={open:openMirrorApp,close:closeMirrorApp};
   }
