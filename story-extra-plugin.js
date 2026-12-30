@@ -271,6 +271,8 @@ ${lines.join('\n')}`;
     $('mapManageBtn').onclick=()=>{$('mapMask').classList.remove('show');window.StoryBackend?.openBackendMap();};
 
     /* === 4. 剧情生图与动态 CG (MiniMax I2V) === */
+    const IMG_QUALITY_SUFFIX='perfect facial modeling, harmonious delicate proportions, symmetrical features, smooth natural facial contours, clean soft jawline, clear expressive focused eyes, vivid natural expression, fine soft light and shadow transitions; natural layered hair, loose wispy strands, soft highlights, naturally fluffy; realistic fabric texture, natural folds and drape, fitting refined accessories; hands clearly rendered when visible, strictly five slender fingers per hand, clear knuckles, neat nails, natural finger spacing and wrist connection; relaxed natural candid storytelling pose, natural depth of field, never directly overhead camera angle; rich lived-in scene details, accurate perspective, consistent ambient and character lighting; soft atmospheric lighting, gentle highlights and shadows, subtle flash feel, cinematic mood, delicate color grading, realistic photographic depth of field; ultra HD, 8K, intricate details, complete composition, clean image';
+
     async function generateTurnImage(msgIdx){
       if(imgGenBusy){toast('正在生图中...');return;}
       const S=App.getState(),sess=C.getCurSess(),ip=C.getSessImgProv(sess),sp=C.getSessStoryProv(sess);
@@ -281,17 +283,18 @@ ${lines.join('\n')}`;
       imgGenBusy=true;toast('正在读取本轮剧情生成竖屏画面...');
       try{
         const sceneTxt=String(sw.text||m.content||'').slice(0,2200),appHints=[];
-        (sw.charCards||[]).forEach(cc=>{const k=C.findCardByName(cc.name);if(k&&k.description)appHints.push(`${k.name}外貌：${k.description.slice(0,220)}`);});
-        if(!appHints.length)S.cards.forEach(k=>{if(sceneTxt.includes(k.name)||sceneTxt.includes(k.name.slice(0,2)))appHints.push(`${k.name}外貌：${(k.description||'').slice(0,220)}`);});
-        let finalPrompt='';
+        (sw.charCards||[]).forEach(cc=>{const k=C.findCardByName(cc.name);if(k&&k.description)appHints.push(`${k.name}外貌设定：${k.description.slice(0,800)}`);});
+        if(!appHints.length)S.cards.forEach(k=>{if(sceneTxt.includes(k.name)||sceneTxt.includes(k.name.slice(0,2)))appHints.push(`${k.name}外貌设定：${(k.description||'').slice(0,800)}`);});
+        const stylePrefix=String(sess.imgSysPrompt||'').trim();
+        let midPrompt='';
         if(sess.imgUsePromptLLM!==false&&sp&&sp.key.trim()&&sp.vendor!=='claude'){
-          toast('按画面风格提炼并脱敏英文提示词...');
-          const sysP=`你是专业AI视觉画面提示词师。请严格遵守用户的画面风格要求：${sess.imgSysPrompt||'cinematic composition'}。\n要求：\n1. 必须采用手机竖屏 9:16 构图（vertical 9:16 portrait）。\n2. 只描写可见的视觉元素：角色发型、发色、瞳色、表情、动作、服装材质、光影与环境背景。\n3. 严禁出现具体未成年年龄、初中小学生、teenager、child、minor 等容易触发审核的词汇，统一以年轻成年人（young adult）的视觉特征来描述。\n4. 直接输出一段 200~400 词的纯英文 Prompt，不要中文、不要前缀或解释。`;
+          toast('按角色卡与本轮剧情提炼英文提示词...');
+          const sysP=`你是专业AI视觉画面提示词师。请严格遵守用户的画面风格前缀：${stylePrefix||'cinematic composition'}。\n要求：\n1. 必须采用手机竖屏 9:16 构图（vertical 9:16 portrait），自然变化机位与景别（如正面、四分之三侧面、侧面抓拍、特写、半身或对角线构图），镜头绝不位于头顶正上方，人物为视觉焦点。\n2. 严格以提供的角色卡外貌设定为基础，精准还原发型、发色、刘海、瞳色、体型、气质、配饰与当前服装，严禁擅自更改角色特征。\n3. 详细描写本轮剧情中肉眼可见的微表情、视线方向、肢体姿势、手部互动动作以及人物之间的距离感。\n4. 严格还原当前所处场景的真实环境、家具、物品摆件、生活痕迹与对应光源方向。\n5. 严禁出现内心独白、对话台词或抽象形容词，直接输出一段 400~800 词的纯英文提示词，不要中文、不要分段标题、不要前缀或解释。`;
           const prRes=await C.smartFetch(C.apiUrl(sp.base,sp.path),{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${sp.key.trim()}`},body:JSON.stringify({model:sess.storyModel||sp.model,temperature:0.7,messages:[{role:'system',content:sysP},{role:'user',content:`${appHints.length?'【角色外貌】\n'+appHints.join('\n')+'\n\n':''}【本轮剧情】\n${sceneTxt}`}]})});
-          if(prRes.ok){const pd=await prRes.json();finalPrompt=(pd?.choices?.[0]?.message?.content||'').trim();}
+          if(prRes.ok){const pd=await prRes.json();midPrompt=(pd?.choices?.[0]?.message?.content||'').trim();}
         }
-        if(!finalPrompt)finalPrompt=sceneTxt.slice(0,550);
-        finalPrompt=`vertical 9:16 portrait aspect ratio, ${sess.imgSysPrompt?sess.imgSysPrompt.trim()+', ':''}${finalPrompt}`;
+        if(!midPrompt)midPrompt=`vertical 9:16 portrait aspect ratio, ${sceneTxt.slice(0,550)}`;
+        const finalPrompt=[stylePrefix,midPrompt,IMG_QUALITY_SUFFIX].filter(Boolean).join(', ');
         toast(`调用 ${model} 生成竖屏画面...`);
         const url=C.apiUrl(ip.base,ip.path);let imgSrc='';
         if(ip.mode==='chat'){

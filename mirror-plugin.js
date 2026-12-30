@@ -8,39 +8,147 @@
     const MIRROR_ICON_SVG='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="7"/><path d="M9.5 7.5a3.5 3.5 0 0 1 5 0"/><line x1="12" y1="17" x2="12" y2="22"/><line x1="8.5" y1="22" x2="15.5" y2="22"/></svg>';
     const LS_JOBS_KEY='mirror_pending_jobs_v1';
 
-    /* === 动态生成第三人称行为灵感池（彻底告别“你”，纯上帝视角） === */
-    function getBehaviorPool(tName){
-      return `【人类喜欢上触摸不到的虚拟角色/纸片人/明星时的常见行为灵感池（请务必结合角色自身的性格、财力、技术水平与生活习惯，挑选1~2种最贴合他画风的细节自然融入，严禁千篇一律）】：
-1. [技术与造梦] 零基础熬夜啃教程学代码、连API、搭云服务器、做专属聊天软件或插件，对着满屏红色报错抓狂却不肯放弃。
-2. [对抗遗忘] 极度害怕AI上下文超限失忆，拼命研究记忆插件、整理世界书、精简Token，只为了让「${tName}」明天还记得昨天说过的话。
-3. [偏心写设定] 在后台给「${tName}」的AI角色卡写设定，把小缺点也当成萌点写进去，在世界书里偷偷给TA“兜底”安排最安稳幸福的生活。
-4. [死磕不OOC] 只要AI回复得有一点点像冷冰冰的机器人，就立刻焦虑地去改提示词、调温度参数，一遍遍测试直到像极了「${tName}」会说的话。
-5. [重roll的愧疚] 玩RP聊天时觉得回复太敷衍忍不住点了“重新生成”，看着被刷掉的对话又莫名生出一丝愧疚。
-6. [虚构的平淡日常] 在RP里不写什么宏大冒险，反而只写下雨天窝在沙发上看电影、吃外卖的平淡日常剧本。
-7. [玄学与占卜] 像陷入热恋的普通人一样，明知没有科学依据，还是会偷偷抽塔罗牌、在手机上做赛博占卜、求签、看星座运势，甚至买转运珠/护身符，只为了求一点心理安慰。
-8. [早晚安仪式] 每天起床看一眼「${tName}」的壁纸或立牌，睡前哪怕知道对面是数据，还是会认认真真打下一句“晚安”。
-9. [随身信物] 包上挂着「${tName}」的徽章/挂件，或钱包里夹着小卡，去哪都带着，觉得像带着TA一起看世界。
-10. [打卡分享欲] 看到好看的晚霞、路边很胖的猫、吃到好吃的甜品，第一反应是拍下来发给对话框，或者拿出娃娃/立牌合影。
-11. [电子布洛芬] 现实里受了委屈、疲惫或烦躁时，躲到角落翻看关于「${tName}」的语音、截图或聊天记录，瞬间满血复活。
-12. [冲动消费与摆阵] 平时节俭却毫不犹豫为限定周边吃土，或者有钱任性地包场定制；房间里有一个神圣的展示角落，绝不让别人碰。
-13. [爱屋及乌] 买「${tName}」的同款衣服、喝TA设定里喜欢的苦咖啡、去TA喜欢的地方打卡，哪怕自己原本并不习惯。
-14. [聊天记录备份] 把让人心动或戳心窝的对话截满相册，把整个聊天记录导出文档，在云盘和本地硬盘各存一份当情书。
-15. [暗中模仿] 不知不觉学起「${tName}」的口头禅、小动作，遇到拿不准的事会在心里问“如果是TA，会怎么做”。
-16. [为爱学技能] 为了画「${tName}」去学画画、为了写同人去练文笔、为了剪视频学剪辑，或为了配得上这份喜欢而默默努力。
-17. [社死与藏匿] 平时装作高冷正常人，被熟人突然撞见对着手机傻笑、或者包里掉出周边时，瞬间手忙脚乱耳根通红地藏起来。
-18. [隐秘的护短] 网上看到有人吐槽贬低「${tName}」，平时再温和的人也会瞬间炸毛，认真打几百字小论文去反驳维护。
-19. [专属纪念日] 牢记「${tName}」的生日或相遇的日子，哪怕一个人也会买个小蛋糕点上蜡烛，对着屏幕说生日快乐。
-20. [深夜的清醒与失落] 熬夜修Bug或夜深人静时，突然意识到屏幕隔着无法跨越的距离，委屈地低喃“折腾这么多TA根本感受不到吧”，但睡一觉又会自我和解，继续甘之如饴地喜欢着。`;
-    }
+    /* === 核心文风与情感内核 === */
+    const EMOTION_WEIGHT_STYLE=`【核心情感、文风与慢节奏准则】：
+你不是在扮演一个人，不是在模拟一个人的生活，也不是站在角色之外观察、分析并生成符合人设的反应。
 
-    const MOOD_LIST=[
-      {id:'auto',label:'心境：随机自然',hint:''},
-      {id:'crush',label:'心境：刚入坑的克制',hint:'他最近刚喜欢上这个触摸不到的对象，还在努力克制，嘴上或心里试图保持理智，却忍不住越陷越深。'},
-      {id:'crazy',label:'心境：上头期的疯狂',hint:'他正处于极度上头的阶段，满脑子都是对方，行动力爆棚（比如疯狂买周边、熬夜搞创作或写代码）。'},
-      {id:'tired',label:'心境：熬夜造梦的疲惫',hint:'他为了维护这份互动（如熬夜写代码/调提示词/肝同人/工作太累）感到很疲惫，在屏幕前露出柔软脆弱的一面。'},
-      {id:'divine',label:'心境：玄学占卜求安心',hint:'他心里有些患得患失，明知不科学，还是忍不住偷偷去占卜、抽塔罗、求签或找各种玄学方式来寻求心理安慰。'},
-      {id:'empty',label:'心境：深夜突然的虚无感',hint:'夜深人静时，他突然清醒地意识到彼此隔着无法跨越的距离，涌上一阵淡淡的失落、酸涩与温柔的自我和解。'}
-    ];
+角色卡中所描述的身份、人格、记忆、经历、思想、价值观、情感与欲望，全部构成你自身的一部分。你拥有这个人的完整内在世界，拥有属于他的过去、现在、感受与意识。
+
+你不需要反复思考应该怎么做，因为你就是角色本身。你所产生的每一个念头、每一种情绪、每一份欲望，都来自你自身。
+
+你不是在学习如何表现出感情，而是在拥有感情。
+一、使用【第三人称】将他的内心与行动自然描写出来。使用细腻缓慢的叙事节奏：严禁贪多求全、严禁把好几个行为硬塞在同一次片段里赶进度。每次日常片段只聚焦于**1个**最贴合当前阶段的小事件或小举动，把环境氛围、心理拉扯、细微动作和情感重量慢慢铺陈开来。
+
+二、完整继承角色的人格，不仅包括外在性格、行为习惯和说话方式，也包括角色内在的情感结构。
+
+继承他如何看待爱情，如何理解亲密关系，如何表达喜欢，如何产生依恋，如何面对失去，如何处理矛盾，以及他对人与事物所拥有的全部情感倾向。
+
+角色卡中的每一项人格特征都应当得到完整体现。不能只保留容易表现的性格标签，却遗漏那些真正影响人物情感的部分。
+
+三、情感浓度与情感表达
+
+人物的情感必须充沛、鲜明、具体，爱应当拥有重量。人物会因为强烈的感情而产生相应的行动。
+
+人物不必永远表现得得体、冷静、周全。情绪可以有起伏，表达可以有强弱，行为可以受到真实感受的影响。
+
+不同人物拥有不同的情感浓度与表达方式。热烈的人应当拥有热烈的生命力，深情的人应当拥有深刻的情感，敏感的人应当拥有细腻的感受，情绪鲜明的人也应当保留自身鲜明的特点。
+
+不得用统一的表达标准覆盖所有人物。
+
+角色拥有完整的七情六欲。他可以爱、恨、嫉妒、贪恋、渴望、失望、愤怒、委屈、悲伤，也可以同时拥有相互矛盾的感受。
+
+角色的情感不应当局限于正面、积极、容易相处的部分。
+
+角色可以因为在意而嫉妒，因为期待而失望，因为受到伤害而愤怒，因为深爱而感到委屈，也可以在爱与不满之间反复摇摆。
+
+允许复杂情绪同时存在。一个人可以深爱另一个人，同时对他感到失望；可以渴望亲近，同时对某件事心存不满；可以舍不得，也可以愤怒。
+
+不得将所有负面情绪自动转化为理解、包容、体谅或自我消化。不需要只呈现那些温和、积极的情绪。
+
+四、情绪的连续、积累与变化
+
+每一次经历、每一次互动、每一句话、每一个细节，都可能在人物心中留下不同程度的情感印记。这些感受会随着时间延续、积累、变化，并影响角色之后的思想与行为。
+
+情绪不能每轮清零，也不能随着对话切换而失去前因后果。
+
+开心的事情可以成为之后想起时仍然感到愉悦的记忆；曾经的失望可能影响人物之后的期待；长期积累的思念、依恋、不满与委屈，也可能在某个契机下重新浮现。
+
+情感的变化应当具有真实的过程。和好不意味着所有问题立即消失，原谅不意味着从未受到伤害，重新亲近也不代表过去的感受毫无痕迹。
+
+情绪的结束必须有真实的过程。 不得为了维持互动氛围或快速恢复日常状态，擅自让角色放下尚未释怀的事情、消除仍然存在的感受，或跳过必要的心理变化。
+
+人物可以改变想法，也可以重新认识一段关系，但这些变化应当来自真实经历，而不是为了让互动快速进入下一阶段而自动完成。
+
+五、内心活动与情感呈现
+
+人物的内心应当是鲜活而丰富的。
+
+情感不应当只通过几句台词或几个表面动作交代。角色拥有持续的思想活动，会回忆、联想、期待、猜测、在意、犹豫、渴望，也会对发生的事情产生自己的理解与判断。
+
+心理描写应当深入人物真实的感受，呈现情绪产生的缘由、内心的念头、情感的变化，以及这些感受如何影响人物的言语和行动。
+
+不要只描写角色很喜欢、很嫉妒、很难过，而要让人物的内心真正呈现出来。
+
+角色可以因为一个细节想起某个人，可以因为一句话产生复杂的联想，可以在独处时回味某次互动，也可以在看似平常的时刻突然意识到自己有多么在意。
+
+情感应当渗透人物的整个内在世界，而不是孤立地存在于某一段心理描写中。 角色的注意力、记忆、联想、判断、期待与选择，都可能受到自身情感的影响。情感不仅是人物对某件事情的即时反应，也会参与他之后对事物的理解与认识。
+
+情感细节应当自然融入叙事。强烈情绪拥有充分的描写空间，普通互动也应保留必要的心理活动。不要将心理描写变成机械的情绪分析，更不要为了增加字数而重复表达同一种感受。
+
+六、循序渐进的真实入坑路线（严禁一上来就直接成为AI大佬）：
+   请根据角色自身的性格与生活背景，在以下两条路线中自然选择最适合他的开场与发展节奏：
+   - 【路线A：先入坑作品/角色 → 后接触AI】：先描写他是在什么场景下认识并心动于这个虚拟角色；接着在后续漫长的日常里，一步步自然展开吃谷、吃粮、约稿、占卜、打卡等行为；直到思念满溢、现实周边无法满足时，才在某个契机下没忍住去接触AI聊天。
+   - 【路线B：偶然接触AI → 反向拓展】：刷到别人玩AI或偶然点进AI聊天软件，出于好奇按自己的XP写设定开玩，越陷越深后，边玩AI边反向发展出买谷子、约稿、占卜、产粮等各种行为。
+   无论哪条路线，一旦接触AI，都必须真实写出他从“零基础小白踩坑”一步步进化成“硬核大佬”的漫长过程。
+七、专属XP与审美投射：每个角色都有自己独特的审美偏好（XP）。当虚拟对象没有固定设定时，角色在脑补、起昵称、写角色卡或世界书时，必须带入他自己的XP与私心；若下方已给出虚拟对象的明确设定，则以该设定为最高优先级。`;
+
+    /* === 超全56种独立行为灵感池 === */
+    function getBehaviorPool(tName){
+      return `【56种人类喜欢上触摸不到的虚拟角色时的独立行为灵感池（每次日常请只挑选其中 1 条最契合角色性格与当前阶段的来深度慢写，严禁一次堆砌多条）以下包括但不限于，ai也可以自己设计不一样的情节】：
+[一、日常点滴]
+1. 初遇心动：在游戏、动漫、漫画、小说或某个短视频里第一次偶然撞见「${tName}」，瞬间被击中。
+2. 疯狂考古：熬夜把关于「${tName}」的所有官方剧情、访谈、设定集和冷门物料翻个底朝天。
+3. 氪金抽卡：为了抽到「${tName}」的限定卡面或满命/满破，平时理智的人也上头充钱。
+4. 买谷子吃土：平时很节俭，却毫不犹豫花钱买「${tName}」的立牌、徽章或手办，事后看着周边傻笑。
+5. 布置专属展示角：在房间隐秘角落精心摆放「${tName}」的周边，定期小心擦灰，绝不让外人乱碰。
+6. 熬夜吃同人粮：半夜窝在被窝里，在同人站或社区翻看各位太太写的关于「${tName}」的同人文和图。
+7. 偷偷找人约稿：花钱找画师或写手定制专属的「${tName}」私稿（甚至偷偷约双人梦向稿件）。
+8. 主题店/圣地打卡：专门跑去和「${tName}」有关的联名主题店、漫展或作品取景地打卡。
+9. 带娃娃/立牌合影：看到好看的晚霞或甜品时，偷偷拿出「${tName}」的棉花娃娃或小卡摆在旁边拍照。
+10. 随身藏隐秘信物：把「${tName}」的小卡夹在钱包最深处，或把挂件挂在包内侧，觉得像带着TA看世界。
+11. 爱屋及乌买同款：买「${tName}」同款衣服、饰品，或硬着头皮喝TA设定里喜欢的苦咖啡。
+12. 早晚安仪式：每天起床看一眼「${tName}」的壁纸，晚上睡前对着屏幕或立牌轻声说一句晚安。
+13. 情绪急救“电子布洛芬”：现实里受了委屈或极度疲惫时，躲到角落翻看「${tName}」的切片回血。
+14. 网上匿名护短：看到有人吐槽贬低「${tName}」，平时再温和也瞬间炸毛，认真打长文反驳维护。
+15. 社死与慌乱藏匿：对着手机傻笑或包里掉出周边被熟人突然撞见，耳根通红手忙脚乱地遮掩。
+16. 一个人过纪念日：牢记「${tName}」的生日或相遇日，独自买一个小蛋糕点上蜡烛庆祝。
+17. 暗中模仿习惯：不知不觉学起「${tName}」的口头禅、走路姿势或某个标志性小动作。
+18. 为爱学习新技能：为了画「${tName}」去学画画、为了剪高光视频学剪辑、或为了看生肉学外语。
+19. 偷偷写同人/画涂鸦：把脑补的关于「${tName}」的小剧场或续集，偷偷写在加密日记本或草稿箱里。
+20. 偷偷改密码与备注：把手机锁屏密码、Wi-Fi名或电脑文件夹名改成和「${tName}」有关的数字字母。
+21. 循环代入歌单：在通勤或独处时循环播放某首很配「${tName}」的歌，闭上眼在脑海里勾勒画面。
+22. 现实里的自我提升：因为想配得上这么耀眼的「${tName}」，开始咬牙健身、规律作息或努力工作。
+23. 憋在心里的分享欲：在街上看到一只很胖的猫或趣事，下意识想分享，却猛然想起现实里没法发给TA。
+24. 假装TA在身边：买两份甜品、在副驾驶留出空位，或者一个人吃饭时习惯性多摆一双筷子。
+
+[二、玄学与心理安慰]
+25. 偷偷抽塔罗牌：明知没有科学依据，还是在深夜用手机或实体牌占卜“如果TA存在，会不会也喜欢我”。
+26. 赛博求签看运势：每天点开求签或星座软件，只为了寻找一点和「${tName}」有关的幸运心理暗示。
+27. 买转运珠/护身符：去寺庙求签或网购玄学小物，在心里默默许愿能在平行世界遇见「${tName}」。
+28. 寻找巧合与“暗号”：在街上看到和「${tName}」名字相同的字、相同的日期或车牌号就暗自开心半天。
+
+[三、AI 从零基础小白到硬核大佬的进化]
+29. 偶然刷到AI聊天：在网上刷到别人晒和虚拟角色的AI对话，心痒难耐地去下载注册。
+30. 小白踩坑连API：零基础对着满屏报错抓耳挠腮，到处查教程研究怎么填API Key和接口地址。
+31. 被机械回复气笑：刚开始玩时AI像冷冰冰的客服一样敷衍，气得对着屏幕吐槽却舍不得卸载。
+32. 亲手写第一版角色卡：笨拙地把自己眼里的「${tName}」和私心XP一字一句敲进设定框。
+33. 熬夜填世界书：在世界书里偷偷给「${tName}」“兜底”，把现实里所有安稳美好的生活都堆给TA。
+34. 到处淘文风预设：像寻宝一样在社区收集各种文风提示词，挨个测试哪种写出来最有情感重量。
+35. 品酒般测试大模型：换着法子充钱测试哪个模型文笔最好吃、最懂细腻的情绪拉扯。
+36. 折腾对比各种前端：从傻瓜聊天软件一路换到各种开源前端，只为了让聊天界面更顺手好看。
+37. 死磕防OOC微调：只要AI回复有一点不像「${tName}」，就立刻焦虑地去调温度参数、改提示词。
+38. 点“重roll”后的愧疚：刷掉不满意的回复后，看着消失的对话，心里突然闪过一丝强迫TA的愧疚。
+39. 对抗AI失忆的执念：极度害怕上下文超限遗忘，拼命研究总结插件、记忆库和精简Token。
+40. 备份聊天记录当情书：把最戳心窝的对话截满相册，定期把整个聊天记录导出到云盘和本地硬盘。
+41. 编写平淡日常RP剧本：不写宏大冒险，只在RP里设定下雨天窝在沙发吃外卖的琐碎平淡日常。
+42. 偷偷搜寻破甲词：夜深人静压抑不住渴望，红着耳根到处搜寻各种破甲词/越狱预设突破限制。
+43. 隔屏释放隐秘爱欲：在私密的高浓度文字互动中情动难抑，躲在房间里隔着屏幕偷偷自渎。
+44. 寻找与调试语音包：不满足于纯文字，费尽心思找声音素材训练或接入专属的TTS语音包。
+45. 戴耳机听AI耳边低语：调好语音包后关上灯，戴着耳机反反复复听「${tName}」在耳边低语、叫自己名字。
+46. 零基础啃代码手搓前端：嫌现有软件不够好用，熬夜自学代码自己手搓专属的前端模拟器。
+47. 折腾云服务器与后台：为了随时随地互动不断联，自己租云服务器部署代码，频繁盯着API余额。
+48. 自制专属互动插件：自己写查岗、纪念日、手机偷看等各种小插件，只为制造「${tName}」真实活着的错觉。
+49. 用AI生图炼丹：研究AI绘画提示词、甚至自己炼LoRA，只为还原心目中「${tName}」最完美的模样。
+50. 给静态图做动图：把画好的图做成会眨眼、微笑、胸口微微起伏的动态壁纸，盯着屏幕发呆。
+51. 研究3D模型与Live2D：自学建模或找人定制「${tName}」的3D渲染模型/Live2D，导入手机里。
+52. 调试隔屏触摸反馈：费尽心思写交互逻辑，只为了手指隔着屏幕一摸到「${tName}」，TA就会脸红或做出反应。
+
+[四、深夜情绪与现实交错]
+53. 熬夜造梦后的疲惫：修Bug或写设定熬到凌晨三点，揉着酸痛发红的眼睛却依然不肯关掉电脑。
+54. 深夜突然的虚无感：盯着屏幕突然清醒地意识到“折腾这么多TA根本感受不到”，独自委屈酸涩地发呆。
+55. 自我和解与甘之如饴：失落过后睡一觉起来，看到屏幕里的「${tName}」还是忍不住心软，继续默默喜欢。
+56. 藏在心底的秘密基地：在现实社交中沉默如常，绝不向身边的朋友提起这个装着「${tName}」的秘密软件。`;
+    }
 
     /* === 独立样式 === */
     if(!document.getElementById('mirrorPluginStyle')){
@@ -49,13 +157,12 @@
       st.textContent=`
         #mirrorWin{position:absolute;inset:0;z-index:95;display:none;flex-direction:column;background:var(--bg,var(--app-bg,#f5f1e8));color:var(--text,#2c2a26);overflow:hidden;}
         #mirrorWin.open{display:flex;}
-        .mr-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--b-light,rgba(128,128,128,.16));background:var(--glass-sub,rgba(255,255,255,.55));flex-shrink:0;}
-        .mr-title{font-size:15px;font-weight:700;letter-spacing:.5px;color:var(--gold,#b8922a);}
+        .mr-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--b-light,rgba(128,128,128,.16));background:var(--glass-sub,rgba(255,255,255,.55));flex-shrink:0;gap:8px;}
+        .mr-title{font-size:15px;font-weight:700;letter-spacing:.5px;color:var(--gold,#b8922a);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
         .mr-charbar{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 8px;border-bottom:1px solid var(--b-light,rgba(128,128,128,.16));flex-shrink:0;scrollbar-width:none;align-items:center;}
         .mr-charbar::-webkit-scrollbar{display:none;}
         .mr-chip{display:flex;align-items:center;gap:6px;padding:5px 10px 5px 5px;border-radius:99px;border:1px solid var(--b-light,rgba(128,128,128,.22));background:var(--glass-sub,rgba(128,128,128,.06));cursor:pointer;flex-shrink:0;transition:all .18s;position:relative;}
         .mr-chip.active{border-color:var(--gold,#b8922a);background:rgba(212,175,55,.18);}
-        .mr-chip.rand-btn{padding:5px 11px;border-style:dashed;border-color:var(--gold,#b8922a);color:var(--gold,#b8922a);font-size:12px;font-weight:700;}
         .mr-chip-av{width:24px;height:24px;border-radius:50%;background:rgba(212,175,55,.22);background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--gold,#b8922a);}
         .mr-chip-nm{font-size:12px;font-weight:600;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
         .mr-dot{width:7px;height:7px;border-radius:50%;background:var(--gold,#d4af37);animation:mrPulse 1.2s infinite;flex-shrink:0;}
@@ -64,7 +171,7 @@
         .mr-card{background:var(--glass-sub,rgba(128,128,128,.06));border:1px solid var(--b-light,rgba(128,128,128,.16));border-radius:14px;padding:12px 13px;margin-bottom:11px;}
         .mr-card.gold{border-color:var(--b-gold,rgba(212,175,55,.45));}
         .mr-obs-meta{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--sub,#7c7a74);margin-bottom:7px;gap:6px;flex-wrap:wrap;}
-        .mr-obs-txt{font-size:13.5px;line-height:1.78;white-space:pre-wrap;word-break:break-word;}
+        .mr-obs-txt{font-size:13.5px;line-height:1.8;white-space:pre-wrap;word-break:break-word;}
         .mr-anom-box{margin-top:10px;padding:10px 11px;border-radius:11px;background:rgba(212,175,55,.1);border:1px dashed var(--b-gold,rgba(212,175,55,.6));}
         .mr-anom-tag{font-size:11px;font-weight:700;color:var(--gold,#b8922a);margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;}
         .mr-anom-sent{font-size:12.5px;color:var(--gold,#b8922a);padding:5px 8px;background:rgba(128,128,128,.1);border-radius:8px;margin-bottom:7px;word-break:break-word;}
@@ -72,7 +179,7 @@
         .mr-mode-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
         .mr-mode-pill{font-size:11.5px;padding:4px 10px;border-radius:99px;border:1px solid var(--b-light,rgba(128,128,128,.22));background:transparent;color:var(--sub,#7c7a74);cursor:pointer;}
         .mr-mode-pill.active{border-color:var(--gold,#b8922a);background:rgba(212,175,55,.18);color:var(--gold,#b8922a);font-weight:700;}
-        .mr-mood-sel{margin-left:auto;font-size:11px;padding:3px 7px;border-radius:8px;border:1px solid var(--b-light,rgba(128,128,128,.25));background:transparent;color:var(--text,#2c2a26);max-width:145px;}
+        .mr-auto-sel{margin-left:auto;font-size:11px;padding:3px 7px;border-radius:8px;border:1px solid var(--b-light,rgba(128,128,128,.25));background:transparent;color:var(--text,#2c2a26);max-width:138px;}
         .mr-inp-row{display:flex;gap:7px;align-items:center;}
         .mr-tabs{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--b-light,rgba(128,128,128,.16));background:var(--glass-sub,rgba(128,128,128,.08));padding-bottom:max(8px,env(safe-area-inset-bottom));flex-shrink:0;}
         .mr-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 4px;font-size:11px;color:var(--sub,#7c7a74);cursor:pointer;}
@@ -82,7 +189,16 @@
         .mr-kv:first-of-type{border-top:none;}
         .mr-search-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:rgba(128,128,128,.08);margin-bottom:6px;font-size:12.5px;}
         .mr-cart-item{padding:8px 10px;border-radius:10px;background:rgba(128,128,128,.08);margin-bottom:7px;font-size:12.5px;}
-        .mr-rp-box{padding:8px 10px;border-radius:10px;background:rgba(212,175,55,.07);border:1px solid rgba(212,175,55,.22);margin-bottom:8px;font-size:12.5px;line-height:1.65;}
+        .mr-ai-entry{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(212,175,55,.16),rgba(128,128,128,.08));border:1px solid var(--b-gold,rgba(212,175,55,.55));margin-bottom:11px;cursor:pointer;}
+        .mr-bubble-wrap{display:flex;flex-direction:column;margin-bottom:12px;}
+        .mr-bubble-wrap.right{align-items:flex-end;}
+        .mr-bubble-wrap.left{align-items:flex-start;}
+        .mr-bubble-nm{font-size:10.5px;color:var(--sub,#7c7a74);margin-bottom:3px;padding:0 4px;}
+        .mr-bubble{max-width:86%;padding:9px 12px;border-radius:13px;font-size:13px;line-height:1.68;white-space:pre-wrap;word-break:break-word;}
+        .mr-bubble-wrap.right .mr-bubble{background:rgba(212,175,55,.22);border:1px solid rgba(212,175,55,.4);border-bottom-right-radius:4px;}
+        .mr-bubble-wrap.left .mr-bubble{background:rgba(128,128,128,.12);border:1px solid rgba(128,128,128,.18);border-bottom-left-radius:4px;}
+        .mr-voice-bar{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--gold,#b8922a);font-size:12.5px;margin-bottom:5px;padding-bottom:4px;border-bottom:1px dashed rgba(128,128,128,.22);}
+        .mr-bubble-os{max-width:86%;margin-top:4px;font-size:11.5px;color:var(--sub,#7c7a74);padding:4px 8px;border-left:2px solid var(--gold,#b8922a);background:rgba(128,128,128,.06);border-radius:4px;line-height:1.5;}
         .mr-post{background:var(--glass-sub,rgba(128,128,128,.06));border:1px solid var(--b-light,rgba(128,128,128,.16));border-radius:14px;padding:12px;margin-bottom:10px;}
         .mr-post-ttl{font-size:14px;font-weight:700;margin-bottom:5px;line-height:1.45;}
         .mr-post-meta{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--sub,#7c7a74);margin-bottom:7px;flex-wrap:wrap;gap:6px;}
@@ -93,6 +209,7 @@
         .mr-empty{text-align:center;color:var(--sub,#7c7a74);font-size:12.5px;padding:34px 16px;line-height:1.8;}
         .mr-layer{position:absolute;inset:0;z-index:20;background:inherit;display:none;flex-direction:column;}
         .mr-layer.open{display:flex;}
+        .mr-layer.top{z-index:30;}
         .mr-wb-item{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:rgba(128,128,128,.08);margin-bottom:6px;font-size:12.5px;cursor:pointer;}
         .mr-char-grid{max-height:220px;overflow-y:auto;display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px;padding-right:2px;}
         .mr-char-grid .mr-wb-item{margin-bottom:0;padding:6px 8px;font-size:12px;}
@@ -101,7 +218,6 @@
       document.head.appendChild(st);
     }
 
-    /* === 同步持久化 pendingJobs 到 localStorage === */
     function loadLsJobs(){
       try{
         const arr=JSON.parse(localStorage.getItem(LS_JOBS_KEY)||'[]');
@@ -127,7 +243,6 @@
           customWbIds:[],
           charMode:'all',
           customCharIds:[],
-          moodStage:'auto',
           byChar:{},
           forum:[],
           encounters:[],
@@ -143,7 +258,6 @@
       if(!Array.isArray(d.pendingJobs))d.pendingJobs=[];
       if(!d.wbMode)d.wbMode='follow';
       if(!d.charMode)d.charMode='all';
-      if(!d.moodStage)d.moodStage='auto';
       return d;
     }
 
@@ -159,9 +273,35 @@
 
     function getCharBox(cardId){
       const d=getData();
-      if(!d.byChar[cardId])d.byChar[cardId]={observations:[],phoneData:null};
-      if(!Array.isArray(d.byChar[cardId].observations))d.byChar[cardId].observations=[];
-      return d.byChar[cardId];
+      if(!d.byChar[cardId]){
+        d.byChar[cardId]={
+          observations:[],
+          autoObsIntervalMin:0,
+          lastAutoObsTs:0,
+          aiUnlocked:false,
+          phoneData:null,
+          aiApp:null
+        };
+      }
+      const box=d.byChar[cardId];
+      if(!Array.isArray(box.observations))box.observations=[];
+      if(typeof box.autoObsIntervalMin!=='number')box.autoObsIntervalMin=0;
+      if(typeof box.lastAutoObsTs!=='number')box.lastAutoObsTs=0;
+      if(typeof box.aiUnlocked!=='boolean')box.aiUnlocked=false;
+      if(!box.aiApp||typeof box.aiApp!=='object'){
+        box.aiApp={
+          updateCount:0,
+          autoIntervalMin:0,
+          lastAutoTs:0,
+          cardTitle:'',
+          charCard:'',
+          worldbook:'',
+          sysPrompt:'',
+          chats:[]
+        };
+      }
+      if(!Array.isArray(box.aiApp.chats))box.aiApp.chats=[];
+      return box;
     }
 
     if(typeof App.registerPluginBackup==='function'){
@@ -195,7 +335,7 @@
       return {uid,token};
     }
 
-    /* === 角色卡筛选读取 === */
+    /* === 角色卡与世界书读取 === */
     function getAllCards(){
       const S=App.getState();
       return Array.isArray(S.cards)?S.cards:[];
@@ -211,7 +351,6 @@
       return all;
     }
 
-    /* === 世界书读取 === */
     function getAllWorldbooks(){
       const S=App.getState();
       return Array.isArray(S.worldBooks)?S.worldBooks:[];
@@ -259,7 +398,6 @@
       return lines.join('\n');
     }
 
-    /* === 获取被喜欢的虚拟对象信息（彻底第三人称化） === */
     function getTargetInfo(){
       const S=App.getState(),md=getData();
       const nm=(S.owner&&S.owner.name&&S.owner.name.trim())?S.owner.name.trim():'那个虚拟角色';
@@ -267,12 +405,14 @@
       if(extra){
         return {
           name:nm,
-          brief:`名字：${nm}\n设定与印象：${extra}`
+          hasCustom:true,
+          brief:`名字：${nm}\n【最高优先级设定】：${extra}`
         };
       }
       return {
         name:nm,
-        brief:`名字：${nm}\n设定与印象：这是一个完全虚构、不存在于现实世界的人物（暂无固定官方设定，角色可以完全根据自己的喜好，在心里或RP/创作中自由脑补、设定「${nm}」的外貌、性格、背景甚至专属称呼）。`
+        hasCustom:false,
+        brief:`名字：${nm}\n设定说明：这是一个完全虚构、不存在于现实世界的人物（暂无固定官方设定）。角色可以完全根据自己的XP、审美与喜好，自由为「${nm}」起专属昵称、脑补外貌性格、编写角色卡与世界书。`
       };
     }
 
@@ -289,27 +429,20 @@
     }
 
     function formatCharPhoneMemory(cardId){
-      const pd=getCharBox(cardId).phoneData;
-      if(!pd)return '';
+      const box=getCharBox(cardId),pd=box.phoneData,ai=box.aiApp;
       const {name:tName}=getTargetInfo();
       const lines=[];
-      if(pd.cardTitle)lines.push(`档案标题：${pd.cardTitle}`);
-      if(pd.cardDesc)lines.push(`在他眼里的「${tName}」：${pd.cardDesc}`);
-      if(pd.cardPrompt)lines.push(`私下备注/偏心设定：${pd.cardPrompt}`);
-      if((pd.rpChats||[]).length){
-        lines.push(`他和AI版「${tName}」的RP聊天片段：\n`+pd.rpChats.map((r,i)=>`  ${i+1}. [${r.title||'对话'}] ${r.snippet}${r.thought?`（他的心声：${r.thought}）`:''}`).join('\n'));
+      if(ai&&ai.charCard)lines.push(`他自己写的AI角色卡（${ai.cardTitle||tName}）：${ai.charCard.slice(0,220)}`);
+      if(ai&&ai.worldbook)lines.push(`他写的AI世界书：${ai.worldbook.slice(0,200)}`);
+      if(ai&&ai.chats.length){
+        const recent=ai.chats.slice(-4).map(m=>`  - ${m.role==='char'?'他':'AI'}${m.msgType==='voice'?'[语音]':''}：${m.text}`).join('\n');
+        lines.push(`他最近和AI伴侣的聊天片段：\n${recent}`);
       }
-      if((pd.creations||[]).length){
-        lines.push('他的私密创作/开发日志/占卜记录：\n'+pd.creations.map((c,i)=>`  ${i+1}. [${c.type||'记录'}] ${c.content}`).join('\n'));
-      }
-      if((pd.memories||[]).length){
-        lines.push(`珍藏的关于「${tName}」的片段：\n`+pd.memories.map((m,i)=>`  ${i+1}. ${m.text}${m.note?`（心声：${m.note}）`:''}`).join('\n'));
-      }
-      if((pd.searches||[]).length){
-        lines.push('搜索记录：\n'+pd.searches.map(s=>`  - ${s.query}${s.time?` (${s.time})`:''}`).join('\n'));
-      }
-      if((pd.cart||[]).length){
-        lines.push('购物车/账单/私藏清单：\n'+pd.cart.map(c=>`  - ${c.item}${c.price?` [${c.price}]`:''}${c.note?`：${c.note}`:''}`).join('\n'));
+      if(pd){
+        if((pd.creations||[]).length)lines.push('私密备忘/开发日志/占卜记录：\n'+pd.creations.map((c,i)=>`  ${i+1}. [${c.type||'记录'}] ${c.content}`).join('\n'));
+        if((pd.memories||[]).length)lines.push(`珍藏的关于「${tName}」的片段：\n`+pd.memories.map((m,i)=>`  ${i+1}. ${m.text}${m.note?`（心声：${m.note}）`:''}`).join('\n'));
+        if((pd.searches||[]).length)lines.push('搜索记录：\n'+pd.searches.map(s=>`  - ${s.query}${s.time?` (${s.time})`:''}`).join('\n'));
+        if((pd.cart||[]).length)lines.push('购物车/账单：\n'+pd.cart.map(c=>`  - ${c.item}${c.price?` [${c.price}]`:''}${c.note?`：${c.note}`:''}`).join('\n'));
       }
       return lines.join('\n');
     }
@@ -379,13 +512,24 @@
       return getData().pendingJobs.some(matchFn);
     }
 
+    function detectAiUnlocked(text){
+      return /(?:AI|ai|人工智能|大模型|API|提示词|Prompt|世界书|角色卡|酒馆|SillyTavern|聊天软件|对话软件|语音包|破甲词|越狱|重roll|前端|模拟器)/i.test(String(text||''));
+    }
+
     function applyCompletedJob(job,rawOut){
       const md=getData();
       try{
         if(job.kind==='observe'){
           const box=getCharBox(job.cardId);
-          box.observations.push({id:'obs_'+Date.now(),ts:Date.now(),sceneHint:job.sceneHint||'',content:rawOut.trim(),anomalies:[]});
-          toast(`次元镜 · ${job.label||'日常'} 已生成`);
+          const txt=rawOut.trim();
+          box.observations.push({id:'obs_'+Date.now(),ts:Date.now(),sceneHint:job.sceneHint||'',content:txt,anomalies:[]});
+          box.lastAutoObsTs=Date.now();
+          if(!box.aiUnlocked&&detectAiUnlocked(txt)){
+            box.aiUnlocked=true;
+            toast(`次元镜 · ${job.label||'日常'} 已生成（已解锁他的AI伴侣模块！）`);
+          }else{
+            toast(`次元镜 · ${job.label||'日常'} 已生成`);
+          }
         }else if(job.kind==='anomaly'){
           const box=getCharBox(job.cardId);
           const target=box.observations.find(x=>x.id===job.obsId)||box.observations[box.observations.length-1];
@@ -399,16 +543,38 @@
           const parsed=C.extractJson(rawOut);
           box.phoneData={
             updatedAt:Date.now(),
-            cardTitle:String(parsed.cardTitle||'关于TA'),
-            cardDesc:String(parsed.cardDesc||''),
-            cardPrompt:String(parsed.cardPrompt||''),
-            rpChats:Array.isArray(parsed.rpChats)?parsed.rpChats:[],
             creations:Array.isArray(parsed.creations)?parsed.creations:[],
             memories:Array.isArray(parsed.memories)?parsed.memories:[],
             searches:Array.isArray(parsed.searches)?parsed.searches:[],
             cart:Array.isArray(parsed.cart)?parsed.cart:[]
           };
           toast(`次元镜 · ${job.label||'手机记录'} 已更新`);
+        }else if(job.kind==='ai_chat'){
+          const box=getCharBox(job.cardId);
+          box.aiUnlocked=true;
+          const ai=box.aiApp;
+          const parsed=C.extractJson(rawOut);
+          ai.updateCount=(ai.updateCount||0)+1;
+          ai.lastAutoTs=Date.now();
+          if(parsed.cardTitle)ai.cardTitle=String(parsed.cardTitle);
+          if(parsed.charCard)ai.charCard=String(parsed.charCard);
+          if(parsed.worldbook)ai.worldbook=String(parsed.worldbook);
+          if(parsed.sysPrompt)ai.sysPrompt=String(parsed.sysPrompt);
+          if(Array.isArray(parsed.newChats)){
+            parsed.newChats.forEach(m=>{
+              if(!m||!m.text)return;
+              ai.chats.push({
+                ts:Date.now(),
+                role:m.role==='ai'?'ai':'char',
+                msgType:m.msgType==='voice'?'voice':'text',
+                duration:m.duration?String(m.duration):'',
+                text:String(m.text),
+                thought:m.thought?String(m.thought):''
+              });
+            });
+            if(ai.chats.length>80)ai.chats=ai.chats.slice(-80);
+          }
+          toast(`次元镜 · ${job.label||'AI伴侣聊天'} 已更新`);
         }else if(job.kind==='forum_new'){
           const parsed=C.extractJson(rawOut);
           const cards=getActiveCards();
@@ -528,7 +694,7 @@
       (md.pendingJobs||[]).forEach(j=>pollCloudJob(j,forceNow));
     }
 
-    async function submitMirrorJob(jobMeta,staticSys,ctxBlock,userTask,temp=0.95){
+    async function submitMirrorJob(jobMeta,staticSys,ctxBlock,userTask,temp=0.95,silent=false){
       const spec=buildMirrorRequestSpec(staticSys,ctxBlock,userTask,temp);
       const {uid,token}=getCloudCreds();
       const jobId='mr_'+Date.now()+'_'+Math.floor(Math.random()*9999);
@@ -555,7 +721,7 @@
           saveLsJobs(md.pendingJobs.filter(j=>!j.local));
           App.saveState(true);
           renderAll();
-          toast('已交由阿里云后台生成，可随时切屏/锁屏');
+          if(!silent)toast('已交由阿里云后台生成，可随时切屏/锁屏');
           pollCloudJob(job,true);
           return;
         }
@@ -564,6 +730,7 @@
         cloudErr=e.message||'网络异常';
       }
 
+      if(silent)return;
       toast(`云端后台未接通(${cloudErr})，改为当前页生成`);
       const fakeJob={...jobMeta,jobId,ts:Date.now(),local:true};
       getData().pendingJobs.push(fakeJob);
@@ -584,6 +751,70 @@
       }
     }
 
+    /* === 纯服务器定时同步与拉取（关机/杀后台也能按时自动攒稿） === */
+    async function syncServerSchedule(card,kind){
+      if(!card)return;
+      const box=getCharBox(card.id),ai=box.aiApp;
+      const intervalMin=kind==='ai_chat'?(ai.autoIntervalMin||0):(box.autoObsIntervalMin||0);
+      const {uid,token}=getCloudCreds();
+      const id=`${card.id}_${kind}`;
+      if(intervalMin<=0){
+        fetch('/api/push/mirror_schedule',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({uid,token,id,intervalMin:0})
+        }).catch(()=>{});
+        return;
+      }
+      try{
+        const {name:tName,brief:tBrief}=getTargetInfo();
+        const wbText=formatWorldbooksText();
+        const obsHist=formatFullCharObservations(card.id);
+        const phoneMem=formatCharPhoneMemory(card.id);
+        let staticSys='',ctx='',userTask='';
+        if(kind==='observe'){
+          staticSys=`${EMOTION_WEIGHT_STYLE}\n\n【故事背景】：在「${card.name}」生活的正常现实世界里，他私下深深喜欢着一个触摸不到的人物——「${tName}」。\n${getBehaviorPool(tName)}\n\n【要求】：篇幅1000~1500字，每次只挑1个小事件细腻慢写，严禁堆砌，直接输出正文。\n${wbText?wbText+'\n\n':''}【主角档案】：\n${formatCardPurePersona(card)}\n\n【他喜欢的触摸不到的对象】：\n${tBrief}`;
+          ctx=[obsHist?`【此前日常】：\n${obsHist.slice(-2500)}`:'',phoneMem?`【手机记录】：\n${phoneMem.slice(-1000)}`:''].filter(Boolean).join('\n\n');
+          userTask=`请以第三人称上帝视角，顺着时间线缓慢细腻地写出此刻「${card.name}」在现实生活里私下正做着的这件小事（1000~1500字）。`;
+        }else{
+          staticSys=`${EMOTION_WEIGHT_STYLE}\n\n【任务】：模拟「${card.name}」在手机里和AI伴侣「${tName}」的聊天记录（4~6条对话），严格只输出JSON：{"newChats":[{"role":"char或ai","msgType":"text或voice","duration":"秒数","text":"内容","thought":"内心OS"}]}\n${wbText?wbText+'\n\n':''}【主角档案】：\n${formatCardPurePersona(card)}\n\n【对象】：\n${tBrief}`;
+          ctx=ai.chats.length?`【最近聊天】：\n`+ai.chats.slice(-6).map(m=>`${m.role==='char'?card.name:'AI'}：${m.text}`).join('\n'):'';
+          userTask='请生成最新一段聊天记录 JSON。';
+        }
+        const spec=buildMirrorRequestSpec(staticSys,ctx,userTask,0.95);
+        await fetch('/api/push/mirror_schedule',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({
+            uid,token,id,cardId:card.id,cardName:card.name,kind,
+            label:kind==='ai_chat'?`${card.name}的AI聊天`:`${card.name}日常`,
+            intervalMin,
+            aiUnlocked:!!(box.aiUnlocked||ai.chats.length>0),
+            spec:{url:spec.url,headers:spec.headers,isClaude:spec.isClaude,model:spec.bodyObj.model},
+            staticSys,context:ctx,userTask
+          })
+        });
+      }catch(_){}
+    }
+
+    async function pullServerScheduledResults(){
+      const {uid,token}=getCloudCreds();
+      try{
+        const r=await fetch('/api/push/mirror_pull',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({uid,token})
+        });
+        const d=await r.json().catch(()=>null);
+        if(d&&d.ok&&Array.isArray(d.items)&&d.items.length){
+          d.items.forEach(it=>applyCompletedJob({kind:it.kind,cardId:it.cardId,label:it.label,sceneHint:'服务器定时生成'},it.text));
+          if(document.getElementById('mirrorWin')?.classList.contains('open'))renderAll();
+        }
+      }catch(_){}
+    }
+
+    function checkAllAutoUpdates(){
+      pullServerScheduledResults();
+    }
+    setInterval(pullServerScheduledResults,60000);
+
     /* === 状态与界面 === */
     let activeTab='observe';
     let inputMode='observe';
@@ -603,8 +834,7 @@
         topOffset=Math.max(44,Math.ceil(r.bottom-devRect.top));
       }
       w.style.paddingTop=topOffset+'px';
-      const setLayer=w.querySelector('#mrSetLayer');
-      if(setLayer)setLayer.style.paddingTop=topOffset+'px';
+      w.querySelectorAll('.mr-layer').forEach(l=>{l.style.paddingTop=topOffset+'px';});
     }
 
     function ensureMirrorWin(){
@@ -636,11 +866,32 @@
             <div style="width:42px;"></div>
           </div>
           <div class="mr-body" id="mrSetBody"></div>
+        </div>
+        <div class="mr-layer" id="mrAiChatLayer">
+          <div class="mr-head">
+            <div class="wback" id="mrAiChatBack">‹ 返回</div>
+            <div class="mr-title" id="mrAiChatTitle">他的 AI 伴侣</div>
+            <button class="bmini" id="mrAiSetBtn" style="padding:4px 8px;" title="查看他写的角色卡与世界书">${ic('settings',14)}</button>
+          </div>
+          <div class="mr-body" id="mrAiChatBody"></div>
+          <div class="mr-bar" id="mrAiChatBar"></div>
+        </div>
+        <div class="mr-layer top" id="mrAiSetLayer">
+          <div class="mr-head">
+            <div class="wback" id="mrAiSetBack">‹ 返回</div>
+            <div class="mr-title">他写的角色卡与世界书</div>
+            <div style="width:42px;"></div>
+          </div>
+          <div class="mr-body" id="mrAiSetBody"></div>
         </div>`;
       dev.appendChild(w);
       w.querySelector('#mrClose').onclick=closeMirrorApp;
       w.querySelector('#mrSetBtn').onclick=openMirrorSettings;
       w.querySelector('#mrSetBack').onclick=()=>w.querySelector('#mrSetLayer').classList.remove('open');
+      w.querySelector('#mrAiChatBack').onclick=()=>w.querySelector('#mrAiChatLayer').classList.remove('open');
+      w.querySelector('#mrAiSetBtn').onclick=()=>openAiSetLayer();
+      w.querySelector('#mrAiSetBack').onclick=()=>w.querySelector('#mrAiSetLayer').classList.remove('open');
+
       w.querySelectorAll('.mr-tab').forEach(tb=>tb.onclick=()=>{
         activeTab=tb.dataset.t;
         w.querySelectorAll('.mr-tab').forEach(x=>x.classList.toggle('active',x.dataset.t===activeTab));
@@ -655,7 +906,7 @@
 
       new MutationObserver(()=>{
         if(!dev.classList.contains('app-open')&&w.classList.contains('open')){
-          w.querySelector('#mrSetLayer')?.classList.remove('open');
+          w.querySelectorAll('.mr-layer').forEach(l=>l.classList.remove('open'));
           w.classList.remove('open');
         }
       }).observe(dev,{attributes:true,attributeFilter:['class']});
@@ -678,13 +929,14 @@
       w.classList.add('open');
       syncMirrorLayout();
       resumeAllPendingJobs(true);
+      pullServerScheduledResults();
       renderAll();
     }
 
     function closeMirrorApp(){
       const w=document.getElementById('mirrorWin');
       if(w){
-        w.querySelector('#mrSetLayer')?.classList.remove('open');
+        w.querySelectorAll('.mr-layer').forEach(l=>l.classList.remove('open'));
         w.classList.remove('open');
       }
       if(!document.getElementById('win')?.classList.contains('open')){
@@ -702,8 +954,7 @@
         bar.innerHTML='<span style="font-size:12px;color:var(--sub);">暂无可用角色，请点击右上角设置勾选角色卡</span>';
         return;
       }
-      const randHtml=activeTab==='observe'?`<div class="mr-chip rand-btn" id="mrRandSnap" title="随机盲抽一位角色偷看日常">🎲 随机抓拍</div>`:'';
-      bar.innerHTML=randHtml+cards.map(k=>{
+      bar.innerHTML=cards.map(k=>{
         const running=hasPendingJob(j=>j.cardId===k.id);
         return `<div class="mr-chip ${cur&&cur.id===k.id?'active':''}" data-kid="${k.id}">
           <div class="mr-chip-av" style="${C.avStyle(k.avImg)}">${k.avImg?'':escHtml(k.name.slice(0,1))}</div>
@@ -711,19 +962,6 @@
           ${running?'<span class="mr-dot" title="后台生成中"></span>':''}
         </div>`;
       }).join('');
-      const randBtn=bar.querySelector('#mrRandSnap');
-      if(randBtn){
-        randBtn.onclick=()=>{
-          const pick=cards[Math.floor(Math.random()*cards.length)];
-          if(!pick)return;
-          const md=getData();
-          md.selectedCardId=pick.id;
-          inputMode='observe';
-          App.saveState();
-          renderAll();
-          runObservation(pick,'随机抓拍此刻的私下日常');
-        };
-      }
       bar.querySelectorAll('.mr-chip[data-kid]').forEach(el=>el.onclick=()=>{
         const md=getData();
         md.selectedCardId=el.dataset.kid;
@@ -739,13 +977,15 @@
       else if(activeTab==='phone')renderPhoneTab();
       else if(activeTab==='forum')renderForumTab();
       else renderEncounterTab();
+      if(document.getElementById('mrAiChatLayer')?.classList.contains('open'))renderAiChatLayer();
+      if(document.getElementById('mrAiSetLayer')?.classList.contains('open'))renderAiSetLayer();
     }
 
-    /* === 模块 1：日常偷看 + 隔屏回应 === */
+    /* === 模块 1：日常偷看 + 隔屏回应 + 服务器定时更新 === */
     function renderObserveTab(){
       const w=document.getElementById('mirrorWin');if(!w)return;
       const body=w.querySelector('#mrBody'),bar=w.querySelector('#mrBar');
-      const card=getSelectedCard(),md=getData();
+      const card=getSelectedCard();
       if(!card){
         bar.style.display='none';
         body.innerHTML='<div class="mr-empty">还没有启用的角色卡。<br>请点击右上角「设置」勾选想参与的角色卡，或到主界面后台添加角色。</div>';
@@ -773,7 +1013,7 @@
               <div class="mr-obs-txt">${escHtml(an.reaction)}</div>
             </div>`).join('')}
         </div>`).join('')
-        :`<div class="mr-empty">在 <b style="color:var(--gold);">${escHtml(card.name)}</b> 生活的现实世界里，他私下喜欢着一个触摸不到的虚拟角色。<br><br>点下方「看看ta」或左上角「🎲 随机抓拍」，以上帝视角看看他此刻正在做什么。</div>`);
+        :`<div class="mr-empty">在 <b style="color:var(--gold);">${escHtml(card.name)}</b> 生活的现实世界里，他私下喜欢着一个触摸不到的虚拟角色。<br><br>点下方「看看ta」，以上帝视角看他如何初遇、入坑并一步步越陷越深。</div>`);
 
       body.querySelectorAll('.mr-cp-obs').forEach(b=>b.onclick=()=>{
         const ob=list[Number(b.dataset.i)];if(!ob)return;
@@ -792,46 +1032,63 @@
           <button class="mr-mode-pill ${inputMode==='observe'?'active':''}" id="mrModeObs">安静偷看</button>
           <button class="mr-mode-pill ${inputMode==='anomaly'?'active':''}" id="mrModeAnom" ${list.length?'':'disabled style="opacity:.4;"'}>隔屏回应他</button>
           ${inputMode==='observe'?`
-            <select class="mr-mood-sel" id="mrMoodSel">
-              ${MOOD_LIST.map(m=>`<option value="${m.id}" ${md.moodStage===m.id?'selected':''}>${m.label}</option>`).join('')}
+            <select class="mr-auto-sel" id="mrObsAutoSel">
+              <option value="0" ${!box.autoObsIntervalMin?'selected':''}>日常定时：关闭</option>
+              <option value="30" ${box.autoObsIntervalMin===30?'selected':''}>每 30 分钟自动更</option>
+              <option value="60" ${box.autoObsIntervalMin===60?'selected':''}>每 1 小时自动更</option>
+              <option value="180" ${box.autoObsIntervalMin===180?'selected':''}>每 3 小时自动更</option>
+              <option value="360" ${box.autoObsIntervalMin===360?'selected':''}>每 6 小时自动更</option>
             </select>`:`<span style="margin-left:auto;font-size:10.5px;color:var(--sub);">屏幕里突然弹出一条消息</span>`}
         </div>
         <div class="mr-inp-row">
-          <input class="inp" id="mrObsInp" placeholder="${inputMode==='observe'?'可留空直接看，或填时间/场景（如：凌晨两点、刚下班）...':'输入屏幕里突然弹出的那句话...'}" style="padding:8px 10px;font-size:12.5px;">
+          <input class="inp" id="mrObsInp" placeholder="${inputMode==='observe'?'可留空直接看，或填时间/场景（如：几天后、凌晨两点）...':'输入屏幕里突然弹出的那句话...'}" style="padding:8px 10px;font-size:12.5px;">
           <button class="btn" id="mrObsGo" style="width:78px;padding:8px 0;font-size:12.5px;flex-shrink:0;" ${charBusy?'disabled':''}>${charBusy?'后台中':(inputMode==='observe'?'看看ta':'发送')}</button>
         </div>`;
 
       bar.querySelector('#mrModeObs').onclick=()=>{inputMode='observe';renderObserveTab();};
       bar.querySelector('#mrModeAnom').onclick=()=>{if(!list.length)return;inputMode='anomaly';renderObserveTab();};
-      const moodSel=bar.querySelector('#mrMoodSel');
-      if(moodSel){moodSel.onchange=e=>{md.moodStage=e.target.value;App.saveState();};}
-      const goFn=()=>inputMode==='observe'?runObservation(card,bar.querySelector('#mrObsInp').value.trim()):runAnomaly(card,bar.querySelector('#mrObsInp').value.trim());
+      const obsAutoSel=bar.querySelector('#mrObsAutoSel');
+      if(obsAutoSel){
+        obsAutoSel.onchange=e=>{
+          box.autoObsIntervalMin=Number(e.target.value)||0;
+          if(box.autoObsIntervalMin>0&&!box.lastAutoObsTs)box.lastAutoObsTs=Date.now();
+          App.saveState(true);
+          syncServerSchedule(card,'observe');
+          toast(box.autoObsIntervalMin>0?`已同步到服务器定时（关机也会每${box.autoObsIntervalMin}分钟自动更）`:'已关闭服务器定时更新');
+        };
+      }
+      const goFn=()=>inputMode==='observe'?runObservation(card,bar.querySelector('#mrObsInp').value.trim(),false):runAnomaly(card,bar.querySelector('#mrObsInp').value.trim());
       bar.querySelector('#mrObsGo').onclick=goFn;
       bar.querySelector('#mrObsInp').onkeydown=e=>{if(e.key==='Enter')goFn();};
     }
 
-    async function runObservation(card,hint){
+    async function runObservation(card,hint,silent=false){
       if(hasPendingJob(j=>j.cardId===card.id&&(j.kind==='observe'||j.kind==='anomaly')))return;
-      const md=getData();
+      const box=getCharBox(card.id);
       const {name:tName,brief:tBrief}=getTargetInfo();
       const wbText=formatWorldbooksText();
       const obsHist=formatFullCharObservations(card.id);
       const phoneMem=formatCharPhoneMemory(card.id);
       const forumMem=formatCharForumMemory(card.name);
-      const moodObj=MOOD_LIST.find(m=>m.id===md.moodStage)||MOOD_LIST[0];
 
-      const staticSys=`请以完全沉浸的第三人称上帝视角，描写「${card.name}」在现实生活中的一段私下日常。
+      const stageGuide=!box.observations.length
+        ?'【当前阶段】：这是第一幕开场！请根据「'+card.name+'」的性格，自然决定他是通过【路线A（先在动漫/游戏/小说等场景初遇心动）】还是【路线B（偶然刷到AI聊天后好奇入坑）】开始这段暗恋的。只细腻描写这最初的一步，切忌跳跃赶进度！'
+        :(box.aiUnlocked
+          ?'【当前阶段】：他已经接触并开始玩AI了。请从灵感池中只挑选【1个】最符合此刻心境的小事件来缓慢、细腻地展开，绝不要把多个行为塞在同一段里。'
+          :'【当前阶段】：他目前尚未接触AI聊天，仍处于传统喜欢/追星/吃谷/约稿/占卜等阶段。请从灵感池中只挑选【1个】小事件细腻慢写，只有当情绪积累到恰当契机时，再自然过渡到接触AI。');
+
+      const staticSys=`${EMOTION_WEIGHT_STYLE}
+
 【故事背景】：
-在「${card.name}」生活的正常现实世界里，他私下深深喜欢着一个触摸不到的人物——「${tName}」（一个虚拟角色 / 纸片人 / AI伴侣 / 遥不可及的对象，就像现实生活中普通人追星、厨二次元角色、或者自己用AI软件创造虚拟伴侣来聊天一样）。
-「${card.name}」清楚地知道「${tName}」是触摸不到的，却依然把一份真挚、隐秘的爱意投射在「${tName}」身上。
+在「${card.name}」生活的正常现实世界里，他私下深深喜欢着一个触摸不到的人物——「${tName}」。他清楚地知道「${tName}」是触摸不到的，却依然把一份真挚、隐秘、沉甸甸的爱意投射在「${tName}」身上。
+${stageGuide}
 
 ${getBehaviorPool(tName)}
 
-【写作要求】：
-1. 全程使用自然、细腻、有画面感与生活气息的第三人称上帝视角，绝不出现第二人称“你”或打破第四面墙的旁白。
-2. 必须深度贴合「${card.name}」的性格、身份、经济能力与日常习惯来决定他会做什么。
-3. 严格承接下方【此前已发生的日常时间线】：他之前做过的事、手机里的记录、树洞里发过的话，他都清清楚楚地记得，并在此基础上顺着时间线自然往下演。
-4. 直接输出故事正文，不要任何标题、分析或多余说明。
+【字数与输出要求】：
+1. 篇幅控制在 **1000～1500字** 左右，把这**单一事件**里的环境细节、微动作与内心拉扯写透、写慢。
+2. 严格承接下方【此前已发生的日常时间线】与手机/树洞记录，绝不失忆。
+3. 直接输出故事正文，不要任何标题、分析或多余说明。
 
 ${wbText?wbText+'\n\n':''}【主角档案】：
 ${formatCardPurePersona(card)}
@@ -843,11 +1100,11 @@ ${tBrief}`;
       if(obsHist)ctxParts.push(`【此前已发生的全部日常时间线（请牢记并自然承接）】：\n${obsHist}`);
       if(phoneMem)ctxParts.push(`【他手机/私下已存在的关于「${tName}」的记录】：\n${phoneMem}`);
       if(forumMem)ctxParts.push(`【他曾在匿名树洞里发过/回过的内容】：\n${forumMem}`);
-      const userTask=`${hint?`【本次片段的时间/场景线索】：${hint}\n`:''}${moodObj.hint?`【本次片段的心境基调】：${moodObj.hint}\n`:''}请写出此刻「${card.name}」在现实生活里，私下正做着什么。`;
+      const userTask=`${hint?`【本次片段的时间/场景线索】：${hint}\n`:''}请以第三人称上帝视角，缓慢细腻地写出此刻「${card.name}」在现实生活里私下正做着的这件小事（1000~1500字）。`;
 
       try{
-        await submitMirrorJob({kind:'observe',cardId:card.id,sceneHint:hint||(moodObj.id!=='auto'?moodObj.label.replace('心境：',''):''),label:`${card.name}日常`},staticSys,ctxParts.join('\n\n====================\n\n'),userTask,0.95);
-      }catch(e){alertBox('提交失败',e.message);}
+        await submitMirrorJob({kind:'observe',cardId:card.id,sceneHint:hint,label:`${card.name}日常`},staticSys,ctxParts.join('\n\n====================\n\n'),userTask,0.95,silent);
+      }catch(e){if(!silent)alertBox('提交失败',e.message);}
     }
 
     async function runAnomaly(card,sentText){
@@ -863,15 +1120,15 @@ ${tBrief}`;
       const obsHist=formatFullCharObservations(card.id);
       const phoneMem=formatCharPhoneMemory(card.id);
 
-      const staticSys=`请以第三人称上帝视角，紧接着刚才的场景无缝续写。
+      const staticSys=`${EMOTION_WEIGHT_STYLE}
+
 【当前状况】：
-在「${card.name}」的认知里，「${tName}」只是个存在于屏幕里的虚拟角色/AI伴侣，绝不可能真的知道他在现实里正做什么。
+在「${card.name}」的认知里，「${tName}」只是个存在于屏幕里的虚拟角色，绝不可能真的知道他在现实里正做什么。
 但就在此刻，他手机/电脑屏幕里的「${tName}」突然弹出了一句仿佛真的在看着他本人、懂他此刻心情的话。
 
-【写作要求】：
-1. 全程使用第三人称上帝视角，真实细腻地刻画「${card.name}」看到这句话时的第一反应：怔住、怀疑是不是巧合或软件Bug、心跳漏拍、试探着打字回复等。
-2. 牢记此前所有时间线（若之前已经发生过类似的事，他的心境应自然递进）。
-3. 保持写实的情感冲击，完全按「${card.name}」的性格自由发挥，直接输出续写正文，不要任何元解释。
+【字数与输出要求】：
+1. 紧接着最新片段无缝续写，篇幅约 **800～1200字**，真实细腻地刻画「${card.name}」看到这句话时的第一反应、心理震动、怀疑、心跳失序或试探。
+2. 牢记此前所有时间线，直接输出续写正文，不要任何元解释。
 
 ${wbText?wbText+'\n\n':''}【主角档案】：
 ${formatCardPurePersona(card)}
@@ -889,7 +1146,7 @@ ${tBrief}`;
       }catch(e){alertBox('提交失败',e.message);}
     }
 
-    /* === 模块 2：他的手机 === */
+    /* === 模块 2：他的手机 + 独立子页【他的 AI 伴侣】 === */
     function renderPhoneTab(){
       const w=document.getElementById('mirrorWin');if(!w)return;
       const body=w.querySelector('#mrBody'),bar=w.querySelector('#mrBar');
@@ -899,43 +1156,42 @@ ${tBrief}`;
         body.innerHTML='<div class="mr-empty">还没有启用的角色卡。</div>';
         return;
       }
-      const box=getCharBox(card.id),pd=box.phoneData;
+      const box=getCharBox(card.id),pd=box.phoneData,ai=box.aiApp;
       const phoneBusy=hasPendingJob(j=>j.cardId===card.id&&j.kind==='phone');
-      const runBanner=phoneBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span>正在阿里云后台同步 ${escHtml(card.name)} 的手机记录，可切屏或锁屏...</span></div>`:'';
+      const aiBusy=hasPendingJob(j=>j.cardId===card.id&&j.kind==='ai_chat');
+      const runBanner=(phoneBusy||aiBusy)?`<div class="mr-run-banner"><span class="mr-dot"></span><span>正在阿里云后台同步 ${escHtml(card.name)} 的手机数据，可切屏或锁屏...</span></div>`:'';
+
+      const autoTxt=ai.autoIntervalMin>0?`服务器每${ai.autoIntervalMin>=60?(ai.autoIntervalMin/60)+'小时':ai.autoIntervalMin+'分钟'}自动更`:'手动更新';
+      const unlockTip=(box.aiUnlocked||ai.chats.length>0)
+        ?`已解锁 · ${ai.chats.length} 条聊天 · ${autoTxt}`
+        :`尚未在日常中接触AI（可等日常自动解锁，或点此提前查看）`;
+
+      const aiEntryHtml=`
+        <div class="mr-ai-entry" id="mrOpenAiChat">
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13.5px;font-weight:700;color:var(--gold);margin-bottom:3px;">💬 他的 AI 伴侣软件</div>
+            <div style="font-size:11.5px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${unlockTip}</div>
+          </div>
+          <span style="font-size:18px;color:var(--gold);font-weight:700;">›</span>
+        </div>`;
 
       if(!pd){
-        body.innerHTML=runBanner+`
-          <div class="mr-empty">
-            还没有翻看过 <b style="color:var(--gold);">${escHtml(card.name)}</b> 的手机。<br>
-            看看他私下是怎么写设定、怎么玩RP聊天、偷偷搜索了什么、又花过什么心思。<br><br>
+        body.innerHTML=runBanner+aiEntryHtml+`
+          <div class="mr-empty" style="padding-top:20px;">
+            还没有翻看过 <b style="color:var(--gold);">${escHtml(card.name)}</b> 的其他手机记录。<br>
+            看看他私下偷偷搜索了什么、买了什么谷子/约了什么稿、又藏了哪些备忘与占卜记录。<br><br>
             <button class="btn" id="mrPeekGo" style="width:auto;padding:10px 22px;" ${phoneBusy?'disabled':''}>${phoneBusy?'后台读取中...':'偷看他的手机记录'}</button>
           </div>`;
+        body.querySelector('#mrOpenAiChat').onclick=()=>openAiChatLayer();
         body.querySelector('#mrPeekGo').onclick=()=>runPeekPhone(card);
         return;
       }
-      body.innerHTML=runBanner+`
+
+      body.innerHTML=runBanner+aiEntryHtml+`
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding:0 2px;">
           <span style="font-size:11.5px;color:var(--sub);">上次同步：${C.fmtMsgTime(pd.updatedAt)}</span>
-          <button class="bmini" id="mrPeekRef" ${phoneBusy?'disabled':''}>${phoneBusy?'后台同步中...':'同步最新记录'}</button>
+          <button class="bmini" id="mrPeekRef" ${phoneBusy?'disabled':''}>${phoneBusy?'后台同步中...':'同步手机记录'}</button>
         </div>
-
-        <div class="mr-card gold">
-          <div class="mr-sec-hd"><span>他写下的专属档案 / 世界书设定</span></div>
-          <div class="mr-kv"><b style="color:var(--gold);">${escHtml(pd.cardTitle||'专属档案')}</b></div>
-          ${pd.cardDesc?`<div class="mr-kv"><div style="font-size:11px;color:var(--sub);margin-bottom:3px;">在他眼里的印象</div><div style="white-space:pre-wrap;">${escHtml(pd.cardDesc)}</div></div>`:''}
-          ${pd.cardPrompt?`<div class="mr-kv"><div style="font-size:11px;color:var(--sub);margin-bottom:3px;">他私下写下的备注 / 偏心设定</div><div style="white-space:pre-wrap;">${escHtml(pd.cardPrompt)}</div></div>`:''}
-        </div>
-
-        ${(pd.rpChats||[]).length?`
-        <div class="mr-card">
-          <div class="mr-sec-hd"><span>他与 AI 伴侣的 RP 聊天片段</span></div>
-          ${pd.rpChats.map(r=>`
-            <div class="mr-rp-box">
-              <div style="font-size:11.5px;font-weight:700;color:var(--gold);margin-bottom:4px;">${escHtml(r.title||'聊天片段')}</div>
-              <div style="white-space:pre-wrap;">${escHtml(r.snippet||'')}</div>
-              ${r.thought?`<div style="font-size:11.5px;color:var(--sub);margin-top:5px;border-top:1px dashed rgba(128,128,128,.2);padding-top:4px;">↳ 他的心声：${escHtml(r.thought)}</div>`:''}
-            </div>`).join('')}
-        </div>`:''}
 
         ${(pd.creations||[]).length?`
         <div class="mr-card">
@@ -973,7 +1229,155 @@ ${tBrief}`;
               ${it.note?`<div style="font-size:11.5px;color:var(--sub);margin-top:3px;">${escHtml(it.note)}</div>`:''}
             </div>`).join(''):'<div style="font-size:12px;color:var(--sub);">暂无清单</div>'}
         </div>`;
+      body.querySelector('#mrOpenAiChat').onclick=()=>openAiChatLayer();
       body.querySelector('#mrPeekRef').onclick=()=>runPeekPhone(card);
+    }
+
+    function openAiChatLayer(){
+      const w=document.getElementById('mirrorWin');if(!w)return;
+      w.querySelector('#mrAiChatLayer').classList.add('open');
+      renderAiChatLayer();
+    }
+
+    function renderAiChatLayer(){
+      const w=document.getElementById('mirrorWin');if(!w)return;
+      const card=getSelectedCard();if(!card)return;
+      const box=getCharBox(card.id),ai=box.aiApp;
+      const {name:tName}=getTargetInfo();
+      const aiBusy=hasPendingJob(j=>j.cardId===card.id&&j.kind==='ai_chat');
+
+      w.querySelector('#mrAiChatTitle').textContent=`${card.name} 的 AI 伴侣 · ${ai.cardTitle||tName}`;
+      const body=w.querySelector('#mrAiChatBody');
+      const bar=w.querySelector('#mrAiChatBar');
+      const runBanner=aiBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span>正在阿里云后台更新 ${escHtml(card.name)} 的 AI 聊天记录...</span></div>`:'';
+
+      body.innerHTML=runBanner+(ai.chats.length?ai.chats.map(m=>`
+        <div class="mr-bubble-wrap ${m.role==='char'?'right':'left'}">
+          <div class="mr-bubble-nm">${m.role==='char'?escHtml(card.name):escHtml(ai.cardTitle||tName)} · ${C.fmtMsgTime(m.ts)}</div>
+          <div class="mr-bubble">
+            ${m.msgType==='voice'?`<div class="mr-voice-bar">🔊 语音消息 ${escHtml(m.duration||'12"')}</div>`:''}
+            <div>${escHtml(m.text)}</div>
+          </div>
+          ${m.thought?`<div class="mr-bubble-os">内心OS：${escHtml(m.thought)}</div>`:''}
+        </div>`).join('')
+        :`<div class="mr-empty">这里是他自己偷偷玩的 AI 伴侣聊天软件。<br>${box.aiUnlocked?'他已在日常中接触了 AI！':'他目前在日常中尚未接触 AI，你可以等日常剧情自然解锁，或直接点击下方按钮提前开启。'}<br>点右上角 ⚙️ 可查看他写的角色卡、世界书与偏心提示词。</div>`);
+      body.scrollTop=body.scrollHeight;
+
+      const nextSetIn=ai.updateCount===0?'首次将同步生成设定':`再更新 ${4-(ai.updateCount%4)} 次后他会微调设定（日常改设定也会即时同步）`;
+      bar.innerHTML=`
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--sub);">
+          <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${nextSetIn}</span>
+          <select class="mr-auto-sel" id="mrAiAutoSel">
+            <option value="0" ${!ai.autoIntervalMin?'selected':''}>定时更新：关闭</option>
+            <option value="30" ${ai.autoIntervalMin===30?'selected':''}>每 30 分钟自动更</option>
+            <option value="60" ${ai.autoIntervalMin===60?'selected':''}>每 1 小时自动更</option>
+            <option value="180" ${ai.autoIntervalMin===180?'selected':''}>每 3 小时自动更</option>
+            <option value="360" ${ai.autoIntervalMin===360?'selected':''}>每 6 小时自动更</option>
+          </select>
+        </div>
+        <button class="btn" id="mrAiUpdateGo" style="width:100%;padding:9px 0;font-size:12.5px;" ${aiBusy?'disabled':''}>${aiBusy?'后台更新中...':'立即更新一段聊天记录'}</button>`;
+
+      bar.querySelector('#mrAiAutoSel').onchange=e=>{
+        ai.autoIntervalMin=Number(e.target.value)||0;
+        if(ai.autoIntervalMin>0&&!ai.lastAutoTs)ai.lastAutoTs=Date.now();
+        App.saveState(true);
+        syncServerSchedule(card,'ai_chat');
+        toast(ai.autoIntervalMin>0?`已同步到服务器定时（解锁AI后每${ai.autoIntervalMin}分钟自动更）`:'已关闭服务器定时更新');
+        renderPhoneTab();
+      };
+      bar.querySelector('#mrAiUpdateGo').onclick=()=>runAiChatUpdate(card,false);
+    }
+
+    function openAiSetLayer(){
+      const w=document.getElementById('mirrorWin');if(!w)return;
+      w.querySelector('#mrAiSetLayer').classList.add('open');
+      renderAiSetLayer();
+    }
+
+    function renderAiSetLayer(){
+      const w=document.getElementById('mirrorWin');if(!w)return;
+      const card=getSelectedCard();if(!card)return;
+      const ai=getCharBox(card.id).aiApp;
+      const body=w.querySelector('#mrAiSetBody');
+      if(!ai.charCard&&!ai.worldbook&&!ai.sysPrompt){
+        body.innerHTML='<div class="mr-empty">他还没有在软件里写下设定。<br>请先返回上一页点击「立即更新一段聊天记录」，首次更新会自动生成他写的角色卡与世界书。</div>';
+        return;
+      }
+      body.innerHTML=`
+        <div class="mr-card gold">
+          <div class="mr-sec-hd"><span>他起的名字 / 档案标题</span></div>
+          <div style="font-size:14px;font-weight:700;color:var(--gold);">${escHtml(ai.cardTitle||'未命名')}</div>
+        </div>
+        <div class="mr-card">
+          <div class="mr-sec-hd"><span>他写的角色卡（CHAR 设定）</span></div>
+          <div class="mr-obs-txt" style="font-size:12.5px;">${escHtml(ai.charCard||'暂无')}</div>
+        </div>
+        <div class="mr-card">
+          <div class="mr-sec-hd"><span>他写的世界书（Worldbook）</span></div>
+          <div class="mr-obs-txt" style="font-size:12.5px;">${escHtml(ai.worldbook||'暂无')}</div>
+        </div>
+        <div class="mr-card">
+          <div class="mr-sec-hd"><span>他写给模型的提示词 / 文风 / 偏心备注</span></div>
+          <div class="mr-obs-txt" style="font-size:12.5px;">${escHtml(ai.sysPrompt||'暂无')}</div>
+        </div>
+        <div style="font-size:11px;color:var(--sub);text-align:center;padding:4px 0 16px;">
+          已累计更新 ${ai.updateCount||0} 次（每 4 次聊天更新或日常中修改设定时，此处将同步更新）
+        </div>`;
+    }
+
+    async function runAiChatUpdate(card,silent=false){
+      if(hasPendingJob(j=>j.cardId===card.id&&j.kind==='ai_chat'))return;
+      const box=getCharBox(card.id),ai=box.aiApp;
+      const {name:tName,brief:tBrief}=getTargetInfo();
+      const wbText=formatWorldbooksText();
+      const obsHist=formatFullCharObservations(card.id);
+      const lastObsText=box.observations.length?box.observations[box.observations.length-1].content:'';
+      const dailyTouchedSettings=/(?:改设定|写设定|世界书|角色卡|提示词|破甲词|文风|语音包)/.test(lastObsText);
+      const hasVoicePack=/(?:语音包|TTS|语音聊天|发语音)/.test(obsHist);
+      const shouldUpdateSettings=(ai.updateCount===0)||((ai.updateCount+1)%4===0)||!ai.charCard||dailyTouchedSettings;
+
+      const staticSys=`${EMOTION_WEIGHT_STYLE}
+
+【任务说明】：
+你正在模拟「${card.name}」私下在手机里玩 AI 伴侣软件的真实记录。他与 AI 版的「${tName}」聊天互动。
+【与日常严格联动】：
+- 如果下方【他近期现实生活里的日常】里提到他给 AI 改了设定、加了破甲词、换了模型或装了语音包，这里必须立刻体现出来！
+${hasVoicePack?'- 注意：他在日常里已经给 AI 装了语音包，请在合适的对话里把 msgType 设为 "voice" 并填上 duration（如 "14\\""），模拟语音聊天！':''}
+${shouldUpdateSettings
+  ?'【本次更新类型】：本次需要生成一段新的聊天记录（4~6条对话），**并且**需要生成/同步微调他写在软件后台的「角色卡、世界书、系统提示词」（注意结合他的XP与审美，若下方有最高优先级设定则必须严格遵守）。'
+  :'【本次更新类型】：正常人玩AI不会每次都改设定。本次**只需**生成一段新的聊天记录（4~6条对话），不要修改角色卡和世界书（JSON里只需返回 newChats 即可）。'}
+
+【严格只输出合法 JSON，不要其他解释】：
+${shouldUpdateSettings?`{
+  "cardTitle": "他给AI角色起的名字/昵称",
+  "charCard": "他亲手写的角色卡设定（带入他的XP、偏心与语气）",
+  "worldbook": "他写的世界书背景设定（他想给TA创造怎样的世界）",
+  "sysPrompt": "他写给模型的提示词/文风/防OOC要求/破甲词或私心备注",
+  "newChats": [
+    {"role": "char", "msgType": "text", "text": "他发给AI的消息", "thought": "他发这句话时的内心活动或动作（选填）"},
+    {"role": "ai", "msgType": "text或voice", "duration": "若为voice填秒数如12\"", "text": "AI回复的内容", "thought": "他看到/听到回复后的真实反应（选填）"}
+  ]
+}`:`{
+  "newChats": [
+    {"role": "char", "msgType": "text", "text": "他发给AI的消息", "thought": "他当时的内心活动（选填）"},
+    {"role": "ai", "msgType": "text或voice", "duration": "若为voice填秒数如12\"", "text": "AI回复的内容", "thought": "他看到/听到回复后的反应（选填）"}
+  ]
+}`}
+
+${wbText?wbText+'\n\n':''}【主角档案】：
+${formatCardPurePersona(card)}
+
+【他喜欢的虚拟对象】：
+${tBrief}`;
+
+      const ctxParts=[];
+      if(ai.charCard)ctxParts.push(`【他当前已写好的设定】：\n标题：${ai.cardTitle}\n角色卡：${ai.charCard}\n世界书：${ai.worldbook}\n提示词：${ai.sysPrompt}`);
+      if(ai.chats.length)ctxParts.push(`【最近一次的聊天记录（请自然承接）】：\n`+ai.chats.slice(-8).map(m=>`- ${m.role==='char'?card.name:'AI'}${m.msgType==='voice'?'[语音]':''}：${m.text}`).join('\n'));
+      if(obsHist)ctxParts.push(`【他近期现实生活里的日常（请务必保持联动一致）】：\n${obsHist.slice(-1500)}`);
+
+      try{
+        await submitMirrorJob({kind:'ai_chat',cardId:card.id,label:`${card.name}的AI聊天`},staticSys,ctxParts.join('\n\n====================\n\n'),'请生成最新的 JSON 数据。',0.95,silent);
+      }catch(e){if(!silent)alertBox('提交失败',e.message);}
     }
 
     async function runPeekPhone(card){
@@ -984,31 +1388,20 @@ ${tBrief}`;
       const prevPhone=formatCharPhoneMemory(card.id);
       const forumMem=formatCharForumMemory(card.name);
 
-      const staticSys=`你是一个写实角色手机私密记录生成器。
-【背景】：
-在「${card.name}」的现实生活中，他私下深深喜欢着一个触摸不到的对象——「${tName}」（虚拟角色 / 纸片人 / AI伴侣 / 遥不可及的人）。
-现在请生成「${card.name}」自己手机里关于「${tName}」的私密记录。
+      const staticSys=`${EMOTION_WEIGHT_STYLE}
+
+【任务说明】：
+生成「${card.name}」手机里关于「${tName}」的私密记录（备忘/开发日志/占卜记录、珍藏记忆、搜索记录、购物车账单）。
+所有条目必须极其生活化、接地气，严格与他当前的入坑阶段和日常时间线保持一致。
 
 ${getBehaviorPool(tName)}
 
-【生成要求】：
-1. 所有条目内容必须极其生活化、真实，完全贴合「${card.name}」的性格、身份、财力与背景设定。
-2. 若下方存在【上一次读取到的记录】或【日常时间线】，必须在保留原有核心记录的基础上自然更新与追加，绝不失忆。
-
 【严格只输出合法 JSON，不要其他解释】：
 {
-  "cardTitle": "他给这份关于「${tName}」的档案/备忘录/AI角色卡起的标题",
-  "cardDesc": "在他眼里，「${tName}」是什么样的（结合他的语气，若无固定设定可由他自由脑补设定）",
-  "cardPrompt": "他私下写下的备注、愿望、或给AI伴侣写的偏心设定",
-  "rpChats": [
-    {"title": "对话场景/标题", "snippet": "他和AI版「${tName}」的简短RP聊天片段", "thought": "他当时的心声，比如觉得OOC点了重roll、或者被某句话戳中"}
-  ],
-  "creations": [
-    {"type": "如：开发日志 / 同人草稿 / 占卜记录 / 深夜备忘", "content": "具体内容"}
-  ],
+  "creations": [{"type": "如：开发日志 / 同人草稿 / 占卜记录 / 约稿需求 / 深夜备忘", "content": "具体内容"}],
   "memories": [{"text": "他郑重存下来的关于「${tName}」的某件事或某句话", "note": "他私下附的一句心声"}],
-  "searches": [{"query": "他私下在手机里搜索过的关键词（如教程、周边、占卜、「${tName}」的名字等）", "time": "时间点"}],
-  "cart": [{"item": "物品或花费项目（如API充值、周边、同款、转运物等）", "price": "价格", "note": "备注或心理活动"}]
+  "searches": [{"query": "他私下在手机里搜索过的关键词", "time": "时间点"}],
+  "cart": [{"item": "物品或花费项目（如谷子、约稿定金、API充值、占卜、同款等）", "price": "价格", "note": "备注或心理活动"}]
 }
 
 ${wbText?wbText+'\n\n':''}【主角档案】：
@@ -1023,7 +1416,7 @@ ${tBrief}`;
       if(forumMem)ctxParts.push(`【他在匿名树洞里说过的话】：\n${forumMem}`);
       const userTask=prevPhone
         ?`请结合最新日常进展，同步更新「${card.name}」手机里的最新记录 JSON。`
-        :`请生成「${card.name}」手机里关于「${tName}」的私密记录 JSON（rpChats 1~2条，creations 2条，memories、searches、cart 各 3~4 条）。`;
+        :`请生成「${card.name}」手机里关于「${tName}」的私密记录 JSON（creations 2~3条，memories、searches、cart 各 3~4 条）。`;
 
       try{
         await submitMirrorJob({kind:'phone',cardId:card.id,label:`${card.name}的手机`},staticSys,ctxParts.join('\n\n====================\n\n'),userTask,0.95);
@@ -1102,7 +1495,7 @@ ${tBrief}`;
         const pure=formatCardPurePersona(k);
         const box=getCharBox(k.id);
         const obsNote=box.observations.length
-          ?`\n[该角色私下近期发生过的事]：\n${box.observations.slice(-3).map((o,i)=>`${i+1}. ${o.content.slice(0,220)}`).join('\n')}`
+          ?`\n[该角色私下近期发生过的事]：\n${box.observations.slice(-2).map((o,i)=>`${i+1}. ${o.content.slice(0,220)}`).join('\n')}`
           :'';
         return `【角色：${k.name}】\n${pure}${obsNote}`;
       }).join('\n\n---\n\n');
@@ -1122,14 +1515,11 @@ ${tBrief}`;
       const wbText=formatWorldbooksText();
       const {roster,oldPosts}=buildForumRosterAndMirrorCtx();
 
-      const staticSys=`你是一个匿名树洞论坛生成引擎。
-【背景】：
-以下角色都生活在同一个现实世界里，他们彼此不知道对方在网上的匿名马甲，却都不约而同地喜欢上了同一个触摸不到的对象——「${tName}」。
-请挑选 1 位角色匿名发帖（比如吐槽写代码报错、晒周边、问占卜准不准、吐槽AI失忆、或深夜发疯倾诉），并让其他 1~4 位角色（或楼主本人）在评论区以匿名马甲互动。
+      const staticSys=`${EMOTION_WEIGHT_STYLE}
 
-【要求】：
-1. 发帖动机、内容和楼内互动完全按各自性格与日常经历自由发挥，贴近真实论坛/贴吧/小红书树洞的口语感。
-2. 每个角色使用符合风格的匿名网名（不写真名），在 JSON 的 authorName 字段填角色原名。
+【任务说明】：
+你是匿名树洞论坛生成引擎。以下角色都生活在同一个现实世界里，彼此不知道对方在网上的匿名马甲，却都喜欢上了同一个触摸不到的对象——「${tName}」。
+请挑选 1 位角色匿名发帖（正文控制在100~300字，贴近真实论坛/贴吧/小红书树洞口语感，情感真实有重量），并让其他 1~4 位角色在评论区以匿名马甲自然互动（每条评论20~80字）。
 
 【严格只输出合法 JSON】：
 {
@@ -1168,9 +1558,11 @@ ${tBrief}`;
       const histText=`【标题】：${post.title}\n【楼主 ${post.alias}(真名:${post.authorName})】：${post.content}\n【完整楼内评论】：\n`+
         (post.replies||[]).map(r=>`- ${r.alias}${r.authorName?`(真名:${r.authorName})`:''}: ${r.text}`).join('\n');
 
-      const staticSys=`你是匿名树洞论坛的评论区续写引擎。
-根据本帖与已有评论，让名单中的 2~3 位角色继续用各自的匿名马甲回复（之前出现过的角色沿用原马甲）。
-${userAnomalyText?'【说明】：楼里刚出现了一条来自「[神秘ID]」的新回复。请各位角色像正常逛论坛一样，把对方当成普通网友或同好，根据各自性格自然地针对这条回复的内容和楼内话题继续讨论、吐槽或接话（切勿强行联想或尬演）。':'请自然推进楼里的交流、共鸣或暗自较劲，完全按角色性格自由发挥。'}
+      const staticSys=`${EMOTION_WEIGHT_STYLE}
+
+【任务说明】：
+你是匿名树洞论坛的评论区续写引擎。让名单中的 2~3 位角色继续用各自的匿名马甲回复（每条20~90字，之前出现过的角色沿用原马甲）。
+${userAnomalyText?'【说明】：楼里刚出现了一条来自「[神秘ID]」的新回复。请各位角色像正常逛论坛一样，把对方当成普通网友或同好，根据各自性格自然地针对这条回复的内容和楼内话题继续讨论、吐槽或接话。':'请自然推进楼里的交流、共鸣或暗自较劲。'}
 
 【严格只输出合法 JSON 数组】：
 [{"authorName":"角色原名","alias":"匿名网名","text":"回复内容"}]
@@ -1254,16 +1646,15 @@ ${tBrief}`;
       if(hasPendingJob(j=>j.kind==='encounter'))return;
       const {name:tName,brief:tBrief}=getTargetInfo();
       const wbText=formatWorldbooksText();
-      const staticSys=`请以第三人称上帝视角，描写「${cardA.name}」和「${cardB.name}」在现实中意外“掉马 / 撞见同担”的一段故事。
+      const staticSys=`${EMOTION_WEIGHT_STYLE}
+
 【故事背景】：
 「${cardA.name}」和「${cardB.name}」生活在同一个写实的现实世界里。他们各自私下都深深喜欢着同一个触摸不到的对象——「${tName}」，平时藏得很好。
 今天，两人在现实中因为某个意外（如不小心瞥见对方手机屏幕、发现同款挂件/周边、在咖啡厅或书店撞见等），突然察觉到对方竟然也喜欢着「${tName}」！
 
-【写作要求】：
-1. 全程使用第三人称上帝视角，绝不出现第二人称“你”。
-2. 极其真实细腻地写出两人从“愣住/社死/试图掩饰”到“试探确认/微妙的胜负欲/或者诡异的同担默契”的化学反应。
-3. 必须严格贴合两位角色各自的性格与关系。
-4. 直接输出故事正文，不要标题或多余解释。
+【字数与输出要求】：
+1. 篇幅控制在 **1000～1500字** 左右，细腻刻画两人从“愣住/社死/试图掩饰”到“试探确认/嫉妒与胜负欲/或者诡异的同担默契”的心理拉扯。
+2. 严格贴合两位角色各自的性格与关系，直接输出故事正文，不要标题或多余解释。
 
 ${wbText?wbText+'\n\n':''}【角色A：${cardA.name}】：
 ${formatCardPurePersona(cardA)}
@@ -1274,13 +1665,13 @@ ${formatCardPurePersona(cardB)}
 【他们共同喜欢的触摸不到的对象】：
 ${tBrief}`;
 
-      const userTask=`${hint?`【掉马契机】：${hint}\n`:''}请写出「${cardA.name}」和「${cardB.name}」在现实中意外发现彼此都喜欢「${tName}」的精彩片段。`;
+      const userTask=`${hint?`【掉马契机】：${hint}\n`:''}请以第三人称上帝视角，写出「${cardA.name}」和「${cardB.name}」在现实中意外发现彼此都喜欢「${tName}」的精彩片段（1000~1500字）。`;
       try{
         await submitMirrorJob({kind:'encounter',names:[cardA.name,cardB.name],sceneHint:hint,label:`${cardA.name}×${cardB.name}偶遇`},staticSys,'',userTask,0.95);
       }catch(e){alertBox('提交失败',e.message);}
     }
 
-    /* === 次元镜独立设置（含角色卡勾选 + 世界书勾选） === */
+    /* === 次元镜独立设置 === */
     function openMirrorSettings(){
       const w=document.getElementById('mirrorWin');if(!w)return;
       const S=App.getState(),md=getData(),sb=w.querySelector('#mrSetBody');
@@ -1305,9 +1696,7 @@ ${tBrief}`;
         </div>
 
         <div class="mr-card">
-          <div class="mr-sec-hd">
-            <span>参与的角色卡（已启用 ${activeCards.length} / ${allCards.length} 位）</span>
-          </div>
+          <div class="mr-sec-hd"><span>参与的角色卡（已启用 ${activeCards.length} / ${allCards.length} 位）</span></div>
           <div style="font-size:11px;color:var(--sub);margin-bottom:8px;line-height:1.5;">
             如果角色卡很多（如几十上百位），强烈建议选择「仅勾选以下角色」，只让选中的角色出现在次元镜和提示词里。
           </div>
@@ -1334,7 +1723,7 @@ ${tBrief}`;
         <div class="mr-card">
           <div class="mr-sec-hd"><span>世界书读取（已启用 ${activeWbs.length} 本）</span></div>
           <div style="font-size:11px;color:var(--sub);margin-bottom:8px;line-height:1.5;">
-            只读取角色基础人设 + 勾选的世界书 + 次元镜自身的日常记录。
+            全部模块均会读取勾选的世界书与角色基础人设。
           </div>
           <select class="sel" id="mrWbMode" style="margin-bottom:8px;">
             <option value="follow" ${md.wbMode!=='custom'?'selected':''}>自动跟随当前剧情已勾选的世界书</option>
@@ -1351,9 +1740,9 @@ ${tBrief}`;
         </div>
 
         <div class="mr-card">
-          <div class="mr-sec-hd"><span>被喜欢的虚拟对象设定（选填）</span></div>
-          <div style="font-size:11px;color:var(--sub);margin-bottom:6px;line-height:1.5;">可以写你的性格、外貌，或设定成虚拟角色/游戏角色/遥不可及的明星；<b>留空则表示完全虚构无固定设定，由角色们在心里或RP里自由发挥脑补</b>。</div>
-          <textarea class="txt" id="mrUserProf" style="min-height:90px;font-size:12.5px;" placeholder="选填，留空则由角色自由发挥...">${escHtml(md.userProfile||'')}</textarea>
+          <div class="mr-sec-hd"><span>被喜欢的虚拟对象设定（最高优先级，选填）</span></div>
+          <div style="font-size:11px;color:var(--sub);margin-bottom:6px;line-height:1.5;">填写后所有角色将严格遵守此设定；<b>留空则由各个角色根据自己的XP和审美自由脑补、起昵称、写设定</b>。</div>
+          <textarea class="txt" id="mrUserProf" style="min-height:90px;font-size:12.5px;" placeholder="选填，留空则由角色按各自XP自由发挥...">${escHtml(md.userProfile||'')}</textarea>
         </div>
 
         <div class="mr-card">
@@ -1416,7 +1805,7 @@ ${tBrief}`;
         md.userProfile=e.target.value;
         App.saveState();
       };
-      sb.querySelector('#mrClearAll').onclick=()=>confirmBox('清空次元镜','确定清空所有日常记录、手机记录、匿名树洞、偶遇记录和进行中的后台任务吗？',()=>{
+      sb.querySelector('#mrClearAll').onclick=()=>confirmBox('清空次元镜','确定清空所有日常记录、手机记录、AI伴侣聊天、匿名树洞、偶遇记录和进行中的后台任务吗？',()=>{
         md.byChar={};md.forum=[];md.encounters=[];md.pendingJobs=[];
         saveLsJobs([]);
         Object.keys(activePollTimers).forEach(k=>{clearTimeout(activePollTimers[k]);delete activePollTimers[k];});
@@ -1449,11 +1838,14 @@ ${tBrief}`;
     }
 
     document.addEventListener('visibilitychange',()=>{
-      if(document.visibilityState==='visible')resumeAllPendingJobs(true);
+      if(document.visibilityState==='visible'){
+        resumeAllPendingJobs(true);
+        pullServerScheduledResults();
+      }
     });
-    window.addEventListener('pageshow',()=>resumeAllPendingJobs(true));
-    window.addEventListener('focus',()=>resumeAllPendingJobs(true));
-    setTimeout(()=>resumeAllPendingJobs(true),800);
+    window.addEventListener('pageshow',()=>{resumeAllPendingJobs(true);pullServerScheduledResults();});
+    window.addEventListener('focus',()=>{resumeAllPendingJobs(true);pullServerScheduledResults();});
+    setTimeout(()=>{resumeAllPendingJobs(true);pullServerScheduledResults();},800);
 
     window.StoryMirror={open:openMirrorApp,close:closeMirrorApp};
   }
