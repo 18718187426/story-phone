@@ -158,7 +158,7 @@
     const spoken = cleanForTts(full, langCode, isFish);
     if (!spoken) { if (onE) onE(); return; }
 
-    /* === Fish Audio 语音引擎（内置官网地址 https://api.fish.audio/v1/tts） === */
+    /* === Fish Audio 语音引擎（内置官网地址 + 无额度自动切 s2.1-pro-free 免费模型） === */
     if (isFish) {
       const fishKey = String(S.mm?.fishKey || S.mm?.key || '').trim();
       let fishVid = '';
@@ -183,16 +183,22 @@
             normalize: true
           };
           if (fishVid) bodyObj.reference_id = fishVid;
-          const r = await B.smartFetch('https://api.fish.audio/v1/tts', {
+
+          const callFish = mdl => B.smartFetch('https://api.fish.audio/v1/tts', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
               'Accept': 'audio/mpeg, */*',
               'Authorization': `Bearer ${fishKey}`,
-              'model': fishModel
+              'model': mdl
             },
             body: JSON.stringify(bodyObj)
           }, true);
+
+          let r = await callFish(fishModel);
+          if (r.status === 402 && fishModel !== 's2.1-pro-free') {
+            r = await callFish('s2.1-pro-free');
+          }
           if (!r.ok) {
             const errTx = await r.text().catch(() => '');
             throw new Error(`HTTP ${r.status}: ${errTx.slice(0, 160)}`);
