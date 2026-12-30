@@ -34,7 +34,6 @@
     })).filter(x=>x.title);
   }
 
-  /* === 构建唱歌指令（支持歌单优先 + 自由翻唱，不与纯文字/语音规则冲突） === */
   function buildSingPrompt(S,opts){
     const o=opts||{};
     const list=getSongbookCatalog(S);
@@ -48,7 +47,7 @@
     return `【唱歌翻唱权限（MiniMax 音乐引擎）】：
 ${triggerRule}
 发送格式（必须严格遵守，系统会自动隐藏标签并合成真实歌声）：
-<sing title="歌曲名" style="曲风与人声描述，如：温柔男声、日语木吉他抒情翻唱、轻柔舒缓">
+<sing title="歌曲名" style="曲风与人声描述，如：温柔男声、粤语木吉他抒情翻唱、轻柔舒缓">
 [verse]
 4到20行适合演唱的歌词（不要写旁白或括号动作）
 </sing>
@@ -87,15 +86,16 @@ ${triggerRule}
     const title=m.songTitle||'即兴翻唱';
     const sub=isGen?'正在录制歌声（约30~60秒）...':(isPlaying?'正在播放 · 点击暂停':(m.audioId?'已录制 · 点击播放':'点击录制并播放歌声'));
     const lrcPreview=String(m.songLyrics||'').replace(/\[[^\]]+\]\s*/g,'').trim();
+    const esc=window.StoryApp?.ui?.escHtml||String;
     return `<div class="wx-song-card ${isPlaying?'playing':''}">
       <div class="wx-song-hd">
         <div class="wx-song-disc">${isPlaying?'❚❚':'♪'}</div>
         <div style="flex:1;min-width:0;">
-          <div class="wx-song-title">《${(window.StoryApp?.ui?.escHtml||String)(title)}》</div>
+          <div class="wx-song-title">《${esc(title)}》</div>
           <div class="wx-song-sub">${sub}</div>
         </div>
       </div>
-      ${lrcPreview?`<div class="wx-song-lrc">${(window.StoryApp?.ui?.escHtml||String)(lrcPreview)}</div>`:''}
+      ${lrcPreview?`<div class="wx-song-lrc">${esc(lrcPreview)}</div>`:''}
       <div class="wx-song-ft"><span>MiniMax 翻唱</span><span>${m.audioId?'本地已缓存':'首次点击生成'}</span></div>
     </div>`;
   }
@@ -113,45 +113,68 @@ ${triggerRule}
     if(!key)throw new Error('请先在手机【设置 -> MiniMax 语音】填写 API Key');
     let origin='https://api.minimaxi.com';
     try{if(S.mm?.url)origin=new URL(S.mm.url).origin;}catch(_){}
-    const url=`${origin}/v1/music_generation`;
-    const bodyObj={
-      model:'music-1.5',
-      prompt:String(songStyle||'温柔抒情翻唱，自然人声，轻柔伴奏').slice(0,200),
-      lyrics:String(songLyrics||'').slice(0,800),
-      audio_setting:{sample_rate:44100,bitrate:256000,format:'mp3'},
-      output_format:'hex'
-    };
-    const r=await B.smartFetch(url,{
-      method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},
-      body:JSON.stringify(bodyObj)
-    },true);
-    const rawTxt=await r.text().catch(()=>'');
-    if(!r.ok)throw new Error(`HTTP ${r.status}: ${rawTxt.slice(0,160)}`);
-    let d=null;try{d=JSON.parse(rawTxt);}catch(_){throw new Error('返回非JSON: '+rawTxt.slice(0,120));}
-    if(d?.base_resp?.status_code&&d.base_resp.status_code!==0){
-      throw new Error(d.base_resp.status_msg||'MiniMax 音乐生成失败');
+    let url=`${origin}/v1/music_generation`;
+    if(S.mm?.group&&S.mm.group.trim()){
+      url+=`?GroupId=${encodeURIComponent(S.mm.group.trim())}`;
     }
-    const a=d?.data?.audio||d?.audio_file||d?.audio;
-    if(!a)throw new Error('未返回歌曲音频数据');
-    if(/^https?:\/\//i.test(a)){
-      const ar=await fetch(a);
-      if(!ar.ok)throw new Error('下载歌曲音频失败');
-      return await ar.blob();
+
+    let prompt=String(songStyle||'').trim();
+    if(prompt.length<12)prompt=(prompt?prompt+'，':'')+'温柔抒情翻唱，自然柔和人声，轻柔木吉他伴奏';
+    prompt=prompt.slice(0,260);
+
+    let lyrics=String(songLyrics||'').trim();
+    if(!/^\[/m.test(lyrics))lyrics='[verse]\n'+lyrics;
+    if(lyrics.length<12)lyrics+=`\n${songTitle||'为你唱一首歌'}\n温柔的夜色里轻轻哼唱`;
+    lyrics=lyrics.slice(0,580);
+
+    const models=['music-1.5','music-2.0'];
+    let lastErr='MiniMax 音乐接口无响应';
+    for(const mdl of models){
+      try{
+        const bodyObj={
+          model:mdl,
+          prompt,
+          lyrics,
+          audio_setting:{sample_rate:44100,bitrate:256000,format:'mp3'},
+          output_format:'hex'
+        };
+        const r=await B.smartFetch(url,{
+          method:'POST',
+          headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`},
+          body:JSON.stringify(bodyObj)
+        },true);
+        const rawTxt=await r.text().catch(()=>'');
+        if(!r.ok){lastErr=`[${mdl}] HTTP ${r.status}: ${rawTxt.slice(0,160)}`;continue;}
+        let d=null;try{d=JSON.parse(rawTxt);}catch(_){lastErr=`[${mdl}] 返回非JSON: ${rawTxt.slice(0,120)}`;continue;}
+        if(d?.base_resp?.status_code&&d.base_resp.status_code!==0){
+          lastErr=`[${mdl}] 错误码 ${d.base_resp.status_code}: ${d.base_resp.status_msg||'参数或权限异常'}`;
+          continue;
+        }
+        const a=d?.data?.audio||d?.audio_file||d?.audio;
+        if(!a){lastErr=`[${mdl}] 未返回歌曲音频数据`;continue;}
+        if(/^https?:\/\//i.test(a)){
+          const ar=await fetch(a);
+          if(!ar.ok)throw new Error('下载歌曲音频失败');
+          return await ar.blob();
+        }
+        if(/^[0-9a-fA-F]+$/.test(a.trim())){
+          const cl=a.trim().replace(/^0x/i,''),bs=new Uint8Array(cl.length/2);
+          for(let i=0;i<bs.length;i++)bs[i]=parseInt(cl.substr(i*2,2),16);
+          return new Blob([bs],{type:'audio/mpeg'});
+        }
+        const bin=atob(a),bs=new Uint8Array(bin.length);
+        for(let i=0;i<bin.length;i++)bs[i]=bin.charCodeAt(i);
+        return new Blob([bs],{type:'audio/mpeg'});
+      }catch(err){
+        lastErr=`[${mdl}] ${err?.message||String(err)}`;
+      }
     }
-    if(/^[0-9a-fA-F]+$/.test(a.trim())){
-      const cl=a.trim().replace(/^0x/i,''),bs=new Uint8Array(cl.length/2);
-      for(let i=0;i<bs.length;i++)bs[i]=parseInt(cl.substr(i*2,2),16);
-      return new Blob([bs],{type:'audio/mpeg'});
-    }
-    const bin=atob(a),bs=new Uint8Array(bin.length);
-    for(let i=0;i<bin.length;i++)bs[i]=bin.charCodeAt(i);
-    return new Blob([bs],{type:'audio/mpeg'});
+    throw new Error(lastErr);
   }
 
   async function playOrGenSong(msgObj,keyId,onRefresh){
     const App=window.StoryApp;
-    const {toast,alertBox}=App.ui;
+    const {escHtml,toast,alertBox}=App.ui;
     const mediaDB=App.core?.mediaDB;
     if(playingKey===keyId&&!songAudio.paused){
       stopSong();
@@ -185,7 +208,7 @@ ${triggerRule}
       }catch(e){
         generatingKey='';
         if(onRefresh)onRefresh();
-        alertBox('唱歌生成失败',e.message);
+        alertBox('唱歌生成失败',escHtml(e?.message||String(e)||'未知错误'));
         return;
       }finally{
         generatingKey='';
@@ -202,7 +225,6 @@ ${triggerRule}
     try{await songAudio.play();}catch(_){playingKey='';if(onRefresh)onRefresh();toast('请再次点击播放');}
   }
 
-  /* === 轻量歌单管理弹窗（可在微信 + 号面板打开） === */
   function openSongbookModal(onRequestSing){
     const App=window.StoryApp;
     const S=App.getState();
