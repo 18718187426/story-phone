@@ -1277,6 +1277,45 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, { ok: true, ...data });
       }
 
+      if (p === '/api/push/mirror_schedule') {
+        const sKey = 'mrsched:' + uid;
+        let list = (await KV.get(sKey, 'json')) || [];
+        const id = String(body.id || '').slice(0, 80);
+        if (!id) return sendJson(res, { ok: false, error: '缺少任务ID' }, 400);
+        const intervalMin = Number(body.intervalMin) || 0;
+        if (intervalMin <= 0) {
+          list = list.filter(x => x.id !== id);
+        } else {
+          const idx = list.findIndex(x => x.id === id);
+          const prev = idx >= 0 ? list[idx] : null;
+          const item = {
+            id,
+            cardId: String(body.cardId || ''),
+            cardName: String(body.cardName || ''),
+            kind: body.kind === 'ai_chat' ? 'ai_chat' : 'observe',
+            label: String(body.label || '次元镜定时'),
+            intervalMin: Math.max(5, intervalMin),
+            aiUnlocked: !!body.aiUnlocked,
+            spec: body.spec || prev?.spec || null,
+            staticSys: String(body.staticSys || prev?.staticSys || ''),
+            context: String(body.context || prev?.context || ''),
+            userTask: String(body.userTask || prev?.userTask || ''),
+            lastRunTs: prev ? (prev.lastRunTs || Date.now()) : Date.now(),
+            running: false
+          };
+          if (idx >= 0) list[idx] = item; else list.push(item);
+        }
+        await KV.put(sKey, JSON.stringify(list.slice(-60)));
+        return sendJson(res, { ok: true, count: list.length });
+      }
+
+      if (p === '/api/push/mirror_pull') {
+        const rKey = 'mrres:' + uid;
+        const items = (await KV.get(rKey, 'json')) || [];
+        if (items.length) await KV.delete(rKey);
+        return sendJson(res, { ok: true, items });
+      }
+
       return sendJson(res, { ok: false, error: '未知接口' }, 404);
     } catch (e) {
       return sendJson(res, { ok: false, error: e.message }, 500);
@@ -1307,6 +1346,100 @@ const server = http.createServer(async (req, res) => {
     res.end('Not Found');
   }
 });
+
+/* === 次元镜 · 纯服务器后台定时任务引擎 === */
+const runningMirrorSchedKeys = new Set();
+async function runMirrorServerTask(uid, task) {
+  const lock = `${uid}::${task.id}`;
+  if (runningMirrorSchedKeys.has(lock)) return;
+  runningMirrorSchedKeys.add(lock);
+  try {
+    const spec = task.spec;
+    if (!spec || !spec.url || !spec.headers || !spec.model) return;
+    const isClaude = !!spec.isClaude;
+    let bodyObj;
+    if (isClaude) {
+      const sysBlocks = [{ type: 'text', text: task.staticSys, cache_control: { type: 'ephemeral' } }];
+      const userParts = [];
+      if (task.context && task.context.trim()) userParts.push({ type: 'text', text: task.context, cache_control: { type: 'ephemeral' } });
+      userParts.push({ type: 'text', text: task.userTask });
+      bodyObj = { model: spec.model, max_tokens: 4096, stream: false, system: sysBlocks, messages: [{ role: 'user', content: userParts }], temperature: 0.95 };
+    } else {
+      const fullUser = task.context && task.context.trim() ? `${task.context}\n\n${task.userTask}` : task.userTask;
+      bodyObj = { model: spec.model, stream: false, messages: [{ role: 'system', content: task.staticSys }, { role: 'user', content: fullUser }], temperature: 0.95 };
+    }
+    const hdrs = { 'Accept': 'application/json', 'User-Agent': CHROME_UA, ...spec.headers };
+    let r = await fetch(spec.url, { method: 'POST', headers: hdrs, body: JSON.stringify(bodyObj) });
+    if (r.status === 400 && isClaude) {
+      bodyObj = stripAllCacheControl(bodyObj);
+      r = await fetch(spec.url, { method: 'POST', headers: hdrs, body: JSON.stringify(bodyObj) });
+    }
+    if (isClaude && (r.status === 401 || r.status === 403) && hdrs['x-api-key']) {
+      const altHdrs = { ...hdrs, 'Authorization': `Bearer ${hdrs['x-api-key']}` };
+      delete altHdrs['x-api-key'];
+      const r2 = await fetch(spec.url, { method: 'POST', headers: altHdrs, body: JSON.stringify(bodyObj) });
+      if (r2.ok || r2.status !== 401) r = r2;
+    }
+    if (!r.ok) return;
+    const d = await r.json().catch(() => null);
+    const out = isClaude
+      ? String(d?.content?.map(x => x.text || '').join('') || '').trim()
+      : String(d?.choices?.[0]?.message?.content || '').trim();
+    if (!out) return;
+
+    const now = Date.now();
+    const rKey = 'mrres:' + uid;
+    const resList = (await KV.get(rKey, 'json')) || [];
+    resList.push({ id: 'mrr_' + now + '_' + Math.floor(Math.random() * 999), cardId: task.cardId, kind: task.kind, label: task.label, text: out, ts: now });
+    await KV.put(rKey, JSON.stringify(resList.slice(-60)));
+
+    const sKey = 'mrsched:' + uid;
+    const list = (await KV.get(sKey, 'json')) || [];
+    const cur = list.find(x => x.id === task.id);
+    if (cur) {
+      cur.lastRunTs = now;
+      const snip = out.slice(0, 600);
+      cur.context = ((cur.context || '') + `\n\n[服务器定时生成 ${new Date(now).toLocaleString()}]\n${snip}`).slice(-8000);
+      if (task.kind === 'observe' && /(?:AI|ai|大模型|API|提示词|世界书|角色卡|聊天软件|语音包|破甲词|前端)/i.test(out)) {
+        const aiTask = list.find(x => x.cardId === task.cardId && x.kind === 'ai_chat');
+        if (aiTask) aiTask.aiUnlocked = true;
+      }
+      await KV.put(sKey, JSON.stringify(list));
+    }
+
+    const cfg = await KV.get('u:' + uid, 'json');
+    if (cfg?.subscription && cfg?.enabled !== false && !isUserForeground(uid)) {
+      await sendWebPush(cfg.subscription, {
+        title: `次元镜 · ${task.cardName}`,
+        body: task.kind === 'ai_chat' ? `${task.cardName} 又和 AI 伴侣聊了一段，点击偷看` : `${task.cardName} 的新日常已生成，点击偷看`,
+        cid: '',
+        tag: 'mr_' + task.id + '_' + now
+      }).catch(() => {});
+    }
+  } catch (e) {
+    console.error('[mirror sched err]', e?.message || e);
+  } finally {
+    runningMirrorSchedKeys.delete(lock);
+  }
+}
+
+setInterval(async () => {
+  try {
+    const listed = await KV.list({ prefix: 'mrsched:', limit: 300 });
+    const now = Date.now();
+    for (const k of listed.keys) {
+      const uid = k.name.slice(8);
+      const list = (await KV.get(k.name, 'json')) || [];
+      for (const task of list) {
+        if (!task || !task.intervalMin || task.intervalMin <= 0) continue;
+        if (task.kind === 'ai_chat' && !task.aiUnlocked) continue;
+        if (now - (task.lastRunTs || 0) >= task.intervalMin * 60000) {
+          runMirrorServerTask(uid, task).catch(() => {});
+        }
+      }
+    }
+  } catch (_) {}
+}, 60 * 1000);
 
 server.requestTimeout = 0;
 server.headersTimeout = 0;

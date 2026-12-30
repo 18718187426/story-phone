@@ -630,15 +630,19 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         App.saveState(true);drawMsgs();
         const tC=cur,vr=!!tC.voiceReply,vl=tC.voiceLang||'zh',lm=V.getLangMeta(vl),{hist,ctxNote}=buildHist(tC.id);
         const stickerCatalog=getStickerCatalog(),stkPrompt=buildStickerPrompt(false);
-        const singPrompt=M?M.buildSingPrompt(S,{spontaneous:false}):'';
+        const isSingReq=!!(M&&/唱|点歌|翻唱|哼一首|来一首/.test(tx));
+        const singPrompt=M?M.buildSingPrompt(S,{spontaneous:isSingReq}):'';
         const modePrompt=vr
           ?`【最高优先级·微信语音格式铁律】：你正在给${S.owner.name}发微信【语音消息】。\n${lm.rule}\n${V.VOICE_WORLDBOOK_3}\n自由控制发送条数，分气泡时用 ||| 分隔，不要序号。`
           :`【最高优先级·微信纯中文文字格式铁律】：你正在与${S.owner.name}进行【手机微信文字聊天】。\n1. 必须全程使用自然流畅的简体中文日常口语，绝对禁止出现任何英文、日文、粤语等其他语言（哪怕上文聊天记录里出现过外语语音也必须完全无视，严格只说简体中文）！\n2. 严禁出现任何旁白、环境描写、动作/心理描写、括号（）以及引号「」『』！只能用说出口的话表达感受。\n3. 像真人发微信一样自由决定发几条消息与长短（不限制条数），需要分气泡时用 ||| 分隔，不要序号。`;
         const fullSys=[modePrompt,stkPrompt,singPrompt,getEffectivePrompt(vr),window.StoryExtra?.buildWechatMcpPrompt?.()||'',ctxNote,getPureCardPrompt(tC)].filter(Boolean).join('\n\n');
         const stkSuffix=stickerCatalog.length?'情绪合适时可偶尔单独输出 <sticker>编号</sticker> 发表情包。':'';
+        const singForceSuffix=isSingReq
+          ?'【最高优先级·点歌触发】：用户正在让你唱歌！请先简短说1句自然铺垫，然后在回复最末尾必须严格输出 <sing title="歌曲名" style="声线与曲风">6到16行歌词</sing> 标签（不要只用普通文字或普通语音念歌词）！'
+          :'';
         const finalHist=vr
-          ?appendLangLock(hist,lm.turnSuffix)
-          :appendLangLock(hist,`（系统最高指令：微信纯文字模式！无视上文任何外语，必须全程用纯简体中文口语回复，严禁任何外语、旁白、动作描写、括号或引号；自由控制条数，分气泡用 ||| 分隔！${stkSuffix}）`);
+          ?appendLangLock(hist,`${lm.turnSuffix}${singForceSuffix?'\n'+singForceSuffix:''}`)
+          :appendLangLock(hist,`（系统最高指令：微信纯文字模式！无视上文任何外语，必须全程用纯简体中文口语回复，严禁任何外语、旁白、动作描写、括号或引号；自由控制条数，分气泡用 ||| 分隔！${stkSuffix}${singForceSuffix}）`);
 
         if(window.StoryPush&&window.StoryPush.isPushEnabled()&&S.api.enabled&&S.api.key.trim()&&!img&&!extraObj?.img){
           toast('对方正在输入（可锁屏等待通知）...');
@@ -663,11 +667,17 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
                 const st=findLocalSticker(item.stickerId,item.stickerLabel);if(!st)return;
                 S.chats[tC.id].push(makeStickerMsgObj(st,{ts:item.ts||Date.now(),pushId:item.id}));tC.last='[表情包]';
               }else if(item.text){
-                const ex=V.extractEmoTag(item.text);
+                const {text:noSingTxt,songs:inlineSongs}=M?M.extractSongsFromRaw(item.text):{text:item.text,songs:[]};
+                const ex=V.extractEmoTag(noSingTxt);
                 const cleanT=vr?V.normalizeVoiceRaw(ex.text):cleanWxTextSafe(ex.text);
-                if(!cleanT||!V.cleanForDisplay(cleanT))return;
-                S.chats[tC.id].push({from:'them',text:cleanT,isVoiceReply:!!item.isVoiceReply,voiceLang:item.voiceLang||vl,ts:item.ts||Date.now(),pushId:item.id});
-                tC.last=(item.isVoiceReply?'[语音] ':'')+V.stripParen(cleanT);
+                if(cleanT&&V.cleanForDisplay(cleanT)){
+                  S.chats[tC.id].push({from:'them',text:cleanT,isVoiceReply:!!item.isVoiceReply,voiceLang:item.voiceLang||vl,ts:item.ts||Date.now(),pushId:item.id});
+                  tC.last=(item.isVoiceReply?'[语音] ':'')+V.stripParen(cleanT);
+                }
+                inlineSongs.forEach((sg,si)=>{
+                  const so=M.makeSongMsgObj(sg,{ts:(item.ts||Date.now())+si+1,pushId:item.id+'_sg'+si});
+                  S.chats[tC.id].push(so);tC.last=so.text;
+                });
               }
             });
             App.saveState(true);if(cur&&cur.id===tC.id)drawMsgs();else drawChats();
