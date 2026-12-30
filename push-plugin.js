@@ -210,10 +210,12 @@
           let added=0;
           list.forEach(item=>{
             if(!item)return;
-            if(Array.isArray(item.mcpCalls)&&item.mcpCalls.length){
-              window.StoryExtra?.executeMcpCalls(item.mcpCalls,App.core?.getPhoneSess?.(),{fromWechat:true});
+            if(!item.text&&!item.isSticker){
+              if(Array.isArray(item.mcpCalls)&&item.mcpCalls.length){
+                window.StoryExtra?.executeMcpCalls(item.mcpCalls,App.core?.getPhoneSess?.(),{fromWechat:true});
+              }
+              return;
             }
-            if(!item.text&&!item.isSticker)return;
             let ct=(S.contacts||[]).find(x=>x.id===item.cid||x.name===item.fromName);
             if(!ct){
               const id=item.cid||('c_'+Date.now());
@@ -222,6 +224,9 @@
             }
             S.chats[ct.id]=S.chats[ct.id]||[];
             if(S.chats[ct.id].some(m=>m.pushId&&m.pushId===item.id))return;
+            if(Array.isArray(item.mcpCalls)&&item.mcpCalls.length){
+              window.StoryExtra?.executeMcpCalls(item.mcpCalls,App.core?.getPhoneSess?.(),{fromWechat:true});
+            }
             if(item.isSticker){
               const st=findLocalSticker(S,item.stickerId,item.stickerLabel);
               if(!st)return;
