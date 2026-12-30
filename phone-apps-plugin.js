@@ -90,7 +90,7 @@
 
     function rSettings(c){
       const S=App.getState();
-      c.innerHTML=`<div style="padding:14px;"><div class="card" style="border-color:var(--gold);cursor:pointer;" id="goApi"><div style="display:flex;justify-content:space-between;align-items:center;"><div><b style="color:var(--gold);">手机独立 API + MiniMax 独立音色</b><div style="font-size:11px;color:var(--sub);margin-top:2px;">支持 OpenAI / Claude · 微信 / 论坛 / 浏览器 / 日记专用</div></div><span style="color:var(--gold);">›</span></div></div><div class="card" style="border-color:var(--b-gold);"><div class="ctitle"><b style="color:var(--gold);">修改手机锁屏密码</b><span style="font-size:11px;color:var(--sub);">4位数字</span></div><div style="display:flex;gap:8px;align-items:center;"><input class="inp" id="newPinInp" type="password" inputmode="numeric" maxlength="4" placeholder="输入新的 4 位数字密码" style="flex:1;padding:8px;"><button class="btn" id="savePinBtn" style="width:auto;padding:8px 14px;">修改</button></div></div><div class="card"><div class="ctitle"><span>亮度</span><span id="bv">${S.set.bright}%</span></div><input type="range" id="br" min="20" max="100" value="${S.set.bright}" style="width:100%;"></div><div class="card"><div class="ctitle"><span>音量</span><span id="vv">${S.set.vol}%</span></div><input type="range" id="vr" min="0" max="100" value="${S.set.vol}" style="width:100%;"></div></div>`;
+      c.innerHTML=`<div style="padding:14px;"><div class="card" style="border-color:var(--gold);cursor:pointer;" id="goApi"><div style="display:flex;justify-content:space-between;align-items:center;"><div><b style="color:var(--gold);">手机独立 API + 语音引擎 (MiniMax / Fish Audio)</b><div style="font-size:11px;color:var(--sub);margin-top:2px;">支持一键切换 MiniMax 与 Fish Audio 克隆音色</div></div><span style="color:var(--gold);">›</span></div></div><div class="card" style="border-color:var(--b-gold);"><div class="ctitle"><b style="color:var(--gold);">修改手机锁屏密码</b><span style="font-size:11px;color:var(--sub);">4位数字</span></div><div style="display:flex;gap:8px;align-items:center;"><input class="inp" id="newPinInp" type="password" inputmode="numeric" maxlength="4" placeholder="输入新的 4 位数字密码" style="flex:1;padding:8px;"><button class="btn" id="savePinBtn" style="width:auto;padding:8px 14px;">修改</button></div></div><div class="card"><div class="ctitle"><span>亮度</span><span id="bv">${S.set.bright}%</span></div><input type="range" id="br" min="20" max="100" value="${S.set.bright}" style="width:100%;"></div><div class="card"><div class="ctitle"><span>音量</span><span id="vv">${S.set.vol}%</span></div><input type="range" id="vr" min="0" max="100" value="${S.set.vol}" style="width:100%;"></div></div>`;
       c.querySelector('#savePinBtn').onclick=()=>{const v=c.querySelector('#newPinInp').value.trim();if(!/^\d{4}$/.test(v)){toast('请输入 4 位纯数字密码');return;}S.owner.pin=v;S.owner.payPin=v;App.saveState(true);c.querySelector('#newPinInp').value='';toast('手机锁屏密码已更新');};
       c.querySelector('#br').oninput=e=>{S.set.bright=e.target.value;c.querySelector('#bv').textContent=e.target.value+'%';$('device').style.filter=`brightness(${e.target.value}%)`;App.saveState();};
       c.querySelector('#vr').oninput=e=>{S.set.vol=e.target.value;c.querySelector('#vv').textContent=e.target.value+'%';App.saveState();};
@@ -100,9 +100,60 @@
     function rApi(c){
       const S=App.getState();
       if(!S.api.vendor)S.api.vendor=/\/messages\/?$/i.test(S.api.path||'')?'claude':'openai';
+      if(!S.mm.provider)S.mm.provider=/fish\.audio/i.test(S.mm.url||'')?'fish':'minimax';
+      const isFish=S.mm.provider==='fish';
       $('wTitle').textContent='手机 API 与音色';
-      const ctRows=S.contacts.length?S.contacts.map(ct=>`<div style="display:flex;gap:6px;margin-bottom:6px;align-items:center;"><span style="width:72px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(ct.name.split(' ')[0])}</span><input class="inp ctv" data-cid="${ct.id}" value="${escHtml(ct.voice||'')}" style="padding:6px;font-size:12px;flex:1;"><button class="bmini ctt" data-cid="${ct.id}">${ic('play',12)}</button></div>`).join(''):'<div style="font-size:11px;color:var(--sub);">暂无好友</div>';
-      c.innerHTML=`<div style="padding:14px;"><div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:6px;">一、手机/微信独立对话 API</div><div class="card" style="display:flex;justify-content:space-between;"><span>启用手机 API</span><input type="checkbox" id="aEn" ${S.api.enabled?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div><div class="card"><div class="ctitle">协议类型与路径</div><div style="display:grid;grid-template-columns:1fr 1.3fr;gap:6px;"><select class="sel" id="aVd"><option value="openai" ${S.api.vendor!=='claude'?'selected':''}>OpenAI 兼容</option><option value="claude" ${S.api.vendor==='claude'?'selected':''}>Claude 原生</option></select><input class="inp" id="aPath" value="${escHtml(S.api.path)}"></div></div><div class="card"><div class="ctitle">Base URL</div><input class="inp" id="aBase" value="${escHtml(S.api.base)}"></div><div class="card"><div class="ctitle">API Key</div><input class="inp" type="password" id="aKey" value="${escHtml(S.api.key)}"></div><div class="card"><div class="ctitle"><span>模型</span><span style="color:var(--gold);cursor:pointer;font-size:11px;" id="aFetch">拉取模型</span></div><select class="sel" id="aMod" style="margin-bottom:6px;">${S.api.models.map(m=>`<option value="${escHtml(m)}" ${m===S.api.model?'selected':''}>${escHtml(m)}</option>`).join('')}</select><div style="display:flex;gap:6px;"><input class="inp" id="aMan" placeholder="手填模型名..." style="padding:7px;font-size:12px;"><button class="bmini" id="aManB">用</button></div></div><button class="bmini" id="aTest" style="width:100%;padding:9px;margin-bottom:14px;">测试连通性</button><div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:6px;">二、MiniMax 语音 API（支持中文 / 粤语 / 英文 / 日文）</div><div class="card" style="display:flex;justify-content:space-between;"><span>启用 MiniMax</span><input type="checkbox" id="mEn" ${S.mm.enabled?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div><div class="card"><div class="ctitle">MiniMax API Key</div><input class="inp" type="password" id="mKey" value="${escHtml(S.mm.key)}"></div><div class="card"><div class="ctitle">Group ID (可选)</div><input class="inp" id="mGrp" value="${escHtml(S.mm.group)}"></div><div class="card"><div class="ctitle"><span>地址</span><span><span class="bmini" id="mCn">国内</span> <span class="bmini" id="mIo">海外</span></span></div><input class="inp" id="mUrl" value="${escHtml(S.mm.url)}"></div><div class="card"><div class="ctitle"><span>模型 / 默认 Voice ID</span><span class="bmini" id="m26">切2.6-hd</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><input class="inp" id="mMod" value="${escHtml(S.mm.model)}"><input class="inp" id="mVid" value="${escHtml(S.mm.voice)}"></div></div><div class="card" style="display:flex;justify-content:space-between;"><span>本地语音兜底</span><input type="checkbox" id="mFb" ${S.mm.fallback?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div><div class="card"><div class="ctitle">好友专属 Voice ID</div>${ctRows}</div><button class="btn" id="aSav">保存手机配置</button></div>`;
+
+      const ctRows=S.contacts.length?S.contacts.map(ct=>{
+        const vidVal=isFish?(ct.fishVoice||''):(ct.voice||'');
+        return `<div style="display:flex;gap:6px;margin-bottom:6px;align-items:center;"><span style="width:72px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(ct.name.split(' ')[0])}</span><input class="inp ctv" data-cid="${ct.id}" value="${escHtml(vidVal)}" placeholder="${isFish?'Fish Reference ID':'MiniMax Voice ID'}" style="padding:6px;font-size:12px;flex:1;"><button class="bmini ctt" data-cid="${ct.id}">${ic('play',12)}</button></div>`;
+      }).join(''):'<div style="font-size:11px;color:var(--sub);">暂无好友</div>';
+
+      const voicePanelHtml=isFish
+        ?`
+          <div class="card" style="border-color:var(--b-gold);">
+            <div class="ctitle">Fish Audio API Key</div>
+            <input class="inp" type="password" id="fKey" value="${escHtml(S.mm.fishKey||'')}" placeholder="粘贴 Fish Audio API Key...">
+            <div style="font-size:10.5px;color:var(--sub);margin-top:5px;">已自动内置官方接口：https://api.fish.audio/v1/tts（无需手填地址）</div>
+          </div>
+          <div class="card">
+            <div class="ctitle">模型 / 默认 Reference ID (音色ID)</div>
+            <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:6px;">
+              <select class="sel" id="fMod">
+                <option value="s1" ${(S.mm.fishModel||'s1')==='s1'?'selected':''}>s1 (最新推荐)</option>
+                <option value="speech-1.6" ${S.mm.fishModel==='speech-1.6'?'selected':''}>speech-1.6</option>
+                <option value="speech-1.5" ${S.mm.fishModel==='speech-1.5'?'selected':''}>speech-1.5</option>
+              </select>
+              <input class="inp" id="fVid" value="${escHtml(S.mm.fishVoice||'')}" placeholder="默认 Reference ID">
+            </div>
+          </div>`
+        :`
+          <div class="card"><div class="ctitle">MiniMax API Key</div><input class="inp" type="password" id="mKey" value="${escHtml(S.mm.key||'')}"></div>
+          <div class="card"><div class="ctitle">Group ID (可选)</div><input class="inp" id="mGrp" value="${escHtml(S.mm.group||'')}"></div>
+          <div class="card"><div class="ctitle"><span>地址</span><span><span class="bmini" id="mCn">国内</span> <span class="bmini" id="mIo">海外</span></span></div><input class="inp" id="mUrl" value="${escHtml(S.mm.url||'https://api.minimaxi.com/v1/t2a_v2')}"></div>
+          <div class="card"><div class="ctitle"><span>模型 / 默认 Voice ID</span><span class="bmini" id="m28">切2.8-hd</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"><input class="inp" id="mMod" value="${escHtml(S.mm.model||'speech-2.8-hd')}"><input class="inp" id="mVid" value="${escHtml(S.mm.voice||'')}"></div></div>`;
+
+      c.innerHTML=`<div style="padding:14px;">
+        <div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:6px;">一、手机/微信独立对话 API</div>
+        <div class="card" style="display:flex;justify-content:space-between;"><span>启用手机 API</span><input type="checkbox" id="aEn" ${S.api.enabled?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div>
+        <div class="card"><div class="ctitle">协议类型与路径</div><div style="display:grid;grid-template-columns:1fr 1.3fr;gap:6px;"><select class="sel" id="aVd"><option value="openai" ${S.api.vendor!=='claude'?'selected':''}>OpenAI 兼容</option><option value="claude" ${S.api.vendor==='claude'?'selected':''}>Claude 原生</option></select><input class="inp" id="aPath" value="${escHtml(S.api.path)}"></div></div>
+        <div class="card"><div class="ctitle">Base URL</div><input class="inp" id="aBase" value="${escHtml(S.api.base)}"></div>
+        <div class="card"><div class="ctitle">API Key</div><input class="inp" type="password" id="aKey" value="${escHtml(S.api.key)}"></div>
+        <div class="card"><div class="ctitle"><span>模型</span><span style="color:var(--gold);cursor:pointer;font-size:11px;" id="aFetch">拉取模型</span></div><select class="sel" id="aMod" style="margin-bottom:6px;">${S.api.models.map(m=>`<option value="${escHtml(m)}" ${m===S.api.model?'selected':''}>${escHtml(m)}</option>`).join('')}</select><div style="display:flex;gap:6px;"><input class="inp" id="aMan" placeholder="手填模型名..." style="padding:7px;font-size:12px;"><button class="bmini" id="aManB">用</button></div></div>
+        <button class="bmini" id="aTest" style="width:100%;padding:9px;margin-bottom:14px;">测试连通性</button>
+
+        <div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:6px;">二、语音合成引擎（一键切换 · 配置独立保存）</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+          <button class="${!isFish?'btn':'bmini'}" id="swMM" style="padding:9px;font-size:12.5px;">MiniMax 语音</button>
+          <button class="${isFish?'btn':'bmini'}" id="swFish" style="padding:9px;font-size:12.5px;">Fish Audio 语音</button>
+        </div>
+        <div class="card" style="display:flex;justify-content:space-between;"><span>启用${isFish?' Fish Audio':' MiniMax'} 语音</span><input type="checkbox" id="mEn" ${S.mm.enabled?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div>
+        ${voicePanelHtml}
+        <div class="card" style="display:flex;justify-content:space-between;"><span>本地语音兜底</span><input type="checkbox" id="mFb" ${S.mm.fallback?'checked':''} style="width:19px;height:19px;accent-color:var(--gold);"></div>
+        <div class="card"><div class="ctitle">好友专属 ${isFish?'Fish Reference ID':'MiniMax Voice ID'}</div>${ctRows}</div>
+        <button class="btn" id="aSav">保存手机配置</button>
+      </div>`;
+
       const sv=()=>{
         S.api.enabled=c.querySelector('#aEn').checked;
         S.api.vendor=c.querySelector('#aVd').value;
@@ -111,19 +162,31 @@
         S.api.path=c.querySelector('#aPath').value.trim()||(S.api.vendor==='claude'?'/v1/messages':'/v1/chat/completions');
         S.api.model=c.querySelector('#aMod').value;
         S.mm.enabled=c.querySelector('#mEn').checked;
-        S.mm.key=c.querySelector('#mKey').value.trim();
-        S.mm.group=c.querySelector('#mGrp').value.trim();
-        S.mm.url=c.querySelector('#mUrl').value.trim();
-        S.mm.model=c.querySelector('#mMod').value.trim();
-        S.mm.voice=c.querySelector('#mVid').value.trim();
         S.mm.fallback=c.querySelector('#mFb').checked;
-        c.querySelectorAll('.ctv').forEach(el=>{const ct=S.contacts.find(x=>x.id===el.dataset.cid);if(ct)ct.voice=el.value.trim();});
+        if(isFish){
+          S.mm.fishKey=c.querySelector('#fKey').value.trim();
+          S.mm.fishModel=c.querySelector('#fMod').value;
+          S.mm.fishVoice=c.querySelector('#fVid').value.trim();
+          c.querySelectorAll('.ctv').forEach(el=>{const ct=S.contacts.find(x=>x.id===el.dataset.cid);if(ct)ct.fishVoice=el.value.trim();});
+        }else{
+          S.mm.key=c.querySelector('#mKey').value.trim();
+          S.mm.group=c.querySelector('#mGrp').value.trim();
+          S.mm.url=c.querySelector('#mUrl').value.trim();
+          S.mm.model=c.querySelector('#mMod').value.trim();
+          S.mm.voice=c.querySelector('#mVid').value.trim();
+          c.querySelectorAll('.ctv').forEach(el=>{const ct=S.contacts.find(x=>x.id===el.dataset.cid);if(ct)ct.voice=el.value.trim();});
+        }
         App.saveState(true);
       };
+
+      c.querySelector('#swMM').onclick=()=>{sv();S.mm.provider='minimax';App.saveState(true);rApi(c);toast('已切换为 MiniMax 语音');};
+      c.querySelector('#swFish').onclick=()=>{sv();S.mm.provider='fish';App.saveState(true);rApi(c);toast('已切换为 Fish Audio 语音');};
       c.querySelector('#aVd').onchange=e=>{c.querySelector('#aPath').value=e.target.value==='claude'?'/v1/messages':'/v1/chat/completions';};
-      c.querySelector('#mCn').onclick=()=>c.querySelector('#mUrl').value='https://api.minimaxi.com/v1/t2a_v2';
-      c.querySelector('#mIo').onclick=()=>c.querySelector('#mUrl').value='https://api.minimax.io/v1/t2a_v2';
-      c.querySelector('#m26').onclick=()=>{c.querySelector('#mMod').value='speech-2.6-hd';toast('已切换为 speech-2.6-hd');};
+      if(!isFish){
+        c.querySelector('#mCn').onclick=()=>c.querySelector('#mUrl').value='https://api.minimaxi.com/v1/t2a_v2';
+        c.querySelector('#mIo').onclick=()=>c.querySelector('#mUrl').value='https://api.minimax.io/v1/t2a_v2';
+        c.querySelector('#m28').onclick=()=>{c.querySelector('#mMod').value='speech-2.8-hd';toast('已切换为 speech-2.8-hd');};
+      }
       c.querySelector('#aManB').onclick=()=>{const m=c.querySelector('#aMan').value.trim();if(!m)return;if(!S.api.models.includes(m))S.api.models.unshift(m);S.api.model=m;c.querySelector('#aMod').innerHTML=S.api.models.map(x=>`<option value="${escHtml(x)}" ${x===m?'selected':''}>${escHtml(x)}</option>`).join('');c.querySelector('#aMan').value='';App.saveState(true);toast('已切换：'+m);};
       c.querySelector('#aFetch').onclick=async()=>{sv();toast('正在拉取模型...');try{const ls=await C.fetchModelsForProvider(S.api.base,S.api.key,S.api.vendor);S.api.models=ls;S.api.model=ls[0];App.saveState(true);c.querySelector('#aMod').innerHTML=ls.map(m=>`<option value="${escHtml(m)}">${escHtml(m)}</option>`).join('');alertBox('拉取成功',`共 ${ls.length} 个模型`);}catch(e){alertBox('拉取失败',e.message);}};
       c.querySelector('#aTest').onclick=async()=>{sv();try{alertBox('连通成功',await C.callPhoneLLM('只回复：连接成功',[{role:'user',content:'测试'}],''));}catch(e){alertBox('失败',e.message);}};
@@ -132,7 +195,8 @@
         window.StoryWechat.unlockAudio();sv();
         const ct=S.contacts.find(x=>x.id===b.dataset.cid);
         const lg=ct?.voiceLang||'zh';
-        window.StoryWechat.speakVoice(window.StoryWechat.getLangMeta(lg).sample,ct.voice,null,null,true,lg);
+        const testVid=isFish?(ct.fishVoice||S.mm.fishVoice||''):(ct.voice||S.mm.voice||'');
+        window.StoryWechat.speakVoice(window.StoryWechat.getLangMeta(lg).sample,testVid,null,null,true,lg);
       });
       c.querySelector('#aSav').onclick=()=>{sv();toast('已保存');};
     }

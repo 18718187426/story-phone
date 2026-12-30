@@ -1,5 +1,4 @@
 (function(){
-  /* === 温柔平缓版语音规则（自动适配 MiniMax 与 Fish Audio） === */
   const VOICE_WORLDBOOK_3 = `【语音发声规则 · 温柔平缓活人感】
 核心理念：真人日常聊天是松弛、柔和、平缓的。请始终保持温柔、自然、从容的说话节奏，严禁情绪突然亢奋、大喊大叫、音调骤升或播音腔。
 
@@ -155,101 +154,125 @@
     const S = App.getState();
 
     const langCode = langOverride || 'zh', lm = getLangMeta(langCode);
-    const rawUrl = String(S.mm?.url || '').trim();
-    const isFish = /fish\.audio/i.test(rawUrl);
+    const isFish = S.mm?.provider === 'fish' || /fish\.audio/i.test(String(S.mm?.url || ''));
     const spoken = cleanForTts(full, langCode, isFish);
     if (!spoken) { if (onE) onE(); return; }
-    const uv = (vid && vid.trim()) ? vid.trim() : (S.mm.voice || '');
-    const cacheKey = (isFish ? 'fish||' : 'mm||') + spoken + '||' + uv + '||' + langCode;
-    if (lastAudioUrl && lastAudioText === cacheKey && !diag) return playBlob(lastAudioUrl, onS, onE);
 
-    if (S.mm.enabled && S.mm.key.trim()) {
-      try {
-        /* === Fish Audio 语音引擎 === */
-        if (isFish) {
-          const fishUrl = rawUrl.includes('/v1/tts') ? rawUrl : (rawUrl.replace(/\/+$/, '') + '/v1/tts');
-          const fishModel = (S.mm.model && !/^speech-2\./i.test(S.mm.model)) ? S.mm.model.trim() : 's1';
+    /* === Fish Audio 语音引擎（内置官网地址 https://api.fish.audio/v1/tts） === */
+    if (isFish) {
+      const fishKey = String(S.mm?.fishKey || S.mm?.key || '').trim();
+      let fishVid = '';
+      if (vid && /^[0-9a-f]{32}$/i.test(String(vid).trim())) {
+        fishVid = String(vid).trim();
+      } else if (vid) {
+        const matchedCt = (S.contacts || []).find(x => x.fishVoice === vid || x.voice === vid);
+        if (matchedCt && matchedCt.fishVoice) fishVid = String(matchedCt.fishVoice).trim();
+      }
+      if (!fishVid) fishVid = String(S.mm?.fishVoice || '').trim();
+
+      const cacheKey = 'fish||' + spoken + '||' + fishVid + '||' + langCode;
+      if (lastAudioUrl && lastAudioText === cacheKey && !diag) return playBlob(lastAudioUrl, onS, onE);
+
+      if (S.mm.enabled && fishKey) {
+        try {
+          const fishModel = String(S.mm?.fishModel || 's1').trim() || 's1';
           const bodyObj = {
             text: spoken,
             format: 'mp3',
             mp3_bitrate: 128,
             normalize: true
           };
-          if (uv) bodyObj.reference_id = uv;
-          const r = await B.smartFetch(fishUrl, {
+          if (fishVid) bodyObj.reference_id = fishVid;
+          const r = await B.smartFetch('https://api.fish.audio/v1/tts', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'Authorization': `Bearer ${S.mm.key.trim()}`,
+              'Accept': 'audio/mpeg, */*',
+              'Authorization': `Bearer ${fishKey}`,
               'model': fishModel
             },
             body: JSON.stringify(bodyObj)
           }, true);
           if (!r.ok) {
             const errTx = await r.text().catch(() => '');
-            throw new Error(`Fish Audio HTTP ${r.status}: ${errTx.slice(0, 160)}`);
+            throw new Error(`HTTP ${r.status}: ${errTx.slice(0, 160)}`);
           }
           const blob = await r.blob();
-          if (!blob || blob.size < 100) throw new Error('Fish Audio 返回音频为空');
+          if (!blob || blob.size < 100) throw new Error('返回音频为空');
           if (lastAudioUrl.startsWith('blob:')) URL.revokeObjectURL(lastAudioUrl);
           const src = URL.createObjectURL(blob);
           lastAudioUrl = src; lastAudioText = cacheKey;
           if (diag) toast(`Fish Audio (${lm.label}) 成功`);
           await playBlob(src, onS, onE);
           return;
+        } catch (e) {
+          if (diag) alertBox('Fish Audio 失败', e.message);
+          else toast('Fish TTS失败:' + e.message.slice(0, 30));
         }
+      } else if (diag) {
+        alertBox('未启用 Fish Audio', '请先勾选启用语音并填写 Fish Audio API Key');
+        if (onE) onE();
+        return;
+      }
+    } else {
+      /* === MiniMax 语音引擎 === */
+      const uv = (vid && vid.trim()) ? vid.trim() : (S.mm.voice || 'male-qn-jingying');
+      const cacheKey = 'mm||' + spoken + '||' + uv + '||' + langCode;
+      if (lastAudioUrl && lastAudioText === cacheKey && !diag) return playBlob(lastAudioUrl, onS, onE);
 
-        /* === MiniMax 语音引擎 === */
-        let u = rawUrl || 'https://api.minimaxi.com/v1/t2a_v2';
-        if (S.mm.group.trim() && !u.includes('GroupId=')) u += (u.includes('?') ? '&' : '?') + 'GroupId=' + encodeURIComponent(S.mm.group.trim());
-        const makeReqBody = withEmo => ({
-          model: S.mm.model || 'speech-2.8-hd',
-          text: spoken,
-          stream: false,
-          language_boost: lm.mm,
-          output_format: 'hex',
-          voice_setting: withEmo
-            ? { voice_id: uv || 'male-qn-jingying', speed: Number(S.mm.speed) || 1, vol: 1, pitch: 0, emotion: 'calm' }
-            : { voice_id: uv || 'male-qn-jingying', speed: Number(S.mm.speed) || 1, vol: 1, pitch: 0 },
-          audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 }
-        });
-        let r = await B.smartFetch(u, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${S.mm.key.trim()}` },
-          body: JSON.stringify(makeReqBody(true))
-        });
-        let d = JSON.parse(await r.text());
-        if (d?.base_resp?.status_code && d.base_resp.status_code !== 0) {
-          r = await B.smartFetch(u, {
+      if (S.mm.enabled && S.mm.key.trim()) {
+        try {
+          let u = String(S.mm.url || '').trim() || 'https://api.minimaxi.com/v1/t2a_v2';
+          if (S.mm.group.trim() && !u.includes('GroupId=')) u += (u.includes('?') ? '&' : '?') + 'GroupId=' + encodeURIComponent(S.mm.group.trim());
+          const makeReqBody = withEmo => ({
+            model: S.mm.model || 'speech-2.8-hd',
+            text: spoken,
+            stream: false,
+            language_boost: lm.mm,
+            output_format: 'hex',
+            voice_setting: withEmo
+              ? { voice_id: uv, speed: Number(S.mm.speed) || 1, vol: 1, pitch: 0, emotion: 'calm' }
+              : { voice_id: uv, speed: Number(S.mm.speed) || 1, vol: 1, pitch: 0 },
+            audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 }
+          });
+          let r = await B.smartFetch(u, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${S.mm.key.trim()}` },
-            body: JSON.stringify(makeReqBody(false))
+            body: JSON.stringify(makeReqBody(true))
           });
-          d = JSON.parse(await r.text());
+          let d = JSON.parse(await r.text());
+          if (d?.base_resp?.status_code && d.base_resp.status_code !== 0) {
+            r = await B.smartFetch(u, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${S.mm.key.trim()}` },
+              body: JSON.stringify(makeReqBody(false))
+            });
+            d = JSON.parse(await r.text());
+          }
+          if (d?.base_resp?.status_code && d.base_resp.status_code !== 0) throw new Error(d.base_resp.status_msg);
+          const a = d?.data?.audio || d?.audio_file || d?.audio;
+          if (!a) throw new Error('无音频');
+          let src = /^https?:\/\//i.test(a) ? a : '';
+          if (!src && /^[0-9a-fA-F]+$/.test(a.trim())) {
+            const cl = a.trim().replace(/^0x/i, ''), bs = new Uint8Array(cl.length / 2);
+            for (let i = 0; i < bs.length; i++) bs[i] = parseInt(cl.substr(i * 2, 2), 16);
+            if (lastAudioUrl.startsWith('blob:')) URL.revokeObjectURL(lastAudioUrl);
+            src = URL.createObjectURL(new Blob([bs], { type: 'audio/mpeg' }));
+          }
+          if (!src) src = `data:audio/mpeg;base64,${a}`;
+          lastAudioUrl = src; lastAudioText = cacheKey;
+          if (diag) toast(`MiniMax (${lm.label}) 成功`);
+          await playBlob(src, onS, onE);
+          return;
+        } catch (e) {
+          if (diag) alertBox('MiniMax失败', e.message);
+          else toast('TTS失败:' + e.message.slice(0, 30));
         }
-        if (d?.base_resp?.status_code && d.base_resp.status_code !== 0) throw new Error(d.base_resp.status_msg);
-        const a = d?.data?.audio || d?.audio_file || d?.audio;
-        if (!a) throw new Error('无音频');
-        let src = /^https?:\/\//i.test(a) ? a : '';
-        if (!src && /^[0-9a-fA-F]+$/.test(a.trim())) {
-          const cl = a.trim().replace(/^0x/i, ''), bs = new Uint8Array(cl.length / 2);
-          for (let i = 0; i < bs.length; i++) bs[i] = parseInt(cl.substr(i * 2, 2), 16);
-          if (lastAudioUrl.startsWith('blob:')) URL.revokeObjectURL(lastAudioUrl);
-          src = URL.createObjectURL(new Blob([bs], { type: 'audio/mpeg' }));
-        }
-        if (!src) src = `data:audio/mpeg;base64,${a}`;
-        lastAudioUrl = src; lastAudioText = cacheKey;
-        if (diag) toast(`MiniMax (${lm.label}) 成功`);
-        await playBlob(src, onS, onE);
+      } else if (diag) {
+        alertBox('未启用MiniMax', '请先勾选并填Key');
+        if (onE) onE();
         return;
-      } catch (e) {
-        if (diag) alertBox(isFish ? 'Fish Audio 失败' : 'MiniMax失败', e.message);
-        else toast('TTS失败:' + e.message.slice(0, 30));
       }
-    } else if (diag) {
-      alertBox('未启用语音接口', '请先勾选并填Key');
-      if (onE) onE();
-      return;
     }
 
     if (S.mm.fallback && 'speechSynthesis' in window) {
