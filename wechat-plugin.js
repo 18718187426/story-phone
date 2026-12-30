@@ -41,6 +41,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
   function initWechatPlugin(){
     const App=window.StoryApp;
     const V=window.StoryWechatVoice;
+    const M=window.StoryWechatMusic;
     if(!App||!App.wxBridge||!V)return;
     const B=App.wxBridge;
     const {ic,escHtml,toast,alertBox,confirmBox,openFormModal}=App.ui;
@@ -48,15 +49,14 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
 
     let callCleanup=null,wcCtx=null,proTimer=null,autoTagging=false;
 
-    /* === 自动防冲突：语音/通话模式下，放行官方英文半角 Sound Tag，不与“禁括号”规则打架 === */
     function getEffectivePrompt(isVoice){
       const S=App.getState();
       const custom=S.wcSet&&typeof S.wcSet.customPrompt==='string'?S.wcSet.customPrompt.trim():'';
       let base=custom||DEFAULT_WX_PROMPT;
       if(isVoice){
         base=base
-          .replace(/\(e\.g\.\s*NO\s*\(sigh\)[^)]*\)/gi,'(NO third-person narration, NO *actions*, NO Chinese bracket actions; ONLY official English Sound Tags from Voice Worldbook 3.0 are allowed)')
-          .replace(/parentheses for actions,/gi,'Chinese parentheses for actions (English official Sound Tags from Voice Worldbook 3.0 are allowed),');
+          .replace(/\(e\.g\.\s*NO\s*\(sigh\)[^)]*\)/gi,'(NO third-person narration, NO *actions*, NO Chinese bracket actions; ONLY official English Sound Tags from Voice Worldbook are allowed)')
+          .replace(/parentheses for actions,/gi,'Chinese parentheses for actions (English official Sound Tags from Voice Worldbook are allowed),');
       }
       return base;
     }
@@ -253,28 +253,34 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         const curS=App.getState(),pool=(curS.contacts||[]).filter(ct=>ct.proactive);
         if(!pool.length||!curS.api.enabled||!curS.api.key.trim())return;
         const ct=pool[Math.floor(Math.random()*pool.length)];
-        const hist=(curS.chats[ct.id]||[]).filter(m=>!m.isCallEnd&&(m.text||m.isSticker)).map(m=>({
+        const hist=(curS.chats[ct.id]||[]).filter(m=>!m.isCallEnd&&(m.text||m.isSticker||m.isSong)).map(m=>({
           role:m.from==='me'?'user':'assistant',
           content:m.isSticker?(m.text||(m.stickerLabel?`[表情包:${m.stickerLabel}]`:'[表情包]')):V.cleanForDisplay(m.text)
         }));
         try{
+          const wantSing=!!(M&&Math.random()<0.15);
           const wxRule='【最高优先级·微信纯中文文字铁律】：你现在是在手机微信上给对方主动发文字消息！必须全程使用纯简体中文日常口语，严禁出现任何外语、旁白、环境描写、动作/心理描写、括号（）以及引号「」『』！自由决定发送条数与长短，需要分气泡时用 ||| 分隔。必须紧密承接上方完整聊天上下文。';
-          const fullSys=[wxRule,buildStickerPrompt(false),getEffectivePrompt(false),window.StoryExtra?.buildWechatMcpPrompt?.()||'',getPureCardPrompt(ct)].filter(Boolean).join('\n\n');
-          const rawFull=await callWechatLLM(fullSys,hist.concat([{role:'user',content:`（此刻你主动想起${curS.owner.name}，请结合我们上面的完整聊天上下文与情绪状态，自然地主动发纯简体中文微信，严禁旁白、动作描写和括号，分气泡用 ||| 分隔。）`}]));
+          const singPrompt=wantSing?M.buildSingPrompt(curS,{spontaneous:true}):'';
+          const fullSys=[wxRule,buildStickerPrompt(false),singPrompt,getEffectivePrompt(false),window.StoryExtra?.buildWechatMcpPrompt?.()||'',getPureCardPrompt(ct)].filter(Boolean).join('\n\n');
+          const rawFull=await callWechatLLM(fullSys,hist.concat([{role:'user',content:`（此刻你主动想起${curS.owner.name}，请结合我们上面的完整聊天上下文与情绪状态，自然地主动发纯简体中文微信，${wantSing?'并且此刻心血来潮想唱一小段歌，在末尾附上 <sing> 标签；':''}严禁旁白、动作描写和括号，分气泡用 ||| 分隔。）`}]));
           if(!curS.contacts.some(x=>x.id===ct.id))return;
-          const {text:raw,mcpCalls}=extractMcpFromRaw(rawFull);
+          const {text:rawNoMcp,mcpCalls}=extractMcpFromRaw(rawFull);
           if(mcpCalls.length)window.StoryExtra?.executeMcpCalls(mcpCalls,B.getPhoneSess(),{fromWechat:true});
+          const {text:raw,songs}=M?M.extractSongsFromRaw(rawNoMcp):{text:rawNoMcp,songs:[]};
           const finalList=parseWxReplyParts(raw,false);
-          if(!finalList.length)return;
+          if(!finalList.length&&!songs.length)return;
           curS.chats[ct.id]=curS.chats[ct.id]||[];
           finalList.forEach(part=>{
             if(part.isSticker&&part.sticker){curS.chats[ct.id].push(makeStickerMsgObj(part.sticker));ct.last='[表情包]';}
             else if(part.text){curS.chats[ct.id].push({from:'them',text:part.text,ts:Date.now()});ct.last=part.text;}
           });
+          songs.forEach(sg=>{
+            const so=M.makeSongMsgObj(sg);
+            curS.chats[ct.id].push(so);ct.last=so.text;
+          });
           App.saveState(true);
           if(wcCtx){if(wcCtx.getActiveId()===ct.id)wcCtx.renderMessages();else wcCtx.renderChats();}
-          const lastItem=finalList[finalList.length-1];
-          if(document.visibilityState!=='visible')B.showWxBanner(ct,lastItem.isSticker?'[表情包]':lastItem.text,false);
+          if(document.visibilityState!=='visible')B.showWxBanner(ct,ct.last,false);
         }catch(_){}
       },Math.max(20,Number(S.wcSet?.interval)||45)*1000);
     }
@@ -299,6 +305,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
             <div class="wx-p-item" id="wpImg"><div class="wx-p-ic">${ic('image',22)}</div><span class="wx-p-lbl">相册</span></div>
             <div class="wx-p-item" id="wpSticker"><div class="wx-p-ic">${ic('smile',22)}</div><span class="wx-p-lbl">表情包</span></div>
             <div class="wx-p-item" id="wpCall"><div class="wx-p-ic">${ic('call',22)}</div><span class="wx-p-lbl">语音通话</span></div>
+            <div class="wx-p-item" id="wpSing"><div class="wx-p-ic">${ic('volume',22)}</div><span class="wx-p-lbl">点歌</span></div>
             <div class="wx-p-item" id="wpGive"><div class="wx-p-ic">${ic('gift',22)}</div><span class="wx-p-lbl">赠送</span></div>
             <div class="wx-p-item" id="wpAsk"><div class="wx-p-ic">${ic('download',22)}</div><span class="wx-p-lbl">索取</span></div>
             <div class="wx-p-item" id="wpMem"><div class="wx-p-ic">${ic('save',22)}</div><span class="wx-p-lbl">存记忆</span></div>
@@ -334,7 +341,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         const arr=Array.isArray(list)?list:[];
         for(let i=arr.length-1;i>=0;i--){
           const m=arr[i];if(m.isCallEnd)continue;
-          const body=m.isSticker?'[表情包]':(m.isGift?(m.giftType==='ask'?'[索取] ':'[赠送] ')+(m.giftName||''):(m.isVoiceReply?'[语音] '+V.stripParen(m.text||''):(m.v?'[语音] '+(m.text||''):(m.img?(m.text?'[图片] '+m.text:'[图片]'):V.stripParen(m.text||'')))));
+          const body=m.isSong?(m.text||`[唱歌] 《${m.songTitle||'歌曲'}》`):(m.isSticker?'[表情包]':(m.isGift?(m.giftType==='ask'?'[索取] ':'[赠送] ')+(m.giftName||''):(m.isVoiceReply?'[语音] '+V.stripParen(m.text||''):(m.v?'[语音] '+(m.text||''):(m.img?(m.text?'[图片] '+m.text:'[图片]'):V.stripParen(m.text||''))))));
           target.last=target.memberIds?`${m.from==='me'?'我':(m.senderName||'群友').split(' ')[0]}: ${body}`:body;
           return;
         }
@@ -496,27 +503,33 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
           }).join('');
           msgsEl.querySelectorAll('.zoom-img').forEach(img=>img.onclick=()=>B.openImgView(img.src));
           msgsEl.querySelectorAll('.wx-av-card').forEach(el=>el.onclick=e=>{e.stopPropagation();B.openCreamCardByName(el.dataset.nm,B.getPhoneSess());});
-          msgsEl.querySelectorAll('.gvb').forEach(el=>el.onclick=()=>{V.unlockAudio();const m=S.chats[curGroup.id][Number(el.dataset.i)];if(!m)return;const ct=S.contacts.find(x=>x.id===m.senderId||x.name===m.senderName);V.speakVoice(m.text,ct?ct.voice:S.mm.voice,null,null,false,m.voiceLang||ct?.voiceLang||'zh',m.voiceEmo||'calm');});
+          msgsEl.querySelectorAll('.gvb').forEach(el=>el.onclick=()=>{V.unlockAudio();const m=S.chats[curGroup.id][Number(el.dataset.i)];if(!m)return;const ct=S.contacts.find(x=>x.id===m.senderId||x.name===m.senderName);V.speakVoice(m.text,ct?ct.voice:S.mm.voice,null,null,false,m.voiceLang||ct?.voiceLang||'zh');});
           bindMsgDelBtns();msgsEl.scrollTop=msgsEl.scrollHeight;return;
         }
         if(!cur)return;
         const thAv=B.getCtAv(cur);
         msgsEl.innerHTML=(S.chats[cur.id]||[]).map((m,i)=>{
           if(m.isCallEnd)return `<div class="wx-end-wrap"><div class="call-end-div">── ${escHtml(m.text||'语音通话已结束')} ──</div><button class="wx-msg-del" data-i="${i}" title="删除">×</button></div>`;
-          let inn='',clickable=false;
-          if(m.isGift)inn=renderGiftBubbleHtml(m);
+          let inn='',clickable=false,isSongCard=false;
+          const skey=`${cur.id}_${i}`;
+          if(m.isSong&&M){
+            isSongCard=true;
+            inn=M.renderSongBubbleHtml(m,M.isPlaying(skey),M.isGenerating(skey));
+          }
+          else if(m.isGift)inn=renderGiftBubbleHtml(m);
           else if(m.isSticker&&m.img)inn=`<img class="wx-msg-sticker zoom-img" src="${m.img}" alt="">`;
           else if(m.isCall){if(m.from==='them'){clickable=true;const s=V.splitVoiceText(m.text);inn=`<div class="call-tag">${ic('call',12)} 语音通话 (点击重播)</div><div><b>${escHtml(s.main)}</b>${s.cn?`<div class="v-trans">（${escHtml(s.cn)}）</div>`:''}</div>`;}else inn=`<div class="call-tag">${ic('call',12)} 通话中说</div><div>${escHtml(m.text)}</div>`;}
           else if(m.from==='them'&&m.isVoiceReply){clickable=true;inn=renderVoiceBubbleHtml(m);}
           else if(m.v)inn=`语音 ${m.v}"<div style="font-size:11px;opacity:.85;margin-top:4px;">${escHtml(m.text)}</div>`;
           else inn=`${m.img?`<img class="wx-msg-img zoom-img" src="${m.img}" alt="">`:''}${m.text?`<div>${escHtml(V.cleanForDisplay(m.text))}</div>`:''}`;
-          const bbStyle=(m.isGift||m.isSticker)?'padding:0;background:transparent;backdrop-filter:none;border:none;box-shadow:none;':(clickable?'cursor:pointer;':'');
+          const bbStyle=(m.isGift||m.isSticker||isSongCard)?'padding:0;background:transparent;backdrop-filter:none;border:none;box-shadow:none;':(clickable?'cursor:pointer;':'');
           const avHtml=m.from==='me'?`<div class="av" style="${B.avStyle(S.owner.customAv)}">${S.owner.customAv?'':escHtml(S.owner.avatar)}</div>`:`<div class="av wx-av-card" data-nm="${escHtml(cur.name)}" style="cursor:pointer;${B.avStyle(thAv.img)}">${thAv.img?'':escHtml(thAv.txt)}</div>`;
-          return `<div class="bw ${m.from}">${avHtml}<div class="wx-bw-col"><div class="wx-msg-row"><div class="bb ${clickable?'rcb':''}" data-i="${i}" style="${bbStyle}">${inn}</div><button class="wx-msg-del" data-i="${i}" title="删除此消息">×</button></div></div></div>`;
+          return `<div class="bw ${m.from}">${avHtml}<div class="wx-bw-col"><div class="wx-msg-row"><div class="bb ${clickable?'rcb':''} ${isSongCard?'rsong':''}" data-i="${i}" style="${bbStyle}">${inn}</div><button class="wx-msg-del" data-i="${i}" title="删除此消息">×</button></div></div></div>`;
         }).join('');
         msgsEl.querySelectorAll('.zoom-img').forEach(img=>img.onclick=()=>B.openImgView(img.src));
         msgsEl.querySelectorAll('.wx-av-card').forEach(el=>el.onclick=e=>{e.stopPropagation();B.openCreamCardByName(el.dataset.nm,B.getPhoneSess());});
-        msgsEl.querySelectorAll('.rcb').forEach(el=>el.onclick=()=>{V.unlockAudio();const m=S.chats[cur.id][Number(el.dataset.i)];if(m)V.speakVoice(m.text,cur.voice,null,null,false,m.voiceLang||cur.voiceLang||'zh',m.voiceEmo||'calm');});
+        msgsEl.querySelectorAll('.rcb').forEach(el=>el.onclick=()=>{V.unlockAudio();const m=S.chats[cur.id][Number(el.dataset.i)];if(m)V.speakVoice(m.text,cur.voice,null,null,false,m.voiceLang||cur.voiceLang||'zh');});
+        msgsEl.querySelectorAll('.rsong').forEach(el=>el.onclick=()=>{if(!M||!cur)return;const idx=Number(el.dataset.i),m=S.chats[cur.id][idx];if(m&&m.isSong)M.playOrGenSong(m,`${cur.id}_${idx}`,drawMsgs);});
         bindMsgDelBtns();msgsEl.scrollTop=msgsEl.scrollHeight;
       }
 
@@ -538,11 +551,10 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         return out;
       }
 
-      /* === 挂断电话后静默通知模型，不在界面产生多余用户气泡 === */
       async function sendPostCallHangup(tC,dur){
         if(!tC||!S.api.enabled||!S.api.key.trim())return;
         const vr=!!tC.voiceReply,vl=tC.voiceLang||'zh',lm=V.getLangMeta(vl),{hist}=buildHist(tC.id);
-        const stickerCatalog=getStickerCatalog(),stkPrompt=buildStickerPrompt(false);
+        const stkPrompt=buildStickerPrompt(false);
         const modePrompt=vr
           ?`【最高优先级·微信语音格式铁律】：你刚刚和${S.owner.name}挂断了语音电话（通话时长 ${dur}），现在在微信聊天里发语音消息。\n${lm.rule}\n${V.VOICE_WORLDBOOK_3}\n自由控制发送条数，分气泡时用 ||| 分隔，不要序号。`
           :`【最高优先级·微信纯中文文字格式铁律】：你刚刚和${S.owner.name}挂断了语音电话（通话时长 ${dur}），现在在手机微信上给对方发文字消息。\n1. 必须全程使用自然流畅的简体中文日常口语，严禁外语、旁白、动作描写、括号（）和引号「」『』。\n2. 像真人挂断电话后顺手发微信一样，自由决定条数与长短，分气泡用 ||| 分隔。`;
@@ -558,7 +570,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
             if(!S.contacts.some(x=>x.id===tC.id))return;
             S.chats[tC.id]=S.chats[tC.id]||[];
             if(p.isSticker&&p.sticker){S.chats[tC.id].push(makeStickerMsgObj(p.sticker));tC.last='[表情包]';}
-            else if(p.text){S.chats[tC.id].push({from:'them',text:p.text,isVoiceReply:vr,voiceLang:vl,voiceEmo:p.voiceEmo||'calm',ts:Date.now()});tC.last=(vr?'[语音] ':'')+V.stripParen(p.text);}
+            else if(p.text){S.chats[tC.id].push({from:'them',text:p.text,isVoiceReply:vr,voiceLang:vl,ts:Date.now()});tC.last=(vr?'[语音] ':'')+V.stripParen(p.text);}
             App.saveState(true);
             if(cur&&cur.id===tC.id)drawMsgs();else drawChats();
           },i*650));
@@ -571,7 +583,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         onMessagesUpdated:()=>{if(cur)drawMsgs();else drawChats();},
         onPostCallHangup:sendPostCallHangup
       }):null;
-      callCleanup=()=>{if(galCall)galCall.end(true);};
+      callCleanup=()=>{if(galCall)galCall.end(true);M?.stopSong?.();};
 
       async function sendGroup(tx,img,isV,extraObj){
         const tg=curGroup;if(!tg)return;
@@ -618,10 +630,11 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         App.saveState(true);drawMsgs();
         const tC=cur,vr=!!tC.voiceReply,vl=tC.voiceLang||'zh',lm=V.getLangMeta(vl),{hist,ctxNote}=buildHist(tC.id);
         const stickerCatalog=getStickerCatalog(),stkPrompt=buildStickerPrompt(false);
+        const singPrompt=M?M.buildSingPrompt(S,{spontaneous:false}):'';
         const modePrompt=vr
           ?`【最高优先级·微信语音格式铁律】：你正在给${S.owner.name}发微信【语音消息】。\n${lm.rule}\n${V.VOICE_WORLDBOOK_3}\n自由控制发送条数，分气泡时用 ||| 分隔，不要序号。`
           :`【最高优先级·微信纯中文文字格式铁律】：你正在与${S.owner.name}进行【手机微信文字聊天】。\n1. 必须全程使用自然流畅的简体中文日常口语，绝对禁止出现任何英文、日文、粤语等其他语言（哪怕上文聊天记录里出现过外语语音也必须完全无视，严格只说简体中文）！\n2. 严禁出现任何旁白、环境描写、动作/心理描写、括号（）以及引号「」『』！只能用说出口的话表达感受。\n3. 像真人发微信一样自由决定发几条消息与长短（不限制条数），需要分气泡时用 ||| 分隔，不要序号。`;
-        const fullSys=[modePrompt,stkPrompt,getEffectivePrompt(vr),window.StoryExtra?.buildWechatMcpPrompt?.()||'',ctxNote,getPureCardPrompt(tC)].filter(Boolean).join('\n\n');
+        const fullSys=[modePrompt,stkPrompt,singPrompt,getEffectivePrompt(vr),window.StoryExtra?.buildWechatMcpPrompt?.()||'',ctxNote,getPureCardPrompt(tC)].filter(Boolean).join('\n\n');
         const stkSuffix=stickerCatalog.length?'情绪合适时可偶尔单独输出 <sticker>编号</sticker> 发表情包。':'';
         const finalHist=vr
           ?appendLangLock(hist,lm.turnSuffix)
@@ -641,17 +654,19 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
             if(mcpCalls.length)window.StoryExtra?.executeMcpCalls(mcpCalls,B.getPhoneSess(),{fromWechat:true});
             if(!S.contacts.some(x=>x.id===tC.id))return;
             S.chats[tC.id]=S.chats[tC.id]||[];
-            let cloudEmo='calm';
             msgObjs.forEach(item=>{
               if(!item||S.chats[tC.id].some(m=>m.pushId&&m.pushId===item.id))return;
-              if(item.isSticker){
+              if(item.isSong&&M){
+                const so=M.makeSongMsgObj({title:item.songTitle,style:item.songStyle,lyrics:item.songLyrics},{ts:item.ts||Date.now(),pushId:item.id});
+                S.chats[tC.id].push(so);tC.last=so.text;
+              }else if(item.isSticker){
                 const st=findLocalSticker(item.stickerId,item.stickerLabel);if(!st)return;
                 S.chats[tC.id].push(makeStickerMsgObj(st,{ts:item.ts||Date.now(),pushId:item.id}));tC.last='[表情包]';
               }else if(item.text){
-                const ex=V.extractEmoTag(item.text);if(ex.emo&&ex.emo!=='calm')cloudEmo=ex.emo;
+                const ex=V.extractEmoTag(item.text);
                 const cleanT=vr?V.normalizeVoiceRaw(ex.text):cleanWxTextSafe(ex.text);
                 if(!cleanT||!V.cleanForDisplay(cleanT))return;
-                S.chats[tC.id].push({from:'them',text:cleanT,isVoiceReply:!!item.isVoiceReply,voiceLang:item.voiceLang||vl,voiceEmo:cloudEmo,ts:item.ts||Date.now(),pushId:item.id});
+                S.chats[tC.id].push({from:'them',text:cleanT,isVoiceReply:!!item.isVoiceReply,voiceLang:item.voiceLang||vl,ts:item.ts||Date.now(),pushId:item.id});
                 tC.last=(item.isVoiceReply?'[语音] ':'')+V.stripParen(cleanT);
               }
             });
@@ -663,14 +678,22 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         toast(vr?`正在生成${lm.label}语音回复...`:'请求手机模型...');
         try{
           const rawFull=await callWechatLLM(fullSys,finalHist);
-          const {text:raw,mcpCalls}=extractMcpFromRaw(rawFull);
+          const {text:rawNoMcp,mcpCalls}=extractMcpFromRaw(rawFull);
           if(mcpCalls.length)window.StoryExtra?.executeMcpCalls(mcpCalls,B.getPhoneSess(),{fromWechat:true});
+          const {text:raw,songs}=M?M.extractSongsFromRaw(rawNoMcp):{text:rawNoMcp,songs:[]};
           const finalList=parseWxReplyParts(raw,vr);
-          finalList.forEach((p,i)=>setTimeout(()=>{
+          const combined=[...finalList,...songs.map(sg=>({isSong:true,song:sg}))];
+          combined.forEach((p,i)=>setTimeout(()=>{
             if(!S.contacts.some(x=>x.id===tC.id))return;
             S.chats[tC.id]=S.chats[tC.id]||[];
-            if(p.isSticker&&p.sticker){S.chats[tC.id].push(makeStickerMsgObj(p.sticker));tC.last='[表情包]';}
-            else if(p.text){S.chats[tC.id].push({from:'them',text:p.text,isVoiceReply:vr,voiceLang:vl,voiceEmo:p.voiceEmo||'calm',ts:Date.now()});tC.last=(vr?'[语音] ':'')+V.stripParen(p.text);}
+            if(p.isSong&&M){
+              const so=M.makeSongMsgObj(p.song);
+              S.chats[tC.id].push(so);tC.last=so.text;
+            }else if(p.isSticker&&p.sticker){
+              S.chats[tC.id].push(makeStickerMsgObj(p.sticker));tC.last='[表情包]';
+            }else if(p.text){
+              S.chats[tC.id].push({from:'them',text:p.text,isVoiceReply:vr,voiceLang:vl,ts:Date.now()});tC.last=(vr?'[语音] ':'')+V.stripParen(p.text);
+            }
             App.saveState(true);if(cur&&cur.id===tC.id)drawMsgs();else drawChats();
           },i*650));
         }catch(e){alertBox('回复失败',e.message);}
@@ -681,7 +704,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
         c.querySelector('#wSetTitle').textContent='微信设置与美化';
         c.querySelector('#sBody').innerHTML=`
           <div class="card" style="border-color:rgba(82,196,26,.45);"><div class="ctitle"><b style="color:#389e0d;">小手机记忆读取窗口</b></div><select class="sel" id="wPS">${S.sessions.map(x=>`<option value="${x.id}" ${x.id===S.phoneLinkedSessionId?'selected':''}>${escHtml(x.title)}</option>`).join('')}</select></div>
-          <div class="card" style="border-color:var(--gold);"><div class="ctitle"><b style="color:var(--gold);">微信角色沉浸提示词（实时保存）</b><button class="bmini" id="wPReset">恢复默认</button></div><div style="font-size:11px;color:var(--sub);margin-bottom:6px;">已内置防旁白、语音世界书 3.0 自动防冲突、表情包主动发送与 MCP 权限。</div><textarea class="txt" id="wPromptTa" style="min-height:130px;font-size:11.5px;">${escHtml(getEffectivePrompt(false))}</textarea></div>
+          <div class="card" style="border-color:var(--gold);"><div class="ctitle"><b style="color:var(--gold);">微信角色沉浸提示词（实时保存）</b><button class="bmini" id="wPReset">恢复默认</button></div><div style="font-size:11px;color:var(--sub);margin-bottom:6px;">已内置防旁白、语音温柔稳调、表情包主动发送、翻唱歌单与 MCP 权限。</div><textarea class="txt" id="wPromptTa" style="min-height:130px;font-size:11.5px;">${escHtml(getEffectivePrompt(false))}</textarea></div>
           <div class="card" style="border-color:var(--b-gold);"><div class="ctitle"><b style="color:var(--gold);">微信与朋友圈背景图及底色</b><button class="bmini danger" id="wcCB">清背景</button></div><div style="display:flex;gap:8px;margin-bottom:8px;"><button class="bmini" id="wcUB" style="flex:1;padding:7px;">上传背景图</button><input type="color" id="wcBC" value="${u.wcBgColor}" style="width:38px;height:30px;border:1px solid var(--b-gold);border-radius:6px;background:none;"></div></div>
           <div class="card" style="border-color:var(--b-gold);"><div class="ctitle"><b style="color:var(--gold);">液态玻璃美化</b></div>
             <div style="font-size:11px;color:var(--gold);margin-bottom:4px;">玻璃胶囊&底栏 (<span id="wBAV">${u.wcBarAlpha??58}%</span>)</div><div class="color-row" style="margin-bottom:8px;"><input type="color" id="wBC" value="${u.wcBarColor||'#ffffff'}"><input type="color" id="wBT" value="${u.wcBarText||'#1c2028'}"><input type="range" id="wBA" min="0" max="100" value="${u.wcBarAlpha??58}" style="flex:1;"></div>
@@ -797,6 +820,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
       c.querySelector('#wpImg').onclick=()=>{plusPanel.classList.remove('show');B.pickImage(d=>{wDraftImg=d;renderWDraft();},900);};
       c.querySelector('#wpSticker').onclick=()=>{plusPanel.classList.remove('show');renderStickers();stkPanel.classList.add('show');};
       c.querySelector('#wpCall').onclick=()=>{plusPanel.classList.remove('show');stkPanel.classList.remove('show');if(galCall)galCall.start(cur);};
+      c.querySelector('#wpSing').onclick=()=>{plusPanel.classList.remove('show');stkPanel.classList.remove('show');if(M)M.openSongbookModal(txt=>send(txt,false));};
       c.querySelector('#wpGive').onclick=()=>{plusPanel.classList.remove('show');openFormModal('赠送礼物 / 心意',[{key:'nm',label:'赠送物品或金额'},{key:'nt',label:'附言（可选）'}],d=>{const nm=(d.nm||'').trim();if(!nm)return;const nt=(d.nt||'').trim();send(`【我赠送了：${nm}${nt?`，附言：${nt}`:''}】`,false,{isGift:true,giftType:'give',giftName:nm,giftNote:nt});},'确认赠送');};
       c.querySelector('#wpAsk').onclick=()=>{plusPanel.classList.remove('show');openFormModal('向对方索取',[{key:'nm',label:'想索取的物品或请求'},{key:'nt',label:'理由（可选）'}],d=>{const nm=(d.nm||'').trim();if(!nm)return;const nt=(d.nt||'').trim();send(`【我发起了索取：${nm}${nt?`，附言：${nt}`:''}】`,false,{isGift:true,giftType:'ask',giftName:nm,giftNote:nt});},'发起索取');};
       c.querySelector('#wpMem').onclick=openSaveWechatMem;
@@ -827,7 +851,7 @@ All relationship dynamics (blood/non-blood siblings, parent-child, age gap, stro
 
     window.StoryWechat={
       render:renderWechat,
-      cleanup:()=>{if(callCleanup){callCleanup();callCleanup=null;}V.abortActiveRec();V.stopTts();wcCtx=null;},
+      cleanup:()=>{if(callCleanup){callCleanup();callCleanup=null;}V.abortActiveRec();V.stopTts();M?.stopSong?.();wcCtx=null;},
       unlockAudio:V.unlockAudio,
       speakVoice:V.speakVoice,
       stopTts:V.stopTts,

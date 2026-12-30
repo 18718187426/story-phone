@@ -15,7 +15,7 @@
     return d;
   }
   function loadCfg(){
-    const def={enabled:false,storyCloud:false,intervalMin:45,dndStart:23,dndEnd:8};
+    const def={enabled:false,storyCloud:false,intervalMin:45,singProb:15,dndStart:23,dndEnd:8};
     try{const d=JSON.parse(localStorage.getItem(CFG_KEY)||'null');return d?{...def,...d}:def;}catch(_){return def;}
   }
   function saveCfg(cfg){
@@ -49,6 +49,13 @@
         if(st&&st.id&&label)out.push({id:String(st.id),idx:idx++,label});
       });
       return out;
+    }
+
+    function getSongbookCatalog(S){
+      if(window.StoryWechatMusic&&typeof window.StoryWechatMusic.getSongbookCatalog==='function'){
+        return window.StoryWechatMusic.getSongbookCatalog(S);
+      }
+      return Array.isArray(S.songbook)?S.songbook.filter(x=>x&&x.title).map(x=>({title:x.title,style:x.style||'',lyrics:x.lyrics||''})):[];
     }
 
     function findLocalSticker(S,stickerId,stickerLabel){
@@ -106,7 +113,7 @@
       const contacts=(S.contacts||[]).filter(ct=>ct.proactive).map(ct=>{
         const prompt=buildContactCardPrompt(S,ct);
         const recentMsgs=((S.chats&&S.chats[ct.id])||[])
-          .filter(m=>!m.isCallEnd&&(m.text||m.isSticker))
+          .filter(m=>!m.isCallEnd&&(m.text||m.isSticker||m.isSong))
           .map(m=>({
             role:m.from==='me'?'user':'assistant',
             content:m.isSticker?(m.text||(m.stickerLabel?`[表情包:${m.stickerLabel}]`:'[表情包]')):String(m.text)
@@ -123,12 +130,14 @@
         ?window.StoryExtra.buildWechatMcpPrompt()
         :'';
       const stickers=getStickerCatalog(S);
+      const songbook=getSongbookCatalog(S);
       return{
         uid:auth.uid,
         token:auth.token,
         enabled:!!cfg.enabled,
         subscription:subJson||null,
         intervalMin:Number(cfg.intervalMin)||45,
+        singProb:Math.max(0,Math.min(100,Number(cfg.singProb??15))),
         dndStart:Number(cfg.dndStart??23),
         dndEnd:Number(cfg.dndEnd??8),
         tzOffset:new Date().getTimezoneOffset(),
@@ -136,6 +145,7 @@
         wxCustomPrompt,
         wxMcpPrompt,
         stickers,
+        songbook,
         api:{
           vendor:S.api?.vendor||'openai',
           base:S.api?.base||'',
@@ -155,9 +165,10 @@
       if(!sub)return;
       const payload=buildSyncPayload(sub.toJSON());
       const sig=JSON.stringify([
-        payload.intervalMin,payload.dndStart,payload.dndEnd,payload.ownerName,payload.api,payload.imgApi?.model,
+        payload.intervalMin,payload.singProb,payload.dndStart,payload.dndEnd,payload.ownerName,payload.api,payload.imgApi?.model,
         payload.wxCustomPrompt.length,payload.wxMcpPrompt.length,
         payload.stickers.map(s=>[s.id,s.label]),
+        payload.songbook.map(s=>[s.title,s.style]),
         payload.contacts.map(c=>[c.id,c.name,c.recentMsgs.length,c.recentMsgs[c.recentMsgs.length-1]?.content?.slice(0,40)||'',c.prompt.length])
       ]);
       if(!force&&sig===lastSig)return;
@@ -210,7 +221,7 @@
           let added=0;
           list.forEach(item=>{
             if(!item)return;
-            if(!item.text&&!item.isSticker){
+            if(!item.text&&!item.isSticker&&!item.isSong){
               if(Array.isArray(item.mcpCalls)&&item.mcpCalls.length){
                 window.StoryExtra?.executeMcpCalls(item.mcpCalls,App.core?.getPhoneSess?.(),{fromWechat:true});
               }
@@ -227,7 +238,20 @@
             if(Array.isArray(item.mcpCalls)&&item.mcpCalls.length){
               window.StoryExtra?.executeMcpCalls(item.mcpCalls,App.core?.getPhoneSess?.(),{fromWechat:true});
             }
-            if(item.isSticker){
+            if(item.isSong){
+              S.chats[ct.id].push({
+                from:'them',
+                isSong:true,
+                songTitle:item.songTitle||'即兴翻唱',
+                songStyle:item.songStyle||'温柔抒情翻唱',
+                songLyrics:item.songLyrics||'',
+                audioId:'',
+                text:item.text||`[唱歌] 《${item.songTitle||'即兴翻唱'}》`,
+                ts:item.ts||Date.now(),
+                pushId:item.id
+              });
+              ct.last=item.text||`[唱歌] 《${item.songTitle||'即兴翻唱'}》`;
+            }else if(item.isSticker){
               const st=findLocalSticker(S,item.stickerId,item.stickerLabel);
               if(!st)return;
               S.chats[ct.id].push({
@@ -354,12 +378,20 @@
         </div>
 
         <div class="card">
-          <div class="ctitle"><b>微信主动推送频率与免打扰</b></div>
-          <div style="margin-bottom:9px;">
-            <div style="font-size:11.5px;color:var(--sub);margin-bottom:4px;">最短间隔（读取完整微信聊天上下文 + 完整角色卡与记忆，自由条数）</div>
-            <select class="sel" id="ppInt">
-              ${[15,30,45,60,90,120,180].map(m=>`<option value="${m}" ${Number(cfg.intervalMin)===m?'selected':''}>每 ${m} 分钟</option>`).join('')}
-            </select>
+          <div class="ctitle"><b>微信主动推送频率与心血来潮唱歌</b></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:9px;">
+            <div>
+              <div style="font-size:11px;color:var(--sub);margin-bottom:4px;">最短发送间隔</div>
+              <select class="sel" id="ppInt">
+                ${[15,30,45,60,90,120,180].map(m=>`<option value="${m}" ${Number(cfg.intervalMin)===m?'selected':''}>每 ${m} 分钟</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--sub);margin-bottom:4px;">心血来潮唱歌概率</div>
+              <select class="sel" id="ppSingProb">
+                ${[0,10,15,25,40,60].map(p=>`<option value="${p}" ${Number(cfg.singProb??15)===p?'selected':''}>${p===0?'关闭 (0%)':p+'% 概率'}</option>`).join('')}
+              </select>
+            </div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
             <div>
@@ -401,6 +433,7 @@
 
       b.querySelector('#ppSaveCfg').onclick=async()=>{
         cfg.intervalMin=Number(b.querySelector('#ppInt').value)||45;
+        cfg.singProb=Number(b.querySelector('#ppSingProb').value)||0;
         cfg.dndStart=Number(b.querySelector('#ppD1').value);
         cfg.dndEnd=Number(b.querySelector('#ppD2').value);
         saveCfg(cfg);

@@ -93,6 +93,7 @@ function b64uToBuf(str) {
 }
 function cleanWxText(t) {
   return String(t || '')
+    .replace(/<sing\b[\s\S]*?<\/sing>/gi, '')
     .replace(/<sticker>[\s\S]*?<\/sticker>/gi, '')
     .replace(/（[\s\S]*?）/g, '')
     .replace(/\([\s\S]*?\)/g, '')
@@ -100,6 +101,30 @@ function cleanWxText(t) {
     .replace(/[「」『』]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+function extractSongsFromRaw(raw) {
+  const songs = [];
+  const text = String(raw || '').replace(/<sing\b([^>]*)>([\s\S]*?)<\/sing>/gi, (_, attrs, body) => {
+    const tm = String(attrs || '').match(/title=["']([^"']+)["']/i);
+    const sm = String(attrs || '').match(/style=["']([^"']+)["']/i);
+    const title = (tm ? tm[1] : '即兴翻唱').trim().slice(0, 30);
+    const style = (sm ? sm[1] : '温柔抒情翻唱，自然人声，吉他轻伴奏').trim().slice(0, 120);
+    const lyrics = String(body || '').trim().slice(0, 600);
+    if (lyrics) songs.push({ title, style, lyrics });
+    return '';
+  });
+  return { text: text.trim(), songs };
+}
+function buildSingPrompt(songbook, spontaneous) {
+  const list = Array.isArray(songbook) ? songbook.filter(x => x && x.title) : [];
+  const sbTxt = list.length
+    ? '\n【用户喜欢的歌单（优先从中挑选最应景的一首翻唱，也可自由选其他歌）】：\n' +
+      list.slice(0, 20).map((x, i) => `${i + 1}. 《${x.title}》${x.style ? `（风格：${x.style}）` : ''}${x.lyrics ? `\n歌词参考：${String(x.lyrics).slice(0, 180)}` : ''}`).join('\n')
+    : '';
+  const triggerRule = spontaneous
+    ? '此刻你心血来潮，非常想给对方唱一小段歌！请先自然说一两句铺垫的话，然后在回复最末尾附上唱歌标签。'
+    : '当对方让你唱歌、点歌，或你自己情绪到了想唱歌给对方听时，可在回复最末尾另起一行附上唱歌标签。';
+  return `【唱歌翻唱权限（MiniMax 音乐引擎）】：\n${triggerRule}\n发送格式（系统会自动隐藏标签并合成真实歌声）：\n<sing title="歌曲名" style="曲风与人声描述，如：温柔男声、日语木吉他抒情翻唱、轻柔舒缓">\n[verse]\n4到8行适合演唱的歌词（不要写旁白或括号动作）\n</sing>${sbTxt}`;
 }
 function matchStickerFromCatalog(ref, catalog) {
   if (!Array.isArray(catalog) || !catalog.length) return null;
@@ -414,11 +439,15 @@ async function generateAndPushForUser(uid, cfg) {
   const ct = cfg.contacts[Math.floor(Math.random() * cfg.contacts.length)];
   const ownerName = cfg.ownerName || '你';
   const stickerCatalog = Array.isArray(cfg.stickers) ? cfg.stickers : [];
+  const singProb = Math.max(0, Math.min(100, Number(cfg.singProb ?? 15)));
+  const wantSing = singProb > 0 && (Math.random() * 100 < singProb);
+
   const sysParts = [
     '【最高优先级·微信纯中文文字铁律】：你现在是在手机微信上给对方主动发文字消息！\n1. 必须全程使用自然流畅的简体中文日常口语，绝对禁止出现任何英文、日文、粤语等其他语言！\n2. 严禁出现任何旁白、环境描写、动作/心理描写、括号（）以及引号「」『』！只能通过说出口的文字表达情绪。\n3. 像真人发微信一样自由决定发几条消息与长短（不限制条数），需要分气泡发送时用 ||| 分隔，不要序号。\n4. 必须紧密承接上方完整的微信聊天上下文与记忆，绝不能无视刚刚聊过的话（比如对方刚说去睡觉、刚发生情绪波动等）。'
   ];
   const stkPrompt = buildStickerPrompt(stickerCatalog);
   if (stkPrompt) sysParts.push(stkPrompt);
+  if (wantSing) sysParts.push(buildSingPrompt(cfg.songbook || [], true));
   if (cfg.wxCustomPrompt) sysParts.push(String(cfg.wxCustomPrompt));
   if (cfg.wxMcpPrompt) sysParts.push(String(cfg.wxMcpPrompt));
   if (ct.prompt) sysParts.push(`【你的角色卡设定与记忆】：\n${ct.prompt}`);
@@ -427,12 +456,14 @@ async function generateAndPushForUser(uid, cfg) {
   (ct.recentMsgs || []).forEach(m => {
     if (m && m.content) msgs.push({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content) });
   });
-  msgs.push({ role: 'user', content: `（此刻你主动想起${ownerName}，请结合我们上面的完整聊天上下文与情绪状态，自然地主动给对方发微信。铁律：必须全程纯简体中文口语，严禁任何旁白、动作描写、括号和引号；自由控制条数，分气泡用 ||| 分隔。）` });
+  const singHint = wantSing ? '此刻你心血来潮，非常想给对方唱一小段歌，请先自然说一两句，再在末尾附上 <sing> 标签！' : '';
+  msgs.push({ role: 'user', content: `（此刻你主动想起${ownerName}，请结合我们上面的完整聊天上下文与情绪状态，自然地主动给对方发微信。${singHint}铁律：文字部分必须全程纯简体中文口语，严禁任何旁白、动作描写、括号和引号；自由控制条数，分气泡用 ||| 分隔。）` });
 
   const rawFull = await callSimpleLLM(cfg.api, msgs, 0.95);
-  const { text: raw, mcpCalls } = extractMcpFromRaw(rawFull);
+  const { text: rawNoMcp, mcpCalls } = extractMcpFromRaw(rawFull);
+  const { text: raw, songs } = extractSongsFromRaw(rawNoMcp);
   const parsedList = parseWxReplyParts(raw, false, stickerCatalog);
-  const list = parsedList.length ? parsedList : [{ isSticker: false, text: cleanWxText(raw) || raw.trim() }];
+  const list = parsedList.length ? parsedList : (songs.length ? [] : [{ isSticker: false, text: cleanWxText(raw) || raw.trim() }]);
   const now = Date.now();
   const msgObjs = list.map((it, idx) => ({
     id: `pm_${now}_${idx}_${Math.floor(Math.random() * 999)}`,
@@ -445,6 +476,20 @@ async function generateAndPushForUser(uid, cfg) {
     ts: now + idx,
     mcpCalls: idx === 0 && mcpCalls.length ? mcpCalls : undefined
   }));
+  songs.forEach((sg, si) => {
+    msgObjs.push({
+      id: `pms_${now}_${si}_${Math.floor(Math.random() * 999)}`,
+      cid: ct.id,
+      fromName: ct.name,
+      isSong: true,
+      songTitle: sg.title,
+      songStyle: sg.style,
+      songLyrics: sg.lyrics,
+      text: `[唱歌] 《${sg.title}》`,
+      ts: now + list.length + si,
+      mcpCalls: list.length === 0 && si === 0 && mcpCalls.length ? mcpCalls : undefined
+    });
+  });
 
   const qKey = 'q:' + uid;
   const queue = (await KV.get(qKey, 'json')) || [];
@@ -452,11 +497,11 @@ async function generateAndPushForUser(uid, cfg) {
   await KV.put(qKey, JSON.stringify(queue.slice(-80)));
 
   ct.recentMsgs = Array.isArray(ct.recentMsgs) ? ct.recentMsgs : [];
-  list.forEach(it => ct.recentMsgs.push({ role: 'assistant', content: it.text }));
+  msgObjs.forEach(it => ct.recentMsgs.push({ role: 'assistant', content: it.text }));
 
   let pushRes = { ok: true, expired: false };
   if (!isUserForeground(uid)) {
-    const previewBody = list.map(it => it.isSticker ? '[表情包]' : it.text).join(' ');
+    const previewBody = msgObjs.map(it => it.isSticker ? '[表情包]' : it.text).join(' ');
     pushRes = await sendWebPush(cfg.subscription, {
       title: ct.name,
       body: previewBody,
@@ -827,6 +872,7 @@ const server = http.createServer(async (req, res) => {
           enabled: body.enabled !== false,
           subscription: body.subscription || exist?.subscription || null,
           intervalMin: Math.max(10, Number(body.intervalMin) || 45),
+          singProb: Math.max(0, Math.min(100, Number(body.singProb ?? exist?.singProb ?? 15))),
           dndStart: Number(body.dndStart ?? 23),
           dndEnd: Number(body.dndEnd ?? 8),
           tzOffset: Number(body.tzOffset ?? -480),
@@ -834,6 +880,7 @@ const server = http.createServer(async (req, res) => {
           wxCustomPrompt: typeof body.wxCustomPrompt === 'string' ? body.wxCustomPrompt : (exist?.wxCustomPrompt || ''),
           wxMcpPrompt: typeof body.wxMcpPrompt === 'string' ? body.wxMcpPrompt : (exist?.wxMcpPrompt || ''),
           stickers: Array.isArray(body.stickers) ? body.stickers.slice(0, 120) : (exist?.stickers || []),
+          songbook: Array.isArray(body.songbook) ? body.songbook.slice(0, 40) : (exist?.songbook || []),
           api: body.api || exist?.api || null,
           imgApi: body.imgApi || exist?.imgApi || null,
           contacts: nextContacts,
@@ -1006,10 +1053,11 @@ const server = http.createServer(async (req, res) => {
             const apiCfg = body.api || exist?.api;
             const stickerCatalog = Array.isArray(body.stickers) ? body.stickers : (exist?.stickers || []);
             const rawFull = await callSimpleLLM(apiCfg, body.messages || [], 0.9);
-            const { text: raw, mcpCalls } = extractMcpFromRaw(rawFull);
+            const { text: rawNoMcp, mcpCalls } = extractMcpFromRaw(rawFull);
+            const { text: raw, songs } = extractSongsFromRaw(rawNoMcp);
             const isVoice = !!body.isVoice;
             const parsedList = parseWxReplyParts(raw, isVoice, stickerCatalog);
-            const list = parsedList.length ? parsedList : [{ isSticker: false, text: isVoice ? raw.trim() : (cleanWxText(raw) || raw.trim()) }];
+            const list = parsedList.length ? parsedList : (songs.length ? [] : [{ isSticker: false, text: isVoice ? raw.trim() : (cleanWxText(raw) || raw.trim()) }]);
             const now = Date.now();
             const msgObjs = list.map((it, idx) => ({
               id: `${jobId}_${idx}`,
@@ -1024,13 +1072,27 @@ const server = http.createServer(async (req, res) => {
               ts: now + idx,
               mcpCalls: idx === 0 && mcpCalls.length ? mcpCalls : undefined
             }));
+            songs.forEach((sg, si) => {
+              msgObjs.push({
+                id: `${jobId}_s${si}`,
+                cid: String(body.cid || ''),
+                fromName: String(body.fromName || '好友'),
+                isSong: true,
+                songTitle: sg.title,
+                songStyle: sg.style,
+                songLyrics: sg.lyrics,
+                text: `[唱歌] 《${sg.title}》`,
+                ts: now + list.length + si,
+                mcpCalls: list.length === 0 && si === 0 && mcpCalls.length ? mcpCalls : undefined
+              });
+            });
             const qKey = 'q:' + uid;
             const queue = (await KV.get(qKey, 'json')) || [];
             queue.push(...msgObjs);
             await KV.put(qKey, JSON.stringify(queue.slice(-80)));
             await KV.put(jKey, JSON.stringify({ status: 'done', messages: msgObjs, mcpCalls, ts: Date.now() }), { expirationTtl: 1800 });
             if (exist?.subscription && exist?.enabled !== false && !isUserForeground(uid)) {
-              const previewBody = list.map(it => it.isSticker ? '[表情包]' : it.text).join(' ');
+              const previewBody = msgObjs.map(it => it.isSticker ? '[表情包]' : it.text).join(' ');
               await sendWebPush(exist.subscription, {
                 title: String(body.fromName || '微信新消息'),
                 body: previewBody,
@@ -1215,45 +1277,6 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, { ok: true, ...data });
       }
 
-      if (p === '/api/push/mirror_schedule') {
-        const sKey = 'mrsched:' + uid;
-        let list = (await KV.get(sKey, 'json')) || [];
-        const id = String(body.id || '').slice(0, 80);
-        if (!id) return sendJson(res, { ok: false, error: '缺少任务ID' }, 400);
-        const intervalMin = Number(body.intervalMin) || 0;
-        if (intervalMin <= 0) {
-          list = list.filter(x => x.id !== id);
-        } else {
-          const idx = list.findIndex(x => x.id === id);
-          const prev = idx >= 0 ? list[idx] : null;
-          const item = {
-            id,
-            cardId: String(body.cardId || ''),
-            cardName: String(body.cardName || ''),
-            kind: body.kind === 'ai_chat' ? 'ai_chat' : 'observe',
-            label: String(body.label || '次元镜定时'),
-            intervalMin: Math.max(5, intervalMin),
-            aiUnlocked: !!body.aiUnlocked,
-            spec: body.spec || prev?.spec || null,
-            staticSys: String(body.staticSys || prev?.staticSys || ''),
-            context: String(body.context || prev?.context || ''),
-            userTask: String(body.userTask || prev?.userTask || ''),
-            lastRunTs: prev ? (prev.lastRunTs || Date.now()) : Date.now(),
-            running: false
-          };
-          if (idx >= 0) list[idx] = item; else list.push(item);
-        }
-        await KV.put(sKey, JSON.stringify(list.slice(-60)));
-        return sendJson(res, { ok: true, count: list.length });
-      }
-
-      if (p === '/api/push/mirror_pull') {
-        const rKey = 'mrres:' + uid;
-        const items = (await KV.get(rKey, 'json')) || [];
-        if (items.length) await KV.delete(rKey);
-        return sendJson(res, { ok: true, items });
-      }
-
       return sendJson(res, { ok: false, error: '未知接口' }, 404);
     } catch (e) {
       return sendJson(res, { ok: false, error: e.message }, 500);
@@ -1284,94 +1307,6 @@ const server = http.createServer(async (req, res) => {
     res.end('Not Found');
   }
 });
-
-/* === 次元镜 · 纯服务器后台定时任务引擎 === */
-const runningMirrorSchedKeys = new Set();
-async function runMirrorServerTask(uid, task) {
-  const lock = `${uid}::${task.id}`;
-  if (runningMirrorSchedKeys.has(lock)) return;
-  runningMirrorSchedKeys.add(lock);
-  try {
-    const spec = task.spec;
-    if (!spec || !spec.url || !spec.headers || !spec.model) return;
-    const isClaude = !!spec.isClaude;
-    let bodyObj;
-    if (isClaude) {
-      const sysBlocks = [{ type: 'text', text: task.staticSys, cache_control: { type: 'ephemeral' } }];
-      const userParts = [];
-      if (task.context && task.context.trim()) userParts.push({ type: 'text', text: task.context, cache_control: { type: 'ephemeral' } });
-      userParts.push({ type: 'text', text: task.userTask });
-      bodyObj = { model: spec.model, max_tokens: 4096, stream: false, system: sysBlocks, messages: [{ role: 'user', content: userParts }], temperature: 0.95 };
-    } else {
-      const fullUser = task.context && task.context.trim() ? `${task.context}\n\n${task.userTask}` : task.userTask;
-      bodyObj = { model: spec.model, stream: false, messages: [{ role: 'system', content: task.staticSys }, { role: 'user', content: fullUser }], temperature: 0.95 };
-    }
-    const hdrs = { 'Accept': 'application/json', 'User-Agent': CHROME_UA, ...spec.headers };
-    let r = await fetch(spec.url, { method: 'POST', headers: hdrs, body: JSON.stringify(bodyObj) });
-    if (r.status === 400 && isClaude) {
-      bodyObj = stripAllCacheControl(bodyObj);
-      r = await fetch(spec.url, { method: 'POST', headers: hdrs, body: JSON.stringify(bodyObj) });
-    }
-    if (!r.ok) return;
-    const d = await r.json().catch(() => null);
-    const out = isClaude
-      ? String(d?.content?.map(x => x.text || '').join('') || '').trim()
-      : String(d?.choices?.[0]?.message?.content || '').trim();
-    if (!out) return;
-
-    const now = Date.now();
-    const rKey = 'mrres:' + uid;
-    const resList = (await KV.get(rKey, 'json')) || [];
-    resList.push({ id: 'mrr_' + now + '_' + Math.floor(Math.random() * 999), cardId: task.cardId, kind: task.kind, label: task.label, text: out, ts: now });
-    await KV.put(rKey, JSON.stringify(resList.slice(-60)));
-
-    const sKey = 'mrsched:' + uid;
-    const list = (await KV.get(sKey, 'json')) || [];
-    const cur = list.find(x => x.id === task.id);
-    if (cur) {
-      cur.lastRunTs = now;
-      const snip = out.slice(0, 600);
-      cur.context = ((cur.context || '') + `\n\n[服务器定时生成 ${new Date(now).toLocaleString()}]\n${snip}`).slice(-6000);
-      if (task.kind === 'observe' && /(?:AI|ai|大模型|API|提示词|世界书|角色卡|聊天软件|语音包|破甲词|前端)/i.test(out)) {
-        const aiTask = list.find(x => x.cardId === task.cardId && x.kind === 'ai_chat');
-        if (aiTask) aiTask.aiUnlocked = true;
-      }
-      await KV.put(sKey, JSON.stringify(list));
-    }
-
-    const cfg = await KV.get('u:' + uid, 'json');
-    if (cfg?.subscription && cfg?.enabled !== false && !isUserForeground(uid)) {
-      await sendWebPush(cfg.subscription, {
-        title: `次元镜 · ${task.cardName}`,
-        body: task.kind === 'ai_chat' ? `${task.cardName} 又和 AI 伴侣聊了一段，点击偷看` : `${task.cardName} 的新日常已生成，点击偷看`,
-        cid: '',
-        tag: 'mr_' + task.id + '_' + now
-      }).catch(() => {});
-    }
-  } catch (e) {
-    console.error('[mirror sched err]', e?.message || e);
-  } finally {
-    runningMirrorSchedKeys.delete(lock);
-  }
-}
-
-setInterval(async () => {
-  try {
-    const listed = await KV.list({ prefix: 'mrsched:', limit: 300 });
-    const now = Date.now();
-    for (const k of listed.keys) {
-      const uid = k.name.slice(8);
-      const list = (await KV.get(k.name, 'json')) || [];
-      for (const task of list) {
-        if (!task || !task.intervalMin || task.intervalMin <= 0) continue;
-        if (task.kind === 'ai_chat' && !task.aiUnlocked) continue;
-        if (now - (task.lastRunTs || 0) >= task.intervalMin * 60000) {
-          runMirrorServerTask(uid, task).catch(() => {});
-        }
-      }
-    }
-  } catch (_) {}
-}, 60 * 1000);
 
 server.requestTimeout = 0;
 server.headersTimeout = 0;
