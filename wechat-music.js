@@ -20,6 +20,14 @@
   const songAudio=new Audio();
   let playingKey='',generatingKey='';
 
+  function showErrBox(title,msg){
+    const App=window.StoryApp;
+    const text=String(msg||'未知错误');
+    App?.ui?.alertBox?.(title,text);
+    const mp=document.querySelector('#modal p');
+    if(mp)mp.textContent=text;
+  }
+
   function ensureSongbook(S){
     if(!Array.isArray(S.songbook))S.songbook=[];
     return S.songbook;
@@ -127,7 +135,7 @@ ${triggerRule}
     if(lyrics.length<12)lyrics+=`\n${songTitle||'为你唱一首歌'}\n温柔的夜色里轻轻哼唱`;
     lyrics=lyrics.slice(0,580);
 
-    const models=['music-1.5','music-2.0'];
+    const models=['music-2.0','music-1.5'];
     let lastErr='MiniMax 音乐接口无响应';
     for(const mdl of models){
       try{
@@ -135,7 +143,6 @@ ${triggerRule}
           model:mdl,
           prompt,
           lyrics,
-          audio_setting:{sample_rate:44100,bitrate:256000,format:'mp3'},
           output_format:'hex'
         };
         const r=await B.smartFetch(url,{
@@ -144,7 +151,7 @@ ${triggerRule}
           body:JSON.stringify(bodyObj)
         },true);
         const rawTxt=await r.text().catch(()=>'');
-        if(!r.ok){lastErr=`[${mdl}] HTTP ${r.status}: ${rawTxt.slice(0,160)}`;continue;}
+        if(!r.ok){lastErr=`[${mdl}] HTTP ${r.status}: ${rawTxt.slice(0,180)}`;continue;}
         let d=null;try{d=JSON.parse(rawTxt);}catch(_){lastErr=`[${mdl}] 返回非JSON: ${rawTxt.slice(0,120)}`;continue;}
         if(d?.base_resp?.status_code&&d.base_resp.status_code!==0){
           lastErr=`[${mdl}] 错误码 ${d.base_resp.status_code}: ${d.base_resp.status_msg||'参数或权限异常'}`;
@@ -174,7 +181,7 @@ ${triggerRule}
 
   async function playOrGenSong(msgObj,keyId,onRefresh){
     const App=window.StoryApp;
-    const {escHtml,toast,alertBox}=App.ui;
+    const {toast}=App.ui;
     const mediaDB=App.core?.mediaDB;
     if(playingKey===keyId&&!songAudio.paused){
       stopSong();
@@ -208,7 +215,7 @@ ${triggerRule}
       }catch(e){
         generatingKey='';
         if(onRefresh)onRefresh();
-        alertBox('唱歌生成失败',escHtml(e?.message||String(e)||'未知错误'));
+        showErrBox('唱歌生成失败',e?.message||String(e)||'未知错误');
         return;
       }finally{
         generatingKey='';
