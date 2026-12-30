@@ -135,14 +135,15 @@ ${triggerRule}
     if(lyrics.length<12)lyrics+=`\n${songTitle||'为你唱一首歌'}\n温柔的夜色里轻轻哼唱`;
     lyrics=lyrics.slice(0,580);
 
-    const models=['music-2.0','music-1.5'];
-    let lastErr='MiniMax 音乐接口无响应';
+    const models=['music-2.5','music-2.5+','music-2.0'];
+    const errs=[];
     for(const mdl of models){
       try{
         const bodyObj={
           model:mdl,
           prompt,
           lyrics,
+          audio_setting:{sample_rate:44100,bitrate:256000,format:'mp3'},
           output_format:'hex'
         };
         const r=await B.smartFetch(url,{
@@ -151,14 +152,14 @@ ${triggerRule}
           body:JSON.stringify(bodyObj)
         },true);
         const rawTxt=await r.text().catch(()=>'');
-        if(!r.ok){lastErr=`[${mdl}] HTTP ${r.status}: ${rawTxt.slice(0,180)}`;continue;}
-        let d=null;try{d=JSON.parse(rawTxt);}catch(_){lastErr=`[${mdl}] 返回非JSON: ${rawTxt.slice(0,120)}`;continue;}
+        if(!r.ok){errs.push(`[${mdl}] HTTP ${r.status}: ${rawTxt.slice(0,120)}`);continue;}
+        let d=null;try{d=JSON.parse(rawTxt);}catch(_){errs.push(`[${mdl}] 返回非JSON`);continue;}
         if(d?.base_resp?.status_code&&d.base_resp.status_code!==0){
-          lastErr=`[${mdl}] 错误码 ${d.base_resp.status_code}: ${d.base_resp.status_msg||'参数或权限异常'}`;
+          errs.push(`[${mdl}] ${d.base_resp.status_code}: ${d.base_resp.status_msg||'失败'}`);
           continue;
         }
         const a=d?.data?.audio||d?.audio_file||d?.audio;
-        if(!a){lastErr=`[${mdl}] 未返回歌曲音频数据`;continue;}
+        if(!a){errs.push(`[${mdl}] 未返回音频`);continue;}
         if(/^https?:\/\//i.test(a)){
           const ar=await fetch(a);
           if(!ar.ok)throw new Error('下载歌曲音频失败');
@@ -173,10 +174,10 @@ ${triggerRule}
         for(let i=0;i<bin.length;i++)bs[i]=bin.charCodeAt(i);
         return new Blob([bs],{type:'audio/mpeg'});
       }catch(err){
-        lastErr=`[${mdl}] ${err?.message||String(err)}`;
+        errs.push(`[${mdl}] ${err?.message||String(err)}`);
       }
     }
-    throw new Error(lastErr);
+    throw new Error(errs.join('\n')||'MiniMax 音乐接口调用失败');
   }
 
   async function playOrGenSong(msgObj,keyId,onRefresh){
