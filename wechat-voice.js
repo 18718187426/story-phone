@@ -1,49 +1,37 @@
 (function(){
-  /* === 温柔平缓版 MiniMax 语音规则（保留活人呼吸感，彻底去除兴奋/亢奋拉高音调） === */
-  const VOICE_WORLDBOOK_3 = `【MiniMax 语音发声规则 · 温柔平缓活人感】
+  /* === 温柔平缓版语音规则（自动适配 MiniMax 与 Fish Audio） === */
+  const VOICE_WORLDBOOK_3 = `【语音发声规则 · 温柔平缓活人感】
 核心理念：真人日常聊天是松弛、柔和、平缓的。请始终保持温柔、自然、从容的说话节奏，严禁情绪突然亢奋、大喊大叫、音调骤升或播音腔。
 
 【最高优先级 · 格式铁律】：
 1. 整段语音保持平稳、柔和、亲近的日常语调，少用感叹号，多用自然停顿。
-2. 所有 Sound Tag 必须使用英文半角括号 ()，括号与标签名之间无空格；严禁输出中文括号的动作提示词。
-3. 严禁生成“木啊”“木嘛”等亲吻拟声词；亲吻后的“唔”“嗯”不写字音，直接替换为 (sighs) 或 (breath)。
-4. 呼吸与音效必须克制自然（每100字最多1~2处），严禁在同一位置连续堆砌多个标签；如需衔接，可用 <#0.3#> 短停顿。
-
-【一、推荐使用的柔和音效标签】：
-- (breath)：长句中间或温柔说话时的轻微换气
-- (exhale)：语气温柔平复、轻声低语时的缓呼气
-- (sighs)：无奈、心疼、宠溺或轻叹时
-- (chuckle)：温柔轻笑（不要大笑）
-- (emm)：思考、犹豫、撒娇时的轻声“嗯”
-- (lip-smacking)：亲吻/啵/亲一下时的贴麦轻响，前后可用 (breath) 或 <#0.3#> 柔和过渡
-
-【二、唯一允许使用的官方 Sound Tag（严禁编造其他英文标签）】：
-(breath) | (exhale) | (inhale) | (sighs) | (chuckle) | (emm) | (lip-smacking) | (sniffs) | (humming) | (clear-throat) | (coughs)`;
+2. 严禁输出中文括号的动作提示词，严禁旁白与引号。
+3. 如使用 MiniMax，可轻量使用英文半角官方标签：(breath)、(exhale)、(sighs)、(chuckle)、(emm)、(lip-smacking)（每100字最多1~2处）。`;
 
   const LANG_META = {
     zh: {
       label: '中文', mm: 'Chinese', bcp: 'zh-CN',
       sample: '喂，听得见吗？',
       rule: '必须全程只用自然中文普通话口语说话。语气温柔平缓，严禁出现任何旁白、环境描写、中文括号动作描写或引号。',
-      turnSuffix: '（系统最高指令：用温柔平缓的自然中文口语回复，可轻量使用 (breath)/(chuckle)/(sighs) 等官方半角标签，严禁旁白、中文括号动作描写与引号！）'
+      turnSuffix: '（系统最高指令：用温柔平缓的自然中文口语回复，严禁旁白、中文括号动作描写与引号！）'
     },
     yue: {
       label: '粤语', mm: 'Chinese,Yue', bcp: 'zh-HK',
       sample: '喂，你听唔听到我讲嘢呀？（喂，你听不听得到我说话呀？）',
       rule: '必须全程使用自然地道粤语口语（香港/广东日常粤语用词，如係、唔、咁、嘢、咗、喎、啦）说话，并在粤语后紧跟全角中文括号（）附上对应的普通话中文翻译。严格格式：粤语台词（普通话中文翻译）。括号外禁止出现普通话，括号内只放中文翻译；语气温柔平缓。',
-      turnSuffix: '（系统最高指令：全程纯粤语温柔平缓口语回复，严格格式「粤语台词（中文翻译）」，可轻量使用官方半角标签，严禁旁白与引号！）'
+      turnSuffix: '（系统最高指令：全程纯粤语温柔平缓口语回复，严格格式「粤语台词（中文翻译）」，严禁旁白与引号！）'
     },
     ja: {
       label: '日文', mm: 'Japanese', bcp: 'ja-JP',
       sample: 'もしもし、聞こえる？（喂，听得见吗？）',
       rule: '必须全程使用自然温柔的日语日常口语说话，并在日语后紧跟全角中文括号（）附上对应的中文翻译。严格格式：日语台词（中文翻译）。括号外禁止出现中文，括号内只放中文翻译；语气温柔平缓、不要激动。',
-      turnSuffix: '（系统最高指令：全程纯日语温柔平缓口语回复，严格格式「日语台词（中文翻译）」，可轻量使用官方半角标签，严禁旁白与引号！）'
+      turnSuffix: '（系统最高指令：全程纯日语温柔平缓口语回复，严格格式「日语台词（中文翻译）」，严禁旁白与引号！）'
     },
     en: {
       label: '英文', mm: 'English', bcp: 'en-US',
       sample: 'Hey, can you hear me?（喂，能听见我说话吗？）',
       rule: '必须全程使用自然温柔的英文口语说话，并在英文后紧跟全角中文括号（）附上对应的中文翻译。严格格式：English sentence（中文翻译）。括号外禁止出现中文，括号内只放中文翻译；语气温柔平缓。',
-      turnSuffix: '（系统最高指令：全程纯英文温柔平缓口语回复，严格格式「English sentence（中文翻译）」，可轻量使用官方半角标签，严禁旁白与引号！）'
+      turnSuffix: '（系统最高指令：全程纯英文温柔平缓口语回复，严格格式「English sentence（中文翻译）」，严禁旁白与引号！）'
     }
   };
   const getLangMeta = code => LANG_META[code] || LANG_META.zh;
@@ -54,41 +42,20 @@
     'lip-smacking', 'humming', 'hissing', 'emm', 'sneezes'
   ]);
   const TAG_ALIAS = {
-    'laugh': '(chuckle)',
-    'laughs': '(chuckle)',
-    'chuckles': '(chuckle)',
-    'cough': '(coughs)',
-    'clears throat': '(clear-throat)',
-    'clears-throat': '(clear-throat)',
-    'clear throat': '(clear-throat)',
-    'groan': '(sighs)',
-    'breathe': '(breath)',
-    'pants': '(breath)',
-    'gasps': '(breath)',
-    'gasp': '(breath)',
-    'sniff': '(sniffs)',
-    'sniffle': '(sniffs)',
-    'sigh': '(sighs)',
-    'snort': '(exhale)',
-    'snorts': '(exhale)',
-    'burp': '(burps)',
-    'sneeze': '(sneezes)',
-    'whispers': '(breath)',
-    'whisper': '(breath)',
-    'crying': '(sniffs) (breath)',
-    'sob': '(sniffs) (breath)',
-    'sobs': '(sniffs) (breath)',
-    'yawns': '(sighs) (breath)',
-    'yawn': '(sighs) (breath)'
+    'laugh': '(chuckle)', 'laughs': '(chuckle)', 'chuckles': '(chuckle)',
+    'cough': '(coughs)', 'clears throat': '(clear-throat)', 'clears-throat': '(clear-throat)', 'clear throat': '(clear-throat)',
+    'groan': '(sighs)', 'breathe': '(breath)', 'pants': '(breath)', 'gasps': '(breath)', 'gasp': '(breath)',
+    'sniff': '(sniffs)', 'sniffle': '(sniffs)', 'sigh': '(sighs)', 'snort': '(exhale)', 'snorts': '(exhale)',
+    'burp': '(burps)', 'sneeze': '(sneezes)', 'whispers': '(breath)', 'whisper': '(breath)',
+    'crying': '(sniffs) (breath)', 'sob': '(sniffs) (breath)', 'sobs': '(sniffs) (breath)',
+    'yawns': '(sighs) (breath)', 'yawn': '(sighs) (breath)'
   };
 
-  /* === 始终锁定 calm，同时清掉模型可能残留的 <emo> 标签 === */
   function extractEmoTag(raw) {
     const text = String(raw || '').replace(/<emo>[\s\S]*?(?:<\/emo>|$)/gi, '').trim();
     return { emo: 'calm', text };
   }
 
-  /* === 标准化保留柔和 Sound Tag 与停顿标记（用于存库与发给 MiniMax） === */
   function normalizeVoiceRaw(raw) {
     let s = String(raw || '')
       .replace(/<emo>[\s\S]*?(?:<\/emo>|$)/gi, '')
@@ -96,21 +63,17 @@
       .replace(/\*[^*]*\*/g, '')
       .replace(/\[[^\]]*\]/g, '')
       .replace(/[「」『』]/g, '');
-
     s = s.replace(/<#\s*(\d+(?:\.\d+)?)\s*#(?:\s*>)?/g, '<#$1#>');
-
     s = s.replace(/\(\s*([a-zA-Z][a-zA-Z\s,-]{0,24})\s*\)/g, (_, inner) => {
       const k = String(inner || '').trim().toLowerCase().replace(/\s+/g, ' ');
       if (TAG_ALIAS[k]) return TAG_ALIAS[k];
       if (OFFICIAL_TAGS.has(k)) return `(${k})`;
       return '';
     });
-
     s = s.replace(/（\s*(?:轻笑|低笑|大笑|微笑|笑|嗤笑|冷笑|叹气|叹了口气|轻叹|沉默|停顿|挑眉|点头|摇头|哼|轻哼|咳嗽|喘息|吸气|呼气|换气|哽咽|亲吻)\s*）/g, '');
     return s.replace(/\s+/g, ' ').trim();
   }
 
-  /* === 界面显示净化：彻底隐藏所有 Sound Tag、停顿标记和情绪标签 === */
   function cleanForDisplay(raw) {
     return String(raw || '')
       .replace(/<emo>[\s\S]*?(?:<\/emo>|$)/gi, '')
@@ -134,17 +97,14 @@
     return { main, cn: cnList.join(' ') };
   }
 
-  /* === 发给 MiniMax 的最终文本：去掉中文翻译括号，柔化感叹号防止音调飙高 === */
-  function cleanForTts(raw, langCode) {
-    let s = normalizeVoiceRaw(raw)
-      .replace(/（[\s\S]*?）/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
+  function cleanForTts(raw, langCode, isFish) {
+    let s = isFish
+      ? stripParen(raw)
+      : normalizeVoiceRaw(raw).replace(/（[\s\S]*?）/g, '').replace(/\s+/g, ' ').trim();
     if (langCode === 'en') {
       const noCjk = s.replace(/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]+/g, ' ').replace(/\s+/g, ' ').trim();
       if (noCjk) s = noCjk;
     }
-    // 柔化感叹号与波浪号，避免 MiniMax 突然拉高音调或加速
     s = s
       .replace(/[！!]+/g, '。')
       .replace(/[？?]{2,}/g, '？')
@@ -195,16 +155,52 @@
     const S = App.getState();
 
     const langCode = langOverride || 'zh', lm = getLangMeta(langCode);
-    const emo = 'calm';
-    const spoken = cleanForTts(full, langCode);
+    const rawUrl = String(S.mm?.url || '').trim();
+    const isFish = /fish\.audio/i.test(rawUrl);
+    const spoken = cleanForTts(full, langCode, isFish);
     if (!spoken) { if (onE) onE(); return; }
-    const uv = (vid && vid.trim()) ? vid.trim() : (S.mm.voice || 'male-qn-jingying');
-    const cacheKey = spoken + '||' + uv + '||' + langCode + '||' + emo;
+    const uv = (vid && vid.trim()) ? vid.trim() : (S.mm.voice || '');
+    const cacheKey = (isFish ? 'fish||' : 'mm||') + spoken + '||' + uv + '||' + langCode;
     if (lastAudioUrl && lastAudioText === cacheKey && !diag) return playBlob(lastAudioUrl, onS, onE);
 
     if (S.mm.enabled && S.mm.key.trim()) {
       try {
-        let u = S.mm.url.trim();
+        /* === Fish Audio 语音引擎 === */
+        if (isFish) {
+          const fishUrl = rawUrl.includes('/v1/tts') ? rawUrl : (rawUrl.replace(/\/+$/, '') + '/v1/tts');
+          const fishModel = (S.mm.model && !/^speech-2\./i.test(S.mm.model)) ? S.mm.model.trim() : 's1';
+          const bodyObj = {
+            text: spoken,
+            format: 'mp3',
+            mp3_bitrate: 128,
+            normalize: true
+          };
+          if (uv) bodyObj.reference_id = uv;
+          const r = await B.smartFetch(fishUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${S.mm.key.trim()}`,
+              'model': fishModel
+            },
+            body: JSON.stringify(bodyObj)
+          }, true);
+          if (!r.ok) {
+            const errTx = await r.text().catch(() => '');
+            throw new Error(`Fish Audio HTTP ${r.status}: ${errTx.slice(0, 160)}`);
+          }
+          const blob = await r.blob();
+          if (!blob || blob.size < 100) throw new Error('Fish Audio 返回音频为空');
+          if (lastAudioUrl.startsWith('blob:')) URL.revokeObjectURL(lastAudioUrl);
+          const src = URL.createObjectURL(blob);
+          lastAudioUrl = src; lastAudioText = cacheKey;
+          if (diag) toast(`Fish Audio (${lm.label}) 成功`);
+          await playBlob(src, onS, onE);
+          return;
+        }
+
+        /* === MiniMax 语音引擎 === */
+        let u = rawUrl || 'https://api.minimaxi.com/v1/t2a_v2';
         if (S.mm.group.trim() && !u.includes('GroupId=')) u += (u.includes('?') ? '&' : '?') + 'GroupId=' + encodeURIComponent(S.mm.group.trim());
         const makeReqBody = withEmo => ({
           model: S.mm.model || 'speech-2.8-hd',
@@ -213,8 +209,8 @@
           language_boost: lm.mm,
           output_format: 'hex',
           voice_setting: withEmo
-            ? { voice_id: uv, speed: Number(S.mm.speed) || 1, vol: 1, pitch: 0, emotion: emo }
-            : { voice_id: uv, speed: Number(S.mm.speed) || 1, vol: 1, pitch: 0 },
+            ? { voice_id: uv || 'male-qn-jingying', speed: Number(S.mm.speed) || 1, vol: 1, pitch: 0, emotion: 'calm' }
+            : { voice_id: uv || 'male-qn-jingying', speed: Number(S.mm.speed) || 1, vol: 1, pitch: 0 },
           audio_setting: { sample_rate: 32000, bitrate: 128000, format: 'mp3', channel: 1 }
         });
         let r = await B.smartFetch(u, {
@@ -247,11 +243,11 @@
         await playBlob(src, onS, onE);
         return;
       } catch (e) {
-        if (diag) alertBox('MiniMax失败', e.message);
+        if (diag) alertBox(isFish ? 'Fish Audio 失败' : 'MiniMax失败', e.message);
         else toast('TTS失败:' + e.message.slice(0, 30));
       }
     } else if (diag) {
-      alertBox('未启用MiniMax', '请先勾选并填Key');
+      alertBox('未启用语音接口', '请先勾选并填Key');
       if (onE) onE();
       return;
     }
@@ -310,12 +306,7 @@
       if (text && text.trim()) onR(text.trim());
     };
 
-    r.onstart = () => {
-      started = true;
-      clearTimeout(startWatch);
-      if (onS) onS(true);
-      toast('正在聆听，请说话...');
-    };
+    r.onstart = () => { started = true; clearTimeout(startWatch); if (onS) onS(true); toast('正在聆听，请说话...'); };
     r.onresult = e => {
       let tmp = '';
       for (let i = 0; i < e.results.length; i++) tmp += e.results[i][0]?.transcript || '';
