@@ -88,6 +88,42 @@
     feedEl.addEventListener('scroll',()=>{if(Date.now()<progScrollUntil)return;userAtBottom=isNearBottom(feedEl);showNavFab();},{passive:true});
     $('storyNavFab').addEventListener('click',showNavFab);
 
+    /* === 主剧情页右滑拉出左侧边栏 / 侧边栏左滑关闭 === */
+    const shellEl=$('storyShell'),sessDrawerEl=$('sessDrawer');
+    let swX=0,swY=0,swValid=false;
+    if(shellEl){
+      shellEl.addEventListener('touchstart',e=>{
+        if(e.touches.length!==1){swValid=false;return;}
+        const t=e.target;
+        if($('phoneOverlay')?.classList.contains('open')||sessDrawerEl?.classList.contains('show')||$('storyDrawer')?.classList.contains('show')||$('creamMask')?.classList.contains('show')||$('mapMask')?.classList.contains('show')||$('galMask')?.classList.contains('show')){swValid=false;return;}
+        if(t.closest('input,textarea,select,pre,.attach-tray,.html-code-wrap')){swValid=false;return;}
+        swX=e.touches[0].clientX;swY=e.touches[0].clientY;swValid=true;
+      },{passive:true});
+      shellEl.addEventListener('touchend',e=>{
+        if(!swValid)return;swValid=false;
+        const ct=e.changedTouches[0];if(!ct)return;
+        const dx=ct.clientX-swX,dy=ct.clientY-swY;
+        if(dx>60&&dx>Math.abs(dy)*1.4){
+          window.StoryBackend?.openSessSidebar();
+        }
+      },{passive:true});
+    }
+    if(sessDrawerEl){
+      let sdX=0,sdY=0,sdValid=false;
+      sessDrawerEl.addEventListener('touchstart',e=>{
+        if(e.touches.length!==1){sdValid=false;return;}
+        sdX=e.touches[0].clientX;sdY=e.touches[0].clientY;sdValid=true;
+      },{passive:true});
+      sessDrawerEl.addEventListener('touchend',e=>{
+        if(!sdValid)return;sdValid=false;
+        const ct=e.changedTouches[0];if(!ct)return;
+        const dx=ct.clientX-sdX,dy=ct.clientY-sdY;
+        if(dx<-55&&Math.abs(dx)>Math.abs(dy)*1.3){
+          sessDrawerEl.classList.remove('show');
+        }
+      },{passive:true});
+    }
+
     function getStoryMsgEls(){return Array.from(feedEl.querySelectorAll('.s-msg'));}
     function getCurrentVisibleMsgIdx(){const els=getStoryMsgEls();if(!els.length)return -1;const fTop=feedEl.getBoundingClientRect().top+28;let best=0,bestDist=Infinity;els.forEach((el,i)=>{const dist=Math.abs(el.getBoundingClientRect().top-fTop);if(dist<bestDist){bestDist=dist;best=i;}});return best;}
     function scrollToMsgIdx(idx){const els=getStoryMsgEls();if(!els.length)return;els[Math.max(0,Math.min(els.length-1,idx))].scrollIntoView({behavior:'smooth',block:'start'});}
@@ -197,7 +233,7 @@
         const ccLen=C.getBoundCardsForSess(sess).length;
         const isPhTag=sess.id===S.phoneLinkedSessionId?'(已绑手机)':'';
         const stLbl=sess.statusCardEnabled!==false?'开':'关';
-        feedEl.innerHTML=`<div style="margin:auto;text-align:center;color:var(--sub);font-size:13px;padding:30px 18px;line-height:1.85;">当前窗口：<b style="color:var(--gold);">${escHtml(sess.title)}</b> ${isPhTag}<br>已勾选 <b>${wbLen}</b> 世界书 · <b>${ccLen}</b> 角色卡 · 状态卡：<b>${stLbl}</b><br>点左上角菜单可切换存档、多窗口并发对话与管理后台库。</div>`;
+        feedEl.innerHTML=`<div style="margin:auto;text-align:center;color:var(--sub);font-size:13px;padding:30px 18px;line-height:1.85;">当前窗口：<b style="color:var(--gold);">${escHtml(sess.title)}</b> ${isPhTag}<br>已勾选 <b>${wbLen}</b> 世界书 · <b>${ccLen}</b> 角色卡 · 状态卡：<b>${stLbl}</b><br>点左上角菜单或向右滑可切换存档、多窗口并发对话与管理后台库。</div>`;
         return;
       }
       const firstStatName=C.getActiveStatsForSess(sess)[0]?.name||'好感度';
