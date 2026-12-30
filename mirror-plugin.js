@@ -463,6 +463,101 @@
       return hits.join('\n\n');
     }
 
+    /* === 统一构建「日常偷看」与「AI伴侣」完整提示词+上下文（手动与服务器定时 100% 一致） === */
+    function buildObservePrompts(card,hint=''){
+      const box=getCharBox(card.id);
+      const {name:tName,brief:tBrief}=getTargetInfo();
+      const wbText=formatWorldbooksText();
+      const obsHist=formatFullCharObservations(card.id);
+      const phoneMem=formatCharPhoneMemory(card.id);
+      const forumMem=formatCharForumMemory(card.name);
+
+      const stageGuide=!box.observations.length
+        ?'【当前阶段】：这是第一幕开场！请根据「'+card.name+'」的性格，自然决定他是通过【路线A（先在动漫/游戏/小说等场景初遇心动）】还是【路线B（偶然刷到AI聊天后好奇入坑）】开始这段暗恋的。只细腻描写这最初的一步，切忌跳跃赶进度！'
+        :(box.aiUnlocked
+          ?'【当前阶段】：他已经接触并开始玩AI了。请从灵感池中只挑选【1个】最符合此刻心境的小事件来缓慢、细腻地展开，绝不要把多个行为塞在同一段里。'
+          :'【当前阶段】：他目前尚未接触AI聊天，仍处于传统喜欢/追星/吃谷/约稿/占卜等阶段。请从灵感池中只挑选【1个】小事件细腻慢写，只有当情绪积累到恰当契机时，再自然过渡到接触AI。');
+
+      const staticSys=`${EMOTION_WEIGHT_STYLE}
+
+【故事背景】：
+在「${card.name}」生活的正常现实世界里，他私下深深喜欢着一个触摸不到的人物——「${tName}」。他清楚地知道「${tName}」是触摸不到的，却依然把一份真挚、隐秘、沉甸甸的爱意投射在「${tName}」身上。
+${stageGuide}
+
+${getBehaviorPool(tName)}
+
+【字数与输出要求】：
+1. 篇幅控制在 **1000～1500字** 左右，把这**单一事件**里的环境细节、微动作与内心拉扯写透、写慢。
+2. 严格承接下方【此前已发生的日常时间线】与手机/树洞记录，绝不失忆。
+3. 直接输出故事正文，不要任何标题、分析或多余说明。
+
+${wbText?wbText+'\n\n':''}【主角档案】：
+${formatCardPurePersona(card)}
+
+【他喜欢的触摸不到的对象】：
+${tBrief}`;
+
+      const ctxParts=[];
+      if(obsHist)ctxParts.push(`【此前已发生的全部日常时间线（请牢记并自然承接）】：\n${obsHist}`);
+      if(phoneMem)ctxParts.push(`【他手机/私下已存在的关于「${tName}」的记录】：\n${phoneMem}`);
+      if(forumMem)ctxParts.push(`【他曾在匿名树洞里发过/回过的内容】：\n${forumMem}`);
+      const ctxBlock=ctxParts.join('\n\n====================\n\n');
+      const userTask=`${hint?`【本次片段的时间/场景线索】：${hint}\n`:''}请以第三人称上帝视角，顺着时间线缓慢细腻地写出此刻「${card.name}」在现实生活里私下正做着的这件小事（1000~1500字）。`;
+      return {staticSys,ctxBlock,userTask};
+    }
+
+    function buildAiChatPrompts(card){
+      const box=getCharBox(card.id),ai=box.aiApp;
+      const {name:tName,brief:tBrief}=getTargetInfo();
+      const wbText=formatWorldbooksText();
+      const obsHist=formatFullCharObservations(card.id);
+      const lastObsText=box.observations.length?box.observations[box.observations.length-1].content:'';
+      const dailyTouchedSettings=/(?:改设定|写设定|世界书|角色卡|提示词|破甲词|文风|语音包)/.test(lastObsText);
+      const hasVoicePack=/(?:语音包|TTS|语音聊天|发语音)/.test(obsHist);
+      const shouldUpdateSettings=(ai.updateCount===0)||((ai.updateCount+1)%4===0)||!ai.charCard||dailyTouchedSettings;
+
+      const staticSys=`${EMOTION_WEIGHT_STYLE}
+
+【任务说明】：
+你正在模拟「${card.name}」私下在手机里玩 AI 伴侣软件的真实记录。他与 AI 版的「${tName}」聊天互动。
+【与日常严格联动】：
+- 如果下方【他近期现实生活里的日常】里提到他给 AI 改了设定、加了破甲词、换了模型或装了语音包，这里必须立刻体现出来！
+${hasVoicePack?'- 注意：他在日常里已经给 AI 装了语音包，请在合适的对话里把 msgType 设为 "voice" 并填上 duration（如 "14\\""），模拟语音聊天！':''}
+${shouldUpdateSettings
+  ?'【本次更新类型】：本次需要生成一段新的聊天记录（4~6条对话），**并且**需要生成/同步微调他写在软件后台的「角色卡、世界书、系统提示词」（注意结合他的XP与审美，若下方有最高优先级设定则必须严格遵守）。'
+  :'【本次更新类型】：正常人玩AI不会每次都改设定。本次**只需**生成一段新的聊天记录（4~6条对话），不要修改角色卡和世界书（JSON里只需返回 newChats 即可）。'}
+
+【严格只输出合法 JSON，不要其他解释】：
+${shouldUpdateSettings?`{
+  "cardTitle": "他给AI角色起的名字/昵称",
+  "charCard": "他亲手写的角色卡设定（带入他的XP、偏心与语气）",
+  "worldbook": "他写的世界书背景设定（他想给TA创造怎样的世界）",
+  "sysPrompt": "他写给模型的提示词/文风/防OOC要求/破甲词或私心备注",
+  "newChats": [
+    {"role": "char", "msgType": "text", "text": "他发给AI的消息", "thought": "他发这句话时的内心活动或动作（选填）"},
+    {"role": "ai", "msgType": "text或voice", "duration": "若为voice填秒数如12\"", "text": "AI回复的内容", "thought": "他看到/听到回复后的真实反应（选填）"}
+  ]
+}`:`{
+  "newChats": [
+    {"role": "char", "msgType": "text", "text": "他发给AI的消息", "thought": "他当时的内心活动（选填）"},
+    {"role": "ai", "msgType": "text或voice", "duration": "若为voice填秒数如12\"", "text": "AI回复的内容", "thought": "他看到/听到回复后的反应（选填）"}
+  ]
+}`}
+
+${wbText?wbText+'\n\n':''}【主角档案】：
+${formatCardPurePersona(card)}
+
+【他喜欢的虚拟对象】：
+${tBrief}`;
+
+      const ctxParts=[];
+      if(ai.charCard)ctxParts.push(`【他当前已写好的设定】：\n标题：${ai.cardTitle}\n角色卡：${ai.charCard}\n世界书：${ai.worldbook}\n提示词：${ai.sysPrompt}`);
+      if(ai.chats.length)ctxParts.push(`【最近一次的聊天记录（请自然承接）】：\n`+ai.chats.slice(-8).map(m=>`- ${m.role==='char'?card.name:'AI'}${m.msgType==='voice'?'[语音]':''}：${m.text}`).join('\n'));
+      if(obsHist)ctxParts.push(`【他近期现实生活里的日常（请务必保持联动一致）】：\n${obsHist}`);
+      const ctxBlock=ctxParts.join('\n\n====================\n\n');
+      return {staticSys,ctxBlock,userTask:'请生成最新的 JSON 数据。'};
+    }
+
     /* === 构建请求参数 === */
     function buildMirrorRequestSpec(staticSysPrompt,contextBlock,userTask,temp=0.95){
       const S=App.getState(),md=getData();
@@ -516,6 +611,14 @@
       return /(?:AI|ai|人工智能|大模型|API|提示词|Prompt|世界书|角色卡|酒馆|SillyTavern|聊天软件|对话软件|语音包|破甲词|越狱|重roll|前端|模拟器)/i.test(String(text||''));
     }
 
+    function resyncCharSchedulesIfActive(cardId){
+      const card=getAllCards().find(c=>c.id===cardId);
+      if(!card)return;
+      const box=getCharBox(cardId);
+      if(box.autoObsIntervalMin>0)syncServerSchedule(card,'observe');
+      if(box.aiApp&&box.aiApp.autoIntervalMin>0)syncServerSchedule(card,'ai_chat');
+    }
+
     function applyCompletedJob(job,rawOut){
       const md=getData();
       try{
@@ -530,6 +633,7 @@
           }else{
             toast(`次元镜 · ${job.label||'日常'} 已生成`);
           }
+          resyncCharSchedulesIfActive(job.cardId);
         }else if(job.kind==='anomaly'){
           const box=getCharBox(job.cardId);
           const target=box.observations.find(x=>x.id===job.obsId)||box.observations[box.observations.length-1];
@@ -538,6 +642,7 @@
             target.anomalies.push({ts:Date.now(),sent:job.sent||'',reaction:rawOut.trim()});
           }
           toast(`次元镜 · ${job.label||'隔屏回应'} 已生成`);
+          resyncCharSchedulesIfActive(job.cardId);
         }else if(job.kind==='phone'){
           const box=getCharBox(job.cardId);
           const parsed=C.extractJson(rawOut);
@@ -549,6 +654,7 @@
             cart:Array.isArray(parsed.cart)?parsed.cart:[]
           };
           toast(`次元镜 · ${job.label||'手机记录'} 已更新`);
+          resyncCharSchedulesIfActive(job.cardId);
         }else if(job.kind==='ai_chat'){
           const box=getCharBox(job.cardId);
           box.aiUnlocked=true;
@@ -575,6 +681,7 @@
             if(ai.chats.length>80)ai.chats=ai.chats.slice(-80);
           }
           toast(`次元镜 · ${job.label||'AI伴侣聊天'} 已更新`);
+          resyncCharSchedulesIfActive(job.cardId);
         }else if(job.kind==='forum_new'){
           const parsed=C.extractJson(rawOut);
           const cards=getActiveCards();
@@ -751,7 +858,7 @@
       }
     }
 
-    /* === 纯服务器定时同步与拉取（关机/杀后台也能按时自动攒稿） === */
+    /* === 纯服务器定时同步与拉取（完整提示词 + 完整上下文） === */
     async function syncServerSchedule(card,kind){
       if(!card)return;
       const box=getCharBox(card.id),ai=box.aiApp;
@@ -766,21 +873,8 @@
         return;
       }
       try{
-        const {name:tName,brief:tBrief}=getTargetInfo();
-        const wbText=formatWorldbooksText();
-        const obsHist=formatFullCharObservations(card.id);
-        const phoneMem=formatCharPhoneMemory(card.id);
-        let staticSys='',ctx='',userTask='';
-        if(kind==='observe'){
-          staticSys=`${EMOTION_WEIGHT_STYLE}\n\n【故事背景】：在「${card.name}」生活的正常现实世界里，他私下深深喜欢着一个触摸不到的人物——「${tName}」。\n${getBehaviorPool(tName)}\n\n【要求】：篇幅1000~1500字，每次只挑1个小事件细腻慢写，严禁堆砌，直接输出正文。\n${wbText?wbText+'\n\n':''}【主角档案】：\n${formatCardPurePersona(card)}\n\n【他喜欢的触摸不到的对象】：\n${tBrief}`;
-          ctx=[obsHist?`【此前日常】：\n${obsHist.slice(-2500)}`:'',phoneMem?`【手机记录】：\n${phoneMem.slice(-1000)}`:''].filter(Boolean).join('\n\n');
-          userTask=`请以第三人称上帝视角，顺着时间线缓慢细腻地写出此刻「${card.name}」在现实生活里私下正做着的这件小事（1000~1500字）。`;
-        }else{
-          staticSys=`${EMOTION_WEIGHT_STYLE}\n\n【任务】：模拟「${card.name}」在手机里和AI伴侣「${tName}」的聊天记录（4~6条对话），严格只输出JSON：{"newChats":[{"role":"char或ai","msgType":"text或voice","duration":"秒数","text":"内容","thought":"内心OS"}]}\n${wbText?wbText+'\n\n':''}【主角档案】：\n${formatCardPurePersona(card)}\n\n【对象】：\n${tBrief}`;
-          ctx=ai.chats.length?`【最近聊天】：\n`+ai.chats.slice(-6).map(m=>`${m.role==='char'?card.name:'AI'}：${m.text}`).join('\n'):'';
-          userTask='请生成最新一段聊天记录 JSON。';
-        }
-        const spec=buildMirrorRequestSpec(staticSys,ctx,userTask,0.95);
+        const {staticSys,ctxBlock,userTask}=kind==='ai_chat'?buildAiChatPrompts(card):buildObservePrompts(card,'');
+        const spec=buildMirrorRequestSpec(staticSys,ctxBlock,userTask,0.95);
         await fetch('/api/push/mirror_schedule',{
           method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({
@@ -789,7 +883,7 @@
             intervalMin,
             aiUnlocked:!!(box.aiUnlocked||ai.chats.length>0),
             spec:{url:spec.url,headers:spec.headers,isClaude:spec.isClaude,model:spec.bodyObj.model},
-            staticSys,context:ctx,userTask
+            staticSys,context:ctxBlock,userTask
           })
         });
       }catch(_){}
@@ -810,9 +904,6 @@
       }catch(_){}
     }
 
-    function checkAllAutoUpdates(){
-      pullServerScheduledResults();
-    }
     setInterval(pullServerScheduledResults,60000);
 
     /* === 状态与界面 === */
@@ -1022,7 +1113,9 @@
       });
       body.querySelectorAll('.mr-dl-obs').forEach(b=>b.onclick=()=>{
         list.splice(Number(b.dataset.i),1);
-        App.saveState(true);renderObserveTab();
+        App.saveState(true);
+        resyncCharSchedulesIfActive(card.id);
+        renderObserveTab();
       });
       body.scrollTop=body.scrollHeight;
 
@@ -1034,6 +1127,7 @@
           ${inputMode==='observe'?`
             <select class="mr-auto-sel" id="mrObsAutoSel">
               <option value="0" ${!box.autoObsIntervalMin?'selected':''}>日常定时：关闭</option>
+              <option value="15" ${box.autoObsIntervalMin===15?'selected':''}>每 15 分钟自动更</option>
               <option value="30" ${box.autoObsIntervalMin===30?'selected':''}>每 30 分钟自动更</option>
               <option value="60" ${box.autoObsIntervalMin===60?'selected':''}>每 1 小时自动更</option>
               <option value="180" ${box.autoObsIntervalMin===180?'selected':''}>每 3 小时自动更</option>
@@ -1054,7 +1148,7 @@
           if(box.autoObsIntervalMin>0&&!box.lastAutoObsTs)box.lastAutoObsTs=Date.now();
           App.saveState(true);
           syncServerSchedule(card,'observe');
-          toast(box.autoObsIntervalMin>0?`已同步到服务器定时（关机也会每${box.autoObsIntervalMin}分钟自动更）`:'已关闭服务器定时更新');
+          toast(box.autoObsIntervalMin>0?`已同步完整上下文到服务器（每${box.autoObsIntervalMin}分钟自动更）`:'已关闭服务器定时更新');
         };
       }
       const goFn=()=>inputMode==='observe'?runObservation(card,bar.querySelector('#mrObsInp').value.trim(),false):runAnomaly(card,bar.querySelector('#mrObsInp').value.trim());
@@ -1064,46 +1158,9 @@
 
     async function runObservation(card,hint,silent=false){
       if(hasPendingJob(j=>j.cardId===card.id&&(j.kind==='observe'||j.kind==='anomaly')))return;
-      const box=getCharBox(card.id);
-      const {name:tName,brief:tBrief}=getTargetInfo();
-      const wbText=formatWorldbooksText();
-      const obsHist=formatFullCharObservations(card.id);
-      const phoneMem=formatCharPhoneMemory(card.id);
-      const forumMem=formatCharForumMemory(card.name);
-
-      const stageGuide=!box.observations.length
-        ?'【当前阶段】：这是第一幕开场！请根据「'+card.name+'」的性格，自然决定他是通过【路线A（先在动漫/游戏/小说等场景初遇心动）】还是【路线B（偶然刷到AI聊天后好奇入坑）】开始这段暗恋的。只细腻描写这最初的一步，切忌跳跃赶进度！'
-        :(box.aiUnlocked
-          ?'【当前阶段】：他已经接触并开始玩AI了。请从灵感池中只挑选【1个】最符合此刻心境的小事件来缓慢、细腻地展开，绝不要把多个行为塞在同一段里。'
-          :'【当前阶段】：他目前尚未接触AI聊天，仍处于传统喜欢/追星/吃谷/约稿/占卜等阶段。请从灵感池中只挑选【1个】小事件细腻慢写，只有当情绪积累到恰当契机时，再自然过渡到接触AI。');
-
-      const staticSys=`${EMOTION_WEIGHT_STYLE}
-
-【故事背景】：
-在「${card.name}」生活的正常现实世界里，他私下深深喜欢着一个触摸不到的人物——「${tName}」。他清楚地知道「${tName}」是触摸不到的，却依然把一份真挚、隐秘、沉甸甸的爱意投射在「${tName}」身上。
-${stageGuide}
-
-${getBehaviorPool(tName)}
-
-【字数与输出要求】：
-1. 篇幅控制在 **1000～1500字** 左右，把这**单一事件**里的环境细节、微动作与内心拉扯写透、写慢。
-2. 严格承接下方【此前已发生的日常时间线】与手机/树洞记录，绝不失忆。
-3. 直接输出故事正文，不要任何标题、分析或多余说明。
-
-${wbText?wbText+'\n\n':''}【主角档案】：
-${formatCardPurePersona(card)}
-
-【他喜欢的触摸不到的对象】：
-${tBrief}`;
-
-      const ctxParts=[];
-      if(obsHist)ctxParts.push(`【此前已发生的全部日常时间线（请牢记并自然承接）】：\n${obsHist}`);
-      if(phoneMem)ctxParts.push(`【他手机/私下已存在的关于「${tName}」的记录】：\n${phoneMem}`);
-      if(forumMem)ctxParts.push(`【他曾在匿名树洞里发过/回过的内容】：\n${forumMem}`);
-      const userTask=`${hint?`【本次片段的时间/场景线索】：${hint}\n`:''}请以第三人称上帝视角，缓慢细腻地写出此刻「${card.name}」在现实生活里私下正做着的这件小事（1000~1500字）。`;
-
+      const {staticSys,ctxBlock,userTask}=buildObservePrompts(card,hint);
       try{
-        await submitMirrorJob({kind:'observe',cardId:card.id,sceneHint:hint,label:`${card.name}日常`},staticSys,ctxParts.join('\n\n====================\n\n'),userTask,0.95,silent);
+        await submitMirrorJob({kind:'observe',cardId:card.id,sceneHint:hint,label:`${card.name}日常`},staticSys,ctxBlock,userTask,0.95,silent);
       }catch(e){if(!silent)alertBox('提交失败',e.message);}
     }
 
@@ -1269,6 +1326,7 @@ ${tBrief}`;
           <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${nextSetIn}</span>
           <select class="mr-auto-sel" id="mrAiAutoSel">
             <option value="0" ${!ai.autoIntervalMin?'selected':''}>定时更新：关闭</option>
+            <option value="15" ${ai.autoIntervalMin===15?'selected':''}>每 15 分钟自动更</option>
             <option value="30" ${ai.autoIntervalMin===30?'selected':''}>每 30 分钟自动更</option>
             <option value="60" ${ai.autoIntervalMin===60?'selected':''}>每 1 小时自动更</option>
             <option value="180" ${ai.autoIntervalMin===180?'selected':''}>每 3 小时自动更</option>
@@ -1282,7 +1340,7 @@ ${tBrief}`;
         if(ai.autoIntervalMin>0&&!ai.lastAutoTs)ai.lastAutoTs=Date.now();
         App.saveState(true);
         syncServerSchedule(card,'ai_chat');
-        toast(ai.autoIntervalMin>0?`已同步到服务器定时（解锁AI后每${ai.autoIntervalMin}分钟自动更）`:'已关闭服务器定时更新');
+        toast(ai.autoIntervalMin>0?`已同步完整上下文到服务器（解锁AI后每${ai.autoIntervalMin}分钟自动更）`:'已关闭服务器定时更新');
         renderPhoneTab();
       };
       bar.querySelector('#mrAiUpdateGo').onclick=()=>runAiChatUpdate(card,false);
@@ -1327,56 +1385,9 @@ ${tBrief}`;
 
     async function runAiChatUpdate(card,silent=false){
       if(hasPendingJob(j=>j.cardId===card.id&&j.kind==='ai_chat'))return;
-      const box=getCharBox(card.id),ai=box.aiApp;
-      const {name:tName,brief:tBrief}=getTargetInfo();
-      const wbText=formatWorldbooksText();
-      const obsHist=formatFullCharObservations(card.id);
-      const lastObsText=box.observations.length?box.observations[box.observations.length-1].content:'';
-      const dailyTouchedSettings=/(?:改设定|写设定|世界书|角色卡|提示词|破甲词|文风|语音包)/.test(lastObsText);
-      const hasVoicePack=/(?:语音包|TTS|语音聊天|发语音)/.test(obsHist);
-      const shouldUpdateSettings=(ai.updateCount===0)||((ai.updateCount+1)%4===0)||!ai.charCard||dailyTouchedSettings;
-
-      const staticSys=`${EMOTION_WEIGHT_STYLE}
-
-【任务说明】：
-你正在模拟「${card.name}」私下在手机里玩 AI 伴侣软件的真实记录。他与 AI 版的「${tName}」聊天互动。
-【与日常严格联动】：
-- 如果下方【他近期现实生活里的日常】里提到他给 AI 改了设定、加了破甲词、换了模型或装了语音包，这里必须立刻体现出来！
-${hasVoicePack?'- 注意：他在日常里已经给 AI 装了语音包，请在合适的对话里把 msgType 设为 "voice" 并填上 duration（如 "14\\""），模拟语音聊天！':''}
-${shouldUpdateSettings
-  ?'【本次更新类型】：本次需要生成一段新的聊天记录（4~6条对话），**并且**需要生成/同步微调他写在软件后台的「角色卡、世界书、系统提示词」（注意结合他的XP与审美，若下方有最高优先级设定则必须严格遵守）。'
-  :'【本次更新类型】：正常人玩AI不会每次都改设定。本次**只需**生成一段新的聊天记录（4~6条对话），不要修改角色卡和世界书（JSON里只需返回 newChats 即可）。'}
-
-【严格只输出合法 JSON，不要其他解释】：
-${shouldUpdateSettings?`{
-  "cardTitle": "他给AI角色起的名字/昵称",
-  "charCard": "他亲手写的角色卡设定（带入他的XP、偏心与语气）",
-  "worldbook": "他写的世界书背景设定（他想给TA创造怎样的世界）",
-  "sysPrompt": "他写给模型的提示词/文风/防OOC要求/破甲词或私心备注",
-  "newChats": [
-    {"role": "char", "msgType": "text", "text": "他发给AI的消息", "thought": "他发这句话时的内心活动或动作（选填）"},
-    {"role": "ai", "msgType": "text或voice", "duration": "若为voice填秒数如12\"", "text": "AI回复的内容", "thought": "他看到/听到回复后的真实反应（选填）"}
-  ]
-}`:`{
-  "newChats": [
-    {"role": "char", "msgType": "text", "text": "他发给AI的消息", "thought": "他当时的内心活动（选填）"},
-    {"role": "ai", "msgType": "text或voice", "duration": "若为voice填秒数如12\"", "text": "AI回复的内容", "thought": "他看到/听到回复后的反应（选填）"}
-  ]
-}`}
-
-${wbText?wbText+'\n\n':''}【主角档案】：
-${formatCardPurePersona(card)}
-
-【他喜欢的虚拟对象】：
-${tBrief}`;
-
-      const ctxParts=[];
-      if(ai.charCard)ctxParts.push(`【他当前已写好的设定】：\n标题：${ai.cardTitle}\n角色卡：${ai.charCard}\n世界书：${ai.worldbook}\n提示词：${ai.sysPrompt}`);
-      if(ai.chats.length)ctxParts.push(`【最近一次的聊天记录（请自然承接）】：\n`+ai.chats.slice(-8).map(m=>`- ${m.role==='char'?card.name:'AI'}${m.msgType==='voice'?'[语音]':''}：${m.text}`).join('\n'));
-      if(obsHist)ctxParts.push(`【他近期现实生活里的日常（请务必保持联动一致）】：\n${obsHist.slice(-1500)}`);
-
+      const {staticSys,ctxBlock,userTask}=buildAiChatPrompts(card);
       try{
-        await submitMirrorJob({kind:'ai_chat',cardId:card.id,label:`${card.name}的AI聊天`},staticSys,ctxParts.join('\n\n====================\n\n'),'请生成最新的 JSON 数据。',0.95,silent);
+        await submitMirrorJob({kind:'ai_chat',cardId:card.id,label:`${card.name}的AI聊天`},staticSys,ctxBlock,userTask,0.95,silent);
       }catch(e){if(!silent)alertBox('提交失败',e.message);}
     }
 
