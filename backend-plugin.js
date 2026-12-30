@@ -120,6 +120,8 @@
           <label style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding-top:6px;border-top:1px solid var(--b-light);"><span>允许本窗口使用 MCP 调用手机与AI编写</span><input type="checkbox" id="wsMcp" ${sess.mcpEnabled!==false?'checked':''} style="width:18px;height:18px;accent-color:var(--ok);"></label>
         </div>
 
+        <div id="wsRouteLockSlot"></div>
+
         <div class="card" style="border-color:rgba(249,140,180,.42);">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b style="color:#d84b82;">本窗口生图设置（默认 9:16 竖屏）</b><input type="checkbox" id="wsIgEn" ${sess.imgEnabled?'checked':''} style="width:18px;height:18px;accent-color:#f98cb4;"></div>
           <select class="sel" id="wsIp" style="margin-bottom:7px;">${S.imgProviders.map(p=>`<option value="${p.id}" ${p.id===curIp.id?'selected':''}>${escHtml(p.name)}</option>`).join('')}</select>
@@ -141,6 +143,7 @@
         </div>
         <div style="margin-bottom:14px;"><button class="bmini danger" id="wsClr" style="width:100%;padding:10px;">清空本窗口</button></div>`;
       b.scrollTop=0;
+      window.StoryRouteLock?.mountWindowSetting(b.querySelector('#wsRouteLockSlot'),sess);
       C.bindBigEdit(b,'#wsSysBig','#wsSys',`${sess.title} · 系统提示词`);
       C.bindBigEdit(b,'#wsIgSysBig','#wsIgSys',`${sess.title} · 生图系统提示词`);
 
