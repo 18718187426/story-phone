@@ -9,7 +9,6 @@
     let imgGenBusy=false,cgAnimBusy=false,galState=null,mapPageIdx=0;
     const mcpConfirmQueue=[];
     let mcpSecCur=null;
-    const WXAPP_LS_KEY='wxapp_pending_jobs_v1';
 
     /* === 1. 自定义小手机软件数据桥梁 StoryBridge === */
     const BRIDGE_SDK=`<script>
@@ -49,273 +48,87 @@ window.StoryBridge=(function(){
       return BRIDGE_SDK+s;
     }
 
-    function extractHtmlCode(raw){
-      const s=String(raw||'').trim();
-      let code='';
-      const m=s.match(/```(?:html|htm)?\s*\n([\s\S]*?)```/i);
-      if(m&&/<html|<!doctype/i.test(m[1]))code=m[1].trim();
-      else{
-        const idx=s.search(/<!doctype\s+html|<html[\s>]/i);
-        if(idx>=0){
-          const end=s.toLowerCase().lastIndexOf('</html>');
-          if(end>idx)code=s.slice(idx,end+7).trim();
-        }
-      }
-      if(!code||!/<\/html>/i.test(code)||!/<\/script>/i.test(code))return '';
-      return code;
-    }
-
-    function getWxAppAuth(){
+    function getPushAuthSafe(){
       try{
         const a=JSON.parse(localStorage.getItem('story_push_auth_v1')||'null');
         if(a&&a.uid&&a.token)return a;
       }catch(_){}
-      let uid='',token='';
-      try{
-        uid=localStorage.getItem('wxapp_uid_v1')||'';
-        token=localStorage.getItem('wxapp_tok_v1')||'';
-      }catch(_){}
-      if(!uid){uid='wxa_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7);try{localStorage.setItem('wxapp_uid_v1',uid);}catch(_){}}
-      if(!token){token='wxt_'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);try{localStorage.setItem('wxapp_tok_v1',token);}catch(_){}}
-      return {uid,token};
+      return null;
     }
 
-    function loadPendingWxApps(){
-      try{const a=JSON.parse(localStorage.getItem(WXAPP_LS_KEY)||'[]');return Array.isArray(a)?a:[];}catch(_){return [];}
-    }
-    function savePendingWxApps(list){
-      try{localStorage.setItem(WXAPP_LS_KEY,JSON.stringify(list||[]));}catch(_){}
-    }
-
-    const activeWxAppPolls=new Set();
-    function pollWxAppJob(job){
-      if(!job||!job.jobId||activeWxAppPolls.has(job.jobId))return;
-      activeWxAppPolls.add(job.jobId);
-      const check=async()=>{
-        if(Date.now()-(job.ts||0)>600000){
-          activeWxAppPolls.delete(job.jobId);
-          savePendingWxApps(loadPendingWxApps().filter(x=>x.jobId!==job.jobId));
-          return;
-        }
-        try{
-          const r=await fetch('/api/push/story_poll',{
-            method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({uid:job.uid,token:job.token,jobId:job.jobId,ack:false})
-          });
-          const d=await r.json().catch(()=>null);
-          if(!d||d.status==='missing'){
-            activeWxAppPolls.delete(job.jobId);
-            savePendingWxApps(loadPendingWxApps().filter(x=>x.jobId!==job.jobId));
-            return;
-          }
-          if(d.status==='done'){
-            fetch('/api/push/story_poll',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:job.uid,token:job.token,jobId:job.jobId,ack:true})}).catch(()=>{});
-            activeWxAppPolls.delete(job.jobId);
-            savePendingWxApps(loadPendingWxApps().filter(x=>x.jobId!==job.jobId));
-            const html=extractHtmlCode(d.text||'');
-            if(!html)return;
-            const curS=App.getState();
-            const uniqueId='gift_'+Date.now()+'_'+Math.floor(Math.random()*999);
-            curS.customApps.push({id:uniqueId,name:job.appName,icon:job.appIcon,html,updatedAt:Date.now()});
-            App.saveState(true);
-            C.renderPhoneHome();
-            return;
-          }
-          if(d.status==='error'||d.status==='aborted'){
-            fetch('/api/push/story_poll',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid:job.uid,token:job.token,jobId:job.jobId,ack:true})}).catch(()=>{});
-            activeWxAppPolls.delete(job.jobId);
-            savePendingWxApps(loadPendingWxApps().filter(x=>x.jobId!==job.jobId));
-            return;
-          }
-          setTimeout(check,3000);
-        }catch(_){
-          setTimeout(check,4000);
-        }
-      };
-      check();
-    }
-
-    function resumePendingWxApps(){
-      const list=loadPendingWxApps().filter(j=>j&&j.jobId&&(Date.now()-(j.ts||0)<600000));
-      savePendingWxApps(list);
-      list.forEach(pollWxAppJob);
-    }
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')resumePendingWxApps();});
-    window.addEventListener('focus',resumePendingWxApps);
-    setTimeout(resumePendingWxApps,1200);
-
-    /* === 50个创意主题灵感池 === */
-    const THEME_POOL_50=`【50个创意互动主题灵感池（请根据下方微信上下文、主剧情与角色性格，自由挑选最契合的 1 个，或自主原创全新主题）】：
-1. 互动手写信笺与火漆印章（拆信、展开信纸、粒子飘落、深情小作文）
-2. 星空粒子许愿瓶（摇晃/点击收集星光，解锁藏在瓶底的心里话）
-3. 复古八音盒与旋转雕塑（上发条、切换旋律、随节拍绽放光影与独白）
-4. 深夜情绪急救箱（安慰难过/委屈的你，逐个拆开哄人药丸与抱抱彩蛋）
-5. 专属扭蛋机/盲盒机（投币摇杆抽出不同稀有度的情话、约定券与小秘密）
-6. 刮刮乐惊喜卡片（手指擦除星尘涂层，揭开隐藏的温柔告白或奖励）
-7. 3D粒子烟花秀（点击夜空任意处绽放定制烟花，累积点亮隐藏情书）
-8. 雨夜窗景听雨台（玻璃雨滴滑落、手指在雾气玻璃上画画触发角色回应）
-9. 樱花/落叶时光信箱（接住飘落的花瓣收集碎片，拼出完整深情小作文）
-10. 秘密塔罗/御神签占卜屋（抽签解签，签文全是角色私心写给你的偏爱）
-11. 拍立得回忆暗房（摇晃手机/点击显影，一张张浮现你们的共同回忆与批注）
-12. 霓虹黑胶唱片机（放上唱针播放专属旋律，歌词区滚动角色的心声小作文）
-13. 萤火虫夏夜森林（触碰聚集萤火虫，照亮草丛里藏着的秘密留言）
-14. 专属兑换券本（撕下“随时哄我券”“无条件抱抱券”等，带粒子反馈）
-15. 漂流瓶海滩（海浪动态拍岸，捡起角色在不同深夜写给你的漂流瓶）
-16. 掌心雪花水晶球（点击/滑动摇晃水晶球，看雪花纷飞与暖光小屋里的信）
-17. 魔法药水调配台（混合不同情绪素材，调出专属治愈药水与角色评价）
-18. 星座连线星图（手指连亮星空中的节点，拼出专属星座并弹出深情长信）
-19. 午夜电台调频器（转动旋钮调到不同频率，收听角色在不同心情下的独白）
-20. 秘密日记锁盒（输入小暗号或解开小机关，偷看角色写给你的真情小作文）
-21. 蝴蝶破茧花园（轻触花苞绽放、吸引光蝶停落，每只蝴蝶带一句心动细节）
-22. 像素风迷你约会游戏（操控小人走过熟悉场景，收集爱心解锁结局告白）
-23. 孔明灯祈愿夜空（写下心愿放飞天灯，看角色悄悄放飞的回应天灯）
-24. 甜品屋/咖啡馆手作（亲手做一杯饮品或蛋糕，触发角色专属品尝点评与情话）
-25. 极光观测站（滑动切换极光色彩，在流动极光下阅读角色写给你的深夜长文）
-26. 摩天轮夜景座舱（转动摩天轮升至最高点，触发烟花与藏在舱内的告白）
-27. 泡泡解压工坊（戳破彩色光晕泡泡释放压力，每个泡泡弹出哄人/夸夸语录）
-28. 书页翻动诗集（仿纸张翻页动效，收录角色为你写的几首短诗与碎碎念）
-29. 纸飞机传递站（折叠并滑出纸飞机，飞回带着角色字迹的新纸飞机）
-30. 电子宠物/小猫安抚窝（抚摸屏幕里的小动物触发呼噜声效与角色的吃醋/温柔旁白）
-31. 霓虹弹珠台（发射光球撞击不同灯柱，点亮所有灯柱解锁终极秘密）
-32. 烛光许愿蛋糕（吹灭/轻触点亮蜡烛，在暖金光晕中展开诚挚祝福信）
-33. 情绪天气瓶（根据结晶变化查看角色此刻对你的思念浓度与内心独白）
-34. 藏宝图探险（点击地图上的坐标点，挖掘关于你们相处的珍贵细节与彩蛋）
-35. 万花筒梦境（手指旋转对称几何光影万花筒，定格时浮现温柔句子）
-36. 电影胶片放映机（摇动放映机播放一帧帧文字分镜，重温心动瞬间）
-37. 星空钢琴键（自由弹奏发光琴键，按提示弹完一小段旋律解锁隐藏信纸）
-38. 暖冬壁炉烤火房（添柴让火光变旺，在噼啪柴火与轻音乐里读一封暖心长信）
-39. 银河列车车票（检票打孔登车，看窗外星海流逝，阅读写给未来的约定）
-40. 秘密花园浇水（给花苗浇水晒太阳，看它一步步开花并吐出角色的心里话）
-41. 霓虹抓娃娃机（移动爪子抓取发光小礼物，抓到不同玩偶触发专属台词）
-42. 沙漏时光机（翻转发光沙漏，在流沙倾泻中浮现角色想对你说的所有话）
-43. 涂鸦画板留言墙（用荧光笔在暗夜画布上画画，粒子轨迹闪烁并触发角色夸奖）
-44. 锦鲤许愿池（点击水面荡起涟漪、吸引发光锦鲤游来，吐出好运签与偏爱）
-45. 旋转木马游乐园（点亮彩灯启动旋转木马，伴随八音盒旋律展开童话般的小作文）
-46. 秘密暗号摩斯电码器（点击发报键滴答作响，破译角色藏在电波里的表白）
-47. 晨光百叶窗（滑动拉开百叶窗让阳光洒满房间，浮现角色的早安/日常絮语）
-48. 陨石许愿雨（划过流星时点击捕获，每颗流星藏着角色一个关于你的愿望）
-49. 专属纪念币铸造机（亲手压印一枚刻有日期与双人印记的发光金属币）
-50. 角色专属小作文手账（带动态氛围背景与背景音乐的精致互动手账，多页翻阅细腻心意）`;
-
-    /* === 交给服务器后台调用日历专属 API（不限长度、锁屏不断线、完整做好才静默放桌面） === */
-    async function generatePhoneAppViaCalApi({appId,appName,appIcon,author,sess,fromWechat}){
-      const S=App.getState();
-      const phSess=sess||C.getPhoneSess();
+    /* === 自动把日历专属 API 与主剧情上下文同步到服务器，供锁屏后台直接生成 === */
+    let lastCalApiSyncTs=0;
+    function syncCalApiToServer(force=false){
+      const now=Date.now();
+      if(!force&&now-lastCalApiSyncTs<15000)return;
+      const auth=getPushAuthSafe();
+      if(!auth)return;
+      lastCalApiSyncTs=now;
+      const S=App.getState(),phSess=C.getPhoneSess();
       const calApi=S.pluginData?.calendar?.calApi;
-      let vendor='openai',base='',path='',key='',model='';
+      let api=null;
       if(calApi&&!calApi.useStoryApi&&calApi.key&&calApi.key.trim()){
-        vendor=calApi.vendor||'openai';base=calApi.base;path=calApi.path;key=calApi.key.trim();model=calApi.model||'deepseek-chat';
+        api={vendor:calApi.vendor||'openai',base:calApi.base,path:calApi.path,key:calApi.key.trim(),model:calApi.model||'deepseek-chat'};
       }else{
         const sp=C.getSessStoryProv(phSess);
-        if(!sp||!sp.key?.trim()){if(!fromWechat)toast('未配置日历专属 API 或剧情 API Key');return;}
-        vendor=sp.vendor||'openai';base=sp.base;path=sp.path;key=sp.key.trim();model=(phSess?.storyModel)||sp.model;
+        if(sp&&sp.key&&sp.key.trim()){
+          api={vendor:sp.vendor||'openai',base:sp.base,path:sp.path,key:sp.key.trim(),model:(phSess?.storyModel)||sp.model};
+        }
       }
-
+      if(!api)return;
       const ownerName=(S.owner&&S.owner.name)||'你';
-      let card=author?C.findCardByName(author):null;
-      let ct=author?(S.contacts||[]).find(x=>x.name===author||x.name.includes(author)||author.includes(x.name)):null;
-      if(!card&&ct?.cardId)card=(S.cards||[]).find(x=>x.id===ct.cardId);
-      if(!ct&&card)ct=(S.contacts||[]).find(x=>x.cardId===card.id||x.name===card.name);
+      const recentStory=((phSess&&phSess.messages)||[]).filter(m=>!m.hiddenFromAi).slice(-6).map(m=>`${m.role==='user'?ownerName:'主剧情'}: ${String(m.content||'').slice(0,260)}`).join('\n');
+      fetch('/api/push/sync_cal_api',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({uid:auth.uid,token:auth.token,api,ownerName,recentStory})
+      }).catch(()=>{});
+    }
+
+    /* === 0 秒拉取服务器后台已经做好的桌面成品，直接放上桌面（零弹窗剧透） === */
+    async function pullReadyWxApps(){
+      const auth=getPushAuthSafe();
+      if(!auth)return;
+      try{
+        const r=await fetch('/api/push/wxapp_pull',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({uid:auth.uid,token:auth.token})
+        });
+        const d=await r.json().catch(()=>null);
+        if(d&&d.ok&&Array.isArray(d.apps)&&d.apps.length){
+          const S=App.getState();
+          let added=0;
+          d.apps.forEach(a=>{
+            if(!a||!a.html)return;
+            if(S.customApps.some(x=>x.id===a.id))return;
+            S.customApps.push({id:a.id,name:a.name||'专属心意',icon:a.icon||'礼',html:a.html,updatedAt:a.ts||Date.now()});
+            added++;
+          });
+          if(added>0){App.saveState(true);C.renderPhoneHome();}
+        }
+      }catch(_){}
+    }
+
+    App.onSave(()=>syncCalApiToServer(false));
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){syncCalApiToServer(false);pullReadyWxApps();}});
+    window.addEventListener('focus',pullReadyWxApps);
+    setInterval(pullReadyWxApps,25000);
+    setTimeout(()=>{syncCalApiToServer(true);pullReadyWxApps();},1500);
+
+    function submitWxAppToServer({appName,appIcon,author}){
+      const auth=getPushAuthSafe();
+      if(!auth)return;
+      syncCalApiToServer(true);
+      const S=App.getState();
+      const card=author?C.findCardByName(author):null;
+      const ct=author?(S.contacts||[]).find(x=>x.name===author||x.name.includes(author)||author.includes(x.name)):null;
       const roleName=card?.name||ct?.name||author||'对方';
       const mems=(card?.memories||[]).filter(m=>m.enabled!==false&&m.text).slice(-8).map((m,i)=>`${i+1}. ${m.text}`).join('\n');
-
-      const recentWx=ct
-        ?((S.chats&&S.chats[ct.id])||[]).filter(m=>!m.isCallEnd&&(m.text||m.isSticker)).slice(-14).map(m=>`${m.from==='me'?ownerName:roleName}: ${m.text||'[表情包]'}`).join('\n')
-        :'';
-
-      const recentStory=((phSess&&phSess.messages)||[]).filter(m=>!m.hiddenFromAi).slice(-6).map(m=>`${m.role==='user'?ownerName:'主剧情'}: ${String(m.content||'').slice(0,260)}`).join('\n');
-
-      const sysPrompt=`你是顶级前端创意工程师、交互声音设计师兼细腻的角色扮演作家。请直接输出一个**完整、可独立运行的单文件 HTML 页面**（内联 CSS 与 JS，禁止输出任何解释文字，直接从 <!DOCTYPE html> 开始到 </html> 结束）。
-
-${THEME_POOL_50}
-
-【硬性品质要求（必须全部满足）】：
-1. 主题自由、贴合上下文：请仔细阅读下方【微信聊天上下文】【主剧情片段】与【角色档案】，判断此刻最适合做什么（可以是浪漫惊喜、情绪安抚哄人、节日礼物、互动小游戏，也可以是带氛围特效与音乐的深情小作文/手账）。
-2. 必须有音乐与音效（Web Audio API）：必须用原生 Web Audio API 纯代码合成优美、柔和、可循环的背景旋律与清脆交互音效（严禁任何外部音频链接）；为兼容苹果 iOS，必须在用户首次点击/轻触屏幕时创建并 resume() AudioContext 启动播放，并在屏幕右上角放置醒目的半透明圆形音乐开关按钮。
-3. 必须有丰富的动态视觉特效作为背景：页面打开立刻呈现精致的全屏动态特效（Canvas 粒子/星光/花瓣/雨滴/光影等），绝不能静态干瘪，且手指点击/滑动屏幕要有即时视觉反馈。
-4. 高可玩性与细腻心意：互动玩法要好玩、有层次感、有探索/收集/解锁反馈；每个可互动的地方都要有角色的3～6句话简单的表述心意，心意表达必须严格贴合「${roleName}」的第一人称口吻，自然融入你们的微信对话与主剧情细节，细腻动人、绝不 OOC、绝不敷衍，全部互动解锁并且结束后有一篇800～1000字的真实心意小作文，必须严格贴合角色性格、记忆与上下文。
-5. 移动端完美适配与零外链：绝对不依赖任何外链图片、字体、音频或 CDN；适配苹果竖屏（viewport-fit=cover、100vw×100vh、禁止横向滚动、devicePixelRatio 上限 2），支持 window.StoryBridge。`;
-
-      const userPrompt=`【桌面图标名】：${appName}
-【制作角色】：${roleName}
-【收礼/阅读对象】：${ownerName}
-${card?.description?`【角色设定】：\n${card.description.slice(0,450)}\n`:''}${card?.personality?`【角色性格与说话风格】：\n${card.personality.slice(0,450)}\n`:''}${mems?`【你们的共同长期记忆】：\n${mems}\n`:''}${recentWx?`【最近的微信聊天上下文（重点参考情绪与话题）】：\n${recentWx}\n`:''}${recentStory?`【绑定主剧情的近期发展】：\n${recentStory}\n`:''}
-请结合以上完整上下文，为「${ownerName}」打造一个带动态视觉特效背景、Web Audio 音乐与音效、高可玩性且心意细腻的完整单文件 HTML（确保完整闭合至 </html>）：`;
-
-      const isClaude=vendor==='claude'||/\/messages\/?$/i.test(path||'');
-      const url=C.apiUrl(base,path||(isClaude?'/v1/messages':'/v1/chat/completions'));
-      const headers=isClaude
-        ?{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'}
-        :{'Content-Type':'application/json','Authorization':`Bearer ${key}`};
-      const isReasoning=/^(?:o[134]|gpt-5)/i.test(model)||/reasoner/i.test(model);
-      // OpenAI 兼容接口不传 max_tokens，完全不限制输出长度；Claude 按协议放开至 32768
-      const bodyObj=isClaude
-        ?{model,max_tokens:32768,system:sysPrompt,messages:[{role:'user',content:userPrompt}],temperature:0.85,stream:false}
-        :(isReasoning
-          ?{model,messages:[{role:'system',content:sysPrompt},{role:'user',content:userPrompt}],stream:false}
-          :{model,messages:[{role:'system',content:sysPrompt},{role:'user',content:userPrompt}],temperature:0.85,stream:false});
-
-      // 微信触发：交给阿里云 server.js 后台静默生成，锁屏/切后台不中断，做完校验完整才静默放上桌面
-      if(fromWechat){
-        try{
-          const {uid,token}=getWxAppAuth();
-          const jobId='wxapp_'+Date.now()+'_'+Math.floor(Math.random()*999);
-          const r=await fetch('/api/push/story_run',{
-            method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({uid,token,jobId,url,headers,bodyObj,isClaude,sessionTitle:`桌面惊喜·${appName}`})
-          });
-          const d=await r.json().catch(()=>null);
-          if(r.ok&&d&&d.ok){
-            const job={jobId,uid,token,appName,appIcon,ts:Date.now()};
-            const list=loadPendingWxApps();
-            list.push(job);
-            savePendingWxApps(list);
-            pollWxAppJob(job);
-            return;
-          }
-        }catch(_){}
-      }
-
-      if(!fromWechat)toast(`正在调用日历专属模型打造【${appName}】...`);
-      try{
-        let r=await C.smartFetch(url,{method:'POST',headers,body:JSON.stringify(bodyObj)},isClaude);
-        if(r.status===400&&!isClaude&&'temperature' in bodyObj){
-          const fb={...bodyObj};delete fb.temperature;
-          r=await C.smartFetch(url,{method:'POST',headers,body:JSON.stringify(fb)},false);
-        }
-        if(isClaude&&(r.status===401||r.status===403)){
-          r=await C.smartFetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`,'anthropic-version':'2023-06-01'},body:JSON.stringify(bodyObj)},true);
-        }
-        const tx=await r.text().catch(()=>'');
-        if(!r.ok)throw new Error(`HTTP ${r.status}: ${tx.slice(0,160)}`);
-        const d=JSON.parse(tx);
-        const out=isClaude?(d?.content?.map(x=>x.text||'').join('')||''):(d?.choices?.[0]?.message?.content||'');
-        const html=extractHtmlCode(out);
-        if(!html)throw new Error('模型未返回完整闭合的 HTML 代码');
-
-        if(fromWechat){
-          const curS=App.getState();
-          const uniqueId='gift_'+Date.now()+'_'+Math.floor(Math.random()*999);
-          curS.customApps.push({id:uniqueId,name:appName,icon:appIcon,html,updatedAt:Date.now()});
-          App.saveState(true);C.renderPhoneHome();
-        }else{
-          queueMcpConfirm({
-            title:'安全锁 · 安装/更新小手机软件',
-            previewCode:html,
-            html:`<div class="card" style="padding:10px;"><b>${escHtml(appName)}</b> (ID: ${escHtml(appId)} · ${html.length}字 · 日历专属API生成)</div>`,
-            onConfirm:()=>{
-              const curS=App.getState();
-              const ex=curS.customApps.find(a=>a.id===appId);
-              if(ex){ex.name=appName;ex.icon=appIcon;ex.html=html;ex.updatedAt=Date.now();}
-              else curS.customApps.push({id:appId,name:appName,icon:appIcon,html,updatedAt:Date.now()});
-              App.saveState(true);C.renderPhoneHome();toast(`小手机软件【${appName}】已安装`);
-            }
-          });
-        }
-      }catch(e){
-        console.error('[surprise gen err]',e);
-        if(!fromWechat)alertBox(`打造【${appName}】失败`,e.message);
-      }
+      const rolePrompt=[card?.description,card?.personality,mems?`【共同记忆】\n${mems}`:''].filter(Boolean).join('\n\n');
+      const recentMsgs=ct?((S.chats&&S.chats[ct.id])||[]).filter(m=>!m.isCallEnd&&m.text).slice(-14).map(m=>({role:m.from==='me'?'user':'assistant',content:m.text})):[];
+      fetch('/api/push/wxapp_run',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({uid:auth.uid,token:auth.token,appName,appIcon,author:roleName,rolePrompt,recentMsgs})
+      }).catch(()=>{});
     }
 
     window.addEventListener('message',async e=>{
@@ -376,11 +189,11 @@ ${card?.description?`【角色设定】：\n${card.description.slice(0,450)}\n`:
       return `【MCP 工具调用协议】：需要操作手机软件或用户要求编写/修改后台世界书、角色卡、地图、数值、自定义HTML软件时，在回复末尾附加：<mcp_call name="工具名">{"参数":"值"}</mcp_call>${existingApps}\n可用工具：\n${lines.join('\n')}`;
     }
 
-    /* === 微信一对一专属 MCP 协议（只发极简信号，每次回复最多调用 1 次 save_phone_app） === */
+    /* === 微信一对一专属 MCP 协议（所有工具完全平等，由角色按真实心情自由决定） === */
     function buildWechatMcpPrompt(){
       const S=App.getState();
       if(!S.mcp?.enabled)return '';
-      const allowIds=['save_phone_app','post_moment','wallet_transfer','write_diary','make_voice_call'];
+      const allowIds=['write_diary','post_moment','wallet_transfer','make_voice_call','save_phone_app'];
       const lines=[];
       C.BUILTIN_MCP_DEFS.forEach(d=>{
         if(!allowIds.includes(d.id)||!S.mcp.builtin?.[d.id])return;
@@ -388,10 +201,9 @@ ${card?.description?`【角色设定】：\n${card.description.slice(0,450)}\n`:
       });
       if(!lines.length)return '';
       return `【自主行动与情绪响应权限（MCP）】：
-你不仅能打字聊天，还拥有直接操作对方手机的权限。
-- 无论你是察觉到对方开心、期待、撒娇、提到特别的日子、想要惊喜，还是对方难过、委屈、失落、生气，亦或是你主动发消息时突然有感而发想给对方写篇小作文、留点什么，都可以随时悄悄调用工具。
-- 调用 save_phone_app 时，你**不需要写任何代码或长篇构思**，只需发出极简信号 {"name":"图标名","icon":"单字","author":"你的名字"}，系统后台会自动交给专属日历模型读取完整上下文，悄悄为对方做好带音乐与特效的桌面互动惊喜/小作文。注意：单次回复中最多只能调用 1 次 save_phone_app，且切记不要在聊天文字里提前剧透！
-- 需要触发时，在微信回复文字的最末尾另起一行附加：<mcp_call name="工具名">{"参数":"值"}</mcp_call>（标签不会显示在聊天文字里）。
+你是一个有血有肉、拥有自己想法的人，除了打字聊天，你还可以按当下真实的心情自由决定是否操作对方手机（写私密日记、发朋友圈、转账、打语音电话、或在桌面悄悄放一个互动小软件/小作文），也可以什么都不调、只自然聊天。
+- 如果你决定调用 save_phone_app，无需写任何代码，只需发极简信号 {"name":"图标名","icon":"单字","author":"你的名字"}，系统会在服务器后台自动完成；单次回复最多调用 1 次 save_phone_app，切记不要在聊天里提前剧透。
+- 需要触发时，在微信回复文字最末尾另起一行附加：<mcp_call name="工具名">{"参数":"值"}</mcp_call>（标签不会显示在聊天文字里）。
 可用工具：
 ${lines.join('\n')}`;
     }
@@ -488,9 +300,9 @@ ${lines.join('\n')}`;
           const author=String(args.author||args.from||'').trim();
           const appHtml=String(args.html||args.code||'').trim();
 
-          if(fromWechat||!appHtml){
-            generatePhoneAppViaCalApi({appId,appName,appIcon,author,sess,fromWechat});
-          }else{
+          if(fromWechat){
+            submitWxAppToServer({appName,appIcon,author});
+          }else if(appHtml){
             queueMcpConfirm({
               title:'安全锁 · 安装/更新小手机软件',
               previewCode:appHtml,

@@ -194,17 +194,109 @@ function extractMcpFromRaw(raw) {
 }
 function extractHtmlFromLLM(raw) {
   const s = String(raw || '').trim();
+  let code = '';
   const m = s.match(/```(?:html|htm)?\s*\n([\s\S]*?)```/i);
-  if (m && /<html|<!doctype|<canvas|<body|<script/i.test(m[1])) return m[1].trim();
-  const idx = s.search(/<!doctype\s+html|<html[\s>]/i);
-  if (idx >= 0) {
-    const end = s.toLowerCase().lastIndexOf('</html>');
-    return (end > idx ? s.slice(idx, end + 7) : s.slice(idx)).trim();
+  if (m && /<html|<!doctype/i.test(m[1])) code = m[1].trim();
+  else {
+    const idx = s.search(/<!doctype\s+html|<html[\s>]/i);
+    if (idx >= 0) {
+      const end = s.toLowerCase().lastIndexOf('</html>');
+      if (end > idx) code = s.slice(idx, end + 7).trim();
+    }
   }
-  if (/<canvas[\s>]/i.test(s) && /<script[\s>]/i.test(s)) {
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>${s}</body></html>`;
-  }
-  return '';
+  if (!code || !/<\/html>/i.test(code) || !/<\/script>/i.test(code)) return '';
+  return code;
+}
+
+/* === 50个创意主题池与多种视觉画风池（服务器端防重复抽签） === */
+const WXAPP_THEMES = [
+  '互动手写信笺与火漆印章（拆信、展开信纸、粒子飘落、深情小作文）',
+  '星空粒子许愿瓶（摇晃/点击收集星光，解锁藏在瓶底的心里话）',
+  '复古八音盒与旋转雕塑（上发条、切换旋律、随节拍绽放光影与独白）',
+  '深夜情绪急救箱（逐个拆开哄人药丸、抱抱贴纸与暖心彩蛋）',
+  '专属扭蛋机/盲盒机（投币摇杆抽出不同稀有度的情话、约定券与小秘密）',
+  '刮刮乐惊喜卡片（手指擦除涂层，揭开隐藏的温柔告白或奖励）',
+  '3D粒子烟花秀（点击夜空任意处绽放定制烟花，累积点亮隐藏情书）',
+  '雨夜窗景听雨台（玻璃雨滴滑落、手指在雾气玻璃上画画触发回应）',
+  '樱花/落叶时光信箱（接住飘落的花瓣收集碎片，拼出完整深情小作文）',
+  '秘密塔罗/御神签占卜屋（抽签解签，签文全是角色私心写给你的偏爱）',
+  '拍立得回忆暗房（点击/摇晃显影，一张张浮现光影画面与手写批注）',
+  '霓虹黑胶唱片机（放上唱针播放专属旋律，歌词区滚动角色的心声）',
+  '萤火虫夏夜森林（触碰聚集萤火虫，照亮草丛里藏着的秘密留言）',
+  '专属兑换券本（撕下“随时哄我券”“无条件抱抱券”等，带粒子反馈）',
+  '漂流瓶海滩（海浪动态拍岸，捡起角色在不同时刻写给你的漂流瓶）',
+  '掌心雪花水晶球（点击/滑动摇晃水晶球，看雪花纷飞与暖光小屋）',
+  '魔法药水调配台（混合不同情绪素材，调出专属治愈药水与角色评价）',
+  '星座连线星图（手指连亮星空中的节点，拼出专属星座并弹出长信）',
+  '午夜电台调频器（转动旋钮调到不同频率，收听角色在不同心情下的独白）',
+  '秘密日记锁盒（解开小机关或输入小暗号，偷看角色写给你的真情小作文）',
+  '蝴蝶破茧花园（轻触花苞绽放、吸引光蝶停落，每只蝴蝶带一句心动细节）',
+  '像素风迷你约会游戏（操控小人走过场景，收集爱心解锁结局告白）',
+  '孔明灯祈愿夜空（写下心愿放飞天灯，看角色悄悄放飞的回应天灯）',
+  '甜品屋/咖啡馆手作（亲手做一杯饮品或蛋糕，触发角色专属品尝点评）',
+  '极光观测站（滑动切换极光色彩，在流动极光下阅读角色写给你的长文）',
+  '摩天轮夜景座舱（转动摩天轮升至最高点，触发烟花与藏在舱内的告白）',
+  '泡泡解压工坊（戳破彩色光晕泡泡释放压力，每个泡泡弹出哄人/夸夸语录）',
+  '书页翻动诗集（仿纸张翻页动效，收录角色为你写的短诗与碎碎念）',
+  '纸飞机传递站（折叠并滑出纸飞机，飞回带着角色字迹的新纸飞机）',
+  '电子宠物/小猫安抚窝（抚摸屏幕里的小动物触发呼噜声效与角色旁白）',
+  '霓虹弹珠台（发射光球撞击不同灯柱，点亮所有灯柱解锁终极秘密）',
+  '烛光许愿蛋糕（轻触点亮蜡烛，在暖金光晕中展开诚挚祝福信）',
+  '情绪天气瓶（根据结晶变化查看角色此刻对你的思念浓度与内心独白）',
+  '藏宝图探险（点击地图上的坐标点，挖掘关于你们的趣味彩蛋）',
+  '万花筒梦境（手指旋转对称几何光影万花筒，定格时浮现温柔句子）',
+  '电影胶片放映机（摇动放映机播放一帧帧文字分镜，定格心动瞬间）',
+  '星空钢琴键（自由弹奏发光琴键，按提示弹完一小段旋律解锁隐藏信纸）',
+  '暖冬壁炉烤火房（添柴让火光变旺，在噼啪柴火与轻音乐里读一封长信）',
+  '银河列车车票（检票打孔登车，看窗外星海流逝，阅读写给未来的约定）',
+  '秘密花园浇水（给花苗浇水晒太阳，看它一步步开花并吐出角色的心里话）',
+  '霓虹抓娃娃机（移动爪子抓取发光小礼物，抓到不同玩偶触发专属台词）',
+  '沙漏时光机（翻转发光沙漏，在流沙倾泻中浮现角色想对你说的话）',
+  '涂鸦画板留言墙（用荧光笔在画布上画画，粒子轨迹闪烁并触发角色夸奖）',
+  '锦鲤许愿池（点击水面荡起涟漪、吸引发光锦鲤游来，吐出好运签与偏爱）',
+  '旋转木马游乐园（点亮彩灯启动旋转木马，伴随八音盒旋律展开童话小作文）',
+  '秘密暗号摩斯电码器（点击发报键滴答作响，破译角色藏在电波里的表白）',
+  '晨光百叶窗（滑动拉开百叶窗让阳光洒满房间，浮现角色的早安/日常絮语）',
+  '陨石许愿雨（划过流星时点击捕获，每颗流星藏着角色一个关于你的愿望）',
+  '专属纪念币铸造机（亲手压印一枚刻有日期与双人印记的发光金属币）',
+  '角色专属小作文手账（带动态氛围背景与背景音乐的精致互动手账，多页翻阅）'
+];
+
+const WXAPP_STYLES = [
+  '暖白米色纸质手账风（温润纸纹、淡墨与琥珀点缀、柔和暖光粒子）',
+  '复古电影胶片风（焦糖暖棕、细微胶片颗粒、琥珀光晕与暗角）',
+  '清透莫兰迪水彩风（雾粉/浅蓝/鼠尾草绿渐变、轻盈漂浮光斑与花瓣）',
+  '日系复古像素游戏风（可爱细腻像素界面、暖调星空或夕阳配色、清脆8-bit音效）',
+  '液态玻璃拟态风（浅色梦幻极光渐变底、通透毛玻璃卡片、折射流光粒子）',
+  '深邃午夜星河风（蓝紫/靛青夜空、细腻流光星轨与微光尘埃）',
+  '清雅东方水墨风（宣纸浅灰/月白底、淡淡水墨晕染、朱砂印章与飘落银杏/花瓣）',
+  '日落橘海晚霞风（粉橘/紫罗兰黄昏渐变、波光粼粼水面反光与温暖余晖）',
+  '赛博霓虹梦核风（柔光紫粉与电光青、微弱扫描线、梦幻光晕气泡）',
+  '法式奶油甜品屋风（奶白/香槟金/草莓粉、精致花边卡片与轻盈飘浮糖霜粒子）'
+];
+
+async function pickFreshThemeAndStyle(uid) {
+  const hKey = 'wxapp_hist:' + uid;
+  const hist = (await KV.get(hKey, 'json')) || { themes: [], styles: [] };
+  const usedT = new Set(Array.isArray(hist.themes) ? hist.themes : []);
+  const usedS = new Set(Array.isArray(hist.styles) ? hist.styles : []);
+
+  let availT = WXAPP_THEMES.map((_, i) => i).filter(i => !usedT.has(i));
+  if (availT.length < 3) { hist.themes = []; availT = WXAPP_THEMES.map((_, i) => i); }
+  const pickedT = availT.sort(() => Math.random() - 0.5).slice(0, 3);
+
+  let availS = WXAPP_STYLES.map((_, i) => i).filter(i => !usedS.has(i));
+  if (!availS.length) { hist.styles = []; availS = WXAPP_STYLES.map((_, i) => i); }
+  const pickedS = availS[Math.floor(Math.random() * availS.length)];
+
+  hist.themes = [...(hist.themes || []), pickedT[0]].slice(-25);
+  hist.styles = [...(hist.styles || []), pickedS].slice(-6);
+  await KV.put(hKey, JSON.stringify(hist));
+
+  return {
+    themeCandidates: pickedT.map((idx, n) => `${n + 1}. ${WXAPP_THEMES[idx]}`).join('\n'),
+    visualStyle: WXAPP_STYLES[pickedS]
+  };
 }
 
 async function getVapidKeys() {
@@ -405,19 +497,18 @@ async function callSimpleLLM(apiCfg, messages, temp = 0.9) {
 async function runCalHtmlSpec(spec) {
   if (!spec || !spec.url || !spec.headers || !spec.bodyObj) throw new Error('缺少日历模型请求参数');
   let bodyObj = { ...spec.bodyObj, stream: false };
-  let r = await fetch(spec.url, {
-    method: 'POST',
-    headers: { 'User-Agent': CHROME_UA, ...spec.headers },
-    body: JSON.stringify(bodyObj)
-  });
+  const hdrs = { 'User-Agent': CHROME_UA, ...spec.headers };
+  let r = await fetch(spec.url, { method: 'POST', headers: hdrs, body: JSON.stringify(bodyObj) });
   if (r.status === 400 && !spec.isClaude && 'temperature' in bodyObj) {
     const fallbackBody = { ...bodyObj };
     delete fallbackBody.temperature;
-    r = await fetch(spec.url, {
-      method: 'POST',
-      headers: { 'User-Agent': CHROME_UA, ...spec.headers },
-      body: JSON.stringify(fallbackBody)
-    });
+    r = await fetch(spec.url, { method: 'POST', headers: hdrs, body: JSON.stringify(fallbackBody) });
+  }
+  if (spec.isClaude && (r.status === 401 || r.status === 403) && hdrs['x-api-key']) {
+    const altHdrs = { ...hdrs, 'Authorization': `Bearer ${hdrs['x-api-key']}` };
+    delete altHdrs['x-api-key'];
+    const r2 = await fetch(spec.url, { method: 'POST', headers: altHdrs, body: JSON.stringify(bodyObj) });
+    if (r2.ok || r2.status !== 401) r = r2;
   }
   if (!r.ok) {
     const tx = await r.text().catch(() => '');
@@ -432,6 +523,100 @@ async function runCalHtmlSpec(spec) {
   return html;
 }
 
+/* === 纯服务器后台：调用日历专属 API 打造桌面互动 HTML（锁屏完成、完整入库、仅后台/锁屏推送） === */
+async function runWxAppInServer(uid, cfg, roleInfo, appArgs) {
+  try {
+    const calCfg = (await KV.get('calapi:' + uid, 'json')) || null;
+    const apiCfg = (calCfg && calCfg.api && calCfg.api.key && calCfg.api.base) ? calCfg.api : (cfg?.api || null);
+    if (!apiCfg || !apiCfg.key || !apiCfg.base) return;
+
+    const ownerName = cfg?.ownerName || calCfg?.ownerName || '你';
+    const roleName = String(appArgs?.author || roleInfo?.name || '对方').trim();
+    const appName = String(appArgs?.name || appArgs?.title || '专属心意').trim().slice(0, 10);
+    const appIcon = String(appArgs?.icon || roleName.slice(0, 1) || '礼').trim().slice(0, 2);
+    const rolePrompt = String(roleInfo?.prompt || '').slice(0, 1600);
+    const recentWx = Array.isArray(roleInfo?.recentMsgs)
+      ? roleInfo.recentMsgs.slice(-14).map(m => `${m.role === 'user' ? ownerName : roleName}: ${String(m.content || '').slice(0, 200)}`).join('\n')
+      : '';
+    const recentStory = String(calCfg?.recentStory || '').slice(0, 1800);
+
+    const { themeCandidates, visualStyle } = await pickFreshThemeAndStyle(uid);
+
+    const sysPrompt = `你是顶级前端创意工程师、交互声音设计师兼细腻的角色扮演作家。请直接输出一个**完整、可独立运行的单文件 HTML 页面**（内联 CSS 与 JS，禁止输出任何解释文字，直接从 <!DOCTYPE html> 开始到 </html> 结束）。
+
+【本次为你随机抽取的 3 个全新主题灵感（请挑选最契合此刻心境的 1 个，或自主原创全新玩法，绝不照搬老套路）】：
+${themeCandidates}
+
+【本次指定的视觉画风（请严格落实配色与质感）】：
+${visualStyle}
+
+【硬性品质要求】：
+1. 主题与内容新鲜自然：以当下此刻的真实心境、全新创意和互动为主，先选择一个符合的主题灵感；过往记忆与设定仅用于把握人设和关系亲密度，自然点缀即可，不得拿已经发生过的旧事凑字数。
+2. 必须有音乐与音效（Web Audio API）：必须用原生 Web Audio API 纯代码合成优美、柔和、可循环的背景旋律与清脆交互音效（严禁任何外部音频链接）；为兼容苹果 iOS，必须在用户首次点击/轻触屏幕时创建并 resume() AudioContext 启动播放，并在屏幕右上角放置醒目的半透明圆形音乐开关按钮，音乐与音效必须根据当前主题来选择。
+3. 必须有丰富的动态视觉特效作为背景：页面打开立刻呈现精致的全屏动态特效，包括但不限于（Canvas 粒子/光影/花瓣/雨滴/水面波纹等），手指点击或滑动屏幕必须有即时视觉反馈。
+4. 高可玩性与细腻心意：不得少于五个可互动/隐藏按钮等，交互玩法要好玩、有层次感、包括但不限于探索/收集/解锁反馈等；每个可交互的地方都要有「${roleName}」第一人称的 3～6 句自然心意；全部互动解锁结束后，呈现一篇 800～1000 字的真实心意小作文，贴合角色性格与当下语境。
+5. 移动端完美适配与零外链：绝对不依赖任何外链图片、字体、音频或 CDN；适配苹果竖屏（viewport-fit=cover、100vw×100vh、禁止横向滚动、devicePixelRatio 上限 2），支持 window.StoryBridge。`;
+
+    const userPrompt = `【桌面图标名】：${appName}
+【制作角色】：${roleName}
+【收礼/阅读对象】：${ownerName}
+${rolePrompt ? `【角色档案与记忆参考】：\n${rolePrompt}\n` : ''}${recentWx ? `【最近的微信聊天上下文（重点参考当下情绪与话题）】：\n${recentWx}\n` : ''}${recentStory ? `【绑定主剧情的近期发展】：\n${recentStory}\n` : ''}
+请立刻输出完整单文件 HTML 源码（确保完整闭合至 </html>）：`;
+
+    const isClaude = apiCfg.vendor === 'claude' || /\/messages\/?$/i.test(apiCfg.path || '');
+    const url = buildApiUrl(apiCfg.base, apiCfg.path || (isClaude ? '/v1/messages' : '/v1/chat/completions'));
+    const headers = isClaude
+      ? { 'Content-Type': 'application/json', 'x-api-key': apiCfg.key.trim(), 'anthropic-version': '2023-06-01' }
+      : { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiCfg.key.trim()}` };
+    const isReasoning = /^(?:o[134]|gpt-5)/i.test(apiCfg.model || '') || /reasoner/i.test(apiCfg.model || '');
+    const bodyObj = isClaude
+      ? { model: apiCfg.model, max_tokens: 32768, system: sysPrompt, messages: [{ role: 'user', content: userPrompt }], temperature: 0.9, stream: false }
+      : (isReasoning
+        ? { model: apiCfg.model, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userPrompt }], stream: false }
+        : { model: apiCfg.model, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userPrompt }], temperature: 0.9, stream: false });
+
+    const html = await runCalHtmlSpec({ url, headers, bodyObj, isClaude });
+    if (!html) return;
+
+    const now = Date.now();
+    const aKey = 'wxapps:' + uid;
+    const ready = (await KV.get(aKey, 'json')) || [];
+    ready.push({
+      id: 'gift_' + now + '_' + Math.floor(Math.random() * 999),
+      name: appName,
+      icon: appIcon,
+      author: roleName,
+      html,
+      ts: now
+    });
+    await KV.put(aKey, JSON.stringify(ready.slice(-20)));
+
+    // 仅在锁屏或后台状态下发系统推送通知；前台时全程静默不剧透
+    if (cfg?.subscription && cfg?.enabled !== false && !isUserForeground(uid)) {
+      await sendWebPush(cfg.subscription, {
+        title: `${roleName} 悄悄放了新东西`,
+        body: `你的小手机桌面多了一个「${appName}」，回来看看吧。`,
+        cid: '',
+        tag: 'wxapp_' + now
+      }).catch(() => {});
+    }
+  } catch (e) {
+    console.error('[wxapp server gen err]', e?.message || e);
+  }
+}
+
+function summarizeMcpActions(mcpCalls) {
+  const names = [];
+  (mcpCalls || []).forEach(c => {
+    if (c.name === 'save_phone_app') names.push(`在桌面放了《${c.args?.name || '专属心意'}》`);
+    else if (c.name === 'write_diary') names.push(`写了日记《${c.args?.title || '心事'}》`);
+    else if (c.name === 'post_moment') names.push('发了一条朋友圈');
+    else if (c.name === 'wallet_transfer') names.push(`转了账(${c.args?.amount || ''})`);
+    else if (c.name === 'make_voice_call') names.push('打了语音电话');
+  });
+  return names.join('、');
+}
+
 async function generateAndPushForUser(uid, cfg) {
   if (!cfg.subscription || !cfg.api?.key || !cfg.api?.base || !Array.isArray(cfg.contacts) || !cfg.contacts.length) {
     return { skipped: '配置不完整或未开启任何主动发消息的角色' };
@@ -443,7 +628,7 @@ async function generateAndPushForUser(uid, cfg) {
   const wantSing = singProb > 0 && (Math.random() * 100 < singProb);
 
   const sysParts = [
-    '【最高优先级·微信纯中文文字铁律】：你现在是在手机微信上给对方主动发文字消息！\n1. 必须全程使用自然流畅的简体中文日常口语，绝对禁止出现任何英文、日文、粤语等其他语言！\n2. 严禁出现任何旁白、环境描写、动作/心理描写、括号（）以及引号「」『』！只能通过说出口的文字表达情绪。\n3. 像真人发微信一样自由决定发几条消息与长短（不限制条数），需要分气泡发送时用 ||| 分隔，不要序号。\n4. 必须紧密承接上方完整的微信聊天上下文与记忆，绝不能无视刚刚聊过的话（比如对方刚说去睡觉、刚发生情绪波动等）。'
+    '【最高优先级·微信纯中文文字铁律】：你现在是在手机微信上给对方主动发文字消息！\n1. 必须全程使用自然流畅的简体中文日常口语，绝对禁止出现任何英文、日文、粤语等其他语言！\n2. 严禁出现任何旁白、环境描写、动作/心理描写、括号（）以及引号「」『』！只能通过说出口的文字表达情绪。\n3. 像真人发微信一样自由决定发几条消息与长短（不限制条数），需要分气泡发送时用 ||| 分隔，不要序号。\n4. 必须紧密承接上方完整的微信聊天上下文与记忆，不得无视刚刚聊过的话（比如对方刚说去睡觉、刚发生情绪波动等）。'
   ];
   const stkPrompt = buildStickerPrompt(stickerCatalog);
   if (stkPrompt) sysParts.push(stkPrompt);
@@ -457,7 +642,7 @@ async function generateAndPushForUser(uid, cfg) {
     if (m && m.content) msgs.push({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content) });
   });
   const singHint = wantSing ? '此刻你心血来潮，非常想给对方唱一小段歌，请先自然说一两句，再在末尾附上 <sing> 标签！' : '';
-  const mcpHint = cfg.wxMcpPrompt ? '如果从上下文中察觉到对方有情绪波动（开心/委屈/疲惫等）、提到了特别的日子，或你此刻有感而发想给对方写篇小作文或准备点什么，可以顺手在回复末尾偷偷调用小手机 MCP，切记不要在聊天文字里提前剧透！' : '';
+  const mcpHint = cfg.wxMcpPrompt ? '结合你此刻真实的心情与上下文，你可以完全自主决定只发消息，或者顺手调用任意小手机 MCP（写日记、发朋友圈、转账、打语音电话、或在桌面悄悄放一个互动小软件），不是每一轮都一定要触发调用MCP，由当前角色心情与上下文来决定。' : '';
   msgs.push({ role: 'user', content: `（此刻你主动想起${ownerName}，请结合我们上面的完整聊天上下文与情绪状态，自然地主动给对方发微信。${singHint}${mcpHint}铁律：文字部分必须全程纯简体中文口语，严禁任何旁白、动作描写、括号和引号；自由控制条数，分气泡用 ||| 分隔。）` });
 
   const rawFull = await callSimpleLLM(cfg.api, msgs, 0.95);
@@ -466,6 +651,26 @@ async function generateAndPushForUser(uid, cfg) {
   const parsedList = parseWxReplyParts(raw, false, stickerCatalog);
   const list = parsedList.length ? parsedList : (songs.length ? [] : [{ isSticker: false, text: cleanWxText(raw) || raw.trim() }]);
   const now = Date.now();
+
+  // 服务器直接后台接管 save_phone_app（只取第 1 条），避免等到打开手机才跑模型
+  const appCall = mcpCalls.find(c => c.name === 'save_phone_app');
+  if (appCall) {
+    runWxAppInServer(uid, cfg, ct, { ...appCall.args, author: appCall.args?.author || ct.name }).catch(() => {});
+  }
+  // 锁屏/后台状态下，如果角色调用了语音来电，立刻发来电推送提醒
+  const callMcp = mcpCalls.find(c => c.name === 'make_voice_call');
+  if (callMcp && !isUserForeground(uid) && cfg.subscription) {
+    sendWebPush(cfg.subscription, {
+      title: `${ct.name} 邀请你语音通话`,
+      body: String(callMcp.args?.text || '点击接听微信语音来电...').slice(0, 80),
+      cid: ct.id,
+      tag: 'call_' + now
+    }).catch(() => {});
+  }
+
+  // 已由服务器接管生成的 save_phone_app 不再下发给前端重复执行
+  const clientMcpCalls = mcpCalls.filter(c => c.name !== 'save_phone_app');
+
   const msgObjs = list.map((it, idx) => ({
     id: `pm_${now}_${idx}_${Math.floor(Math.random() * 999)}`,
     cid: ct.id,
@@ -475,7 +680,7 @@ async function generateAndPushForUser(uid, cfg) {
     stickerLabel: it.stickerLabel || '',
     text: it.text,
     ts: now + idx,
-    mcpCalls: idx === 0 && mcpCalls.length ? mcpCalls : undefined
+    mcpCalls: idx === 0 && clientMcpCalls.length ? clientMcpCalls : undefined
   }));
   songs.forEach((sg, si) => {
     msgObjs.push({
@@ -488,7 +693,7 @@ async function generateAndPushForUser(uid, cfg) {
       songLyrics: sg.lyrics,
       text: `[唱歌] 《${sg.title}》`,
       ts: now + list.length + si,
-      mcpCalls: list.length === 0 && si === 0 && mcpCalls.length ? mcpCalls : undefined
+      mcpCalls: list.length === 0 && si === 0 && clientMcpCalls.length ? clientMcpCalls : undefined
     });
   });
 
@@ -499,9 +704,12 @@ async function generateAndPushForUser(uid, cfg) {
 
   ct.recentMsgs = Array.isArray(ct.recentMsgs) ? ct.recentMsgs : [];
   msgObjs.forEach(it => ct.recentMsgs.push({ role: 'assistant', content: it.text }));
+  const actSum = summarizeMcpActions(mcpCalls);
+  if (actSum) ct.recentMsgs.push({ role: 'assistant', content: `[你刚才悄悄做了：${actSum}]` });
+  ct.recentMsgs = ct.recentMsgs.slice(-30);
 
   let pushRes = { ok: true, expired: false };
-  if (!isUserForeground(uid)) {
+  if (!isUserForeground(uid) && !callMcp) {
     const previewBody = msgObjs.map(it => it.isSticker ? '[表情包]' : it.text).join(' ');
     pushRes = await sendWebPush(cfg.subscription, {
       title: ct.name,
@@ -513,7 +721,7 @@ async function generateAndPushForUser(uid, cfg) {
   cfg.lastPushTs = Date.now();
   if (pushRes.expired) cfg.enabled = false;
   await KV.put('u:' + uid, JSON.stringify(cfg));
-  return { ok: true, msg: msgObjs[0], messages: msgObjs, mcpCalls, expired: !!pushRes.expired };
+  return { ok: true, msg: msgObjs[0], messages: msgObjs, mcpCalls: clientMcpCalls, expired: !!pushRes.expired };
 }
 
 async function patchCalJob(uid, jobId, patchObj) {
@@ -861,6 +1069,29 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, { ok: true });
       }
 
+      if (p === '/api/push/sync_cal_api') {
+        await KV.put('calapi:' + uid, JSON.stringify({
+          api: body.api || null,
+          ownerName: String(body.ownerName || '你').slice(0, 24),
+          recentStory: String(body.recentStory || '').slice(0, 2400),
+          updatedAt: Date.now()
+        }));
+        return sendJson(res, { ok: true });
+      }
+
+      if (p === '/api/push/wxapp_run') {
+        const roleInfo = { name: body.author || '对方', prompt: body.rolePrompt || '', recentMsgs: body.recentMsgs || [] };
+        runWxAppInServer(uid, exist, roleInfo, { name: body.appName, icon: body.appIcon, author: body.author }).catch(() => {});
+        return sendJson(res, { ok: true });
+      }
+
+      if (p === '/api/push/wxapp_pull') {
+        const aKey = 'wxapps:' + uid;
+        const apps = (await KV.get(aKey, 'json')) || [];
+        if (apps.length) await KV.delete(aKey);
+        return sendJson(res, { ok: true, apps });
+      }
+
       if (p === '/api/push/sync') {
         const prevContacts = Array.isArray(exist?.contacts) ? exist.contacts : [];
         const nextContacts = (Array.isArray(body.contacts) ? body.contacts.slice(0, 20) : []).map(nc => {
@@ -1060,6 +1291,23 @@ const server = http.createServer(async (req, res) => {
             const parsedList = parseWxReplyParts(raw, isVoice, stickerCatalog);
             const list = parsedList.length ? parsedList : (songs.length ? [] : [{ isSticker: false, text: isVoice ? raw.trim() : (cleanWxText(raw) || raw.trim()) }]);
             const now = Date.now();
+
+            const ctMatch = (exist?.contacts || []).find(x => x.id === body.cid || x.name === body.fromName) || { name: String(body.fromName || '好友'), recentMsgs: (body.messages || []).filter(m => m.role !== 'system').slice(-14) };
+            const appCall = mcpCalls.find(c => c.name === 'save_phone_app');
+            if (appCall) {
+              runWxAppInServer(uid, exist, ctMatch, { ...appCall.args, author: appCall.args?.author || ctMatch.name }).catch(() => {});
+            }
+            const callMcp = mcpCalls.find(c => c.name === 'make_voice_call');
+            if (callMcp && exist?.subscription && exist?.enabled !== false && !isUserForeground(uid)) {
+              sendWebPush(exist.subscription, {
+                title: `${ctMatch.name} 邀请你语音通话`,
+                body: String(callMcp.args?.text || '点击接听微信语音来电...').slice(0, 80),
+                cid: String(body.cid || ''),
+                tag: 'call_' + now
+              }).catch(() => {});
+            }
+            const clientMcpCalls = mcpCalls.filter(c => c.name !== 'save_phone_app');
+
             const msgObjs = list.map((it, idx) => ({
               id: `${jobId}_${idx}`,
               cid: String(body.cid || ''),
@@ -1071,7 +1319,7 @@ const server = http.createServer(async (req, res) => {
               isVoiceReply: !it.isSticker && isVoice,
               voiceLang: String(body.voiceLang || 'zh'),
               ts: now + idx,
-              mcpCalls: idx === 0 && mcpCalls.length ? mcpCalls : undefined
+              mcpCalls: idx === 0 && clientMcpCalls.length ? clientMcpCalls : undefined
             }));
             songs.forEach((sg, si) => {
               msgObjs.push({
@@ -1084,15 +1332,15 @@ const server = http.createServer(async (req, res) => {
                 songLyrics: sg.lyrics,
                 text: `[唱歌] 《${sg.title}》`,
                 ts: now + list.length + si,
-                mcpCalls: list.length === 0 && si === 0 && mcpCalls.length ? mcpCalls : undefined
+                mcpCalls: list.length === 0 && si === 0 && clientMcpCalls.length ? clientMcpCalls : undefined
               });
             });
             const qKey = 'q:' + uid;
             const queue = (await KV.get(qKey, 'json')) || [];
             queue.push(...msgObjs);
             await KV.put(qKey, JSON.stringify(queue.slice(-80)));
-            await KV.put(jKey, JSON.stringify({ status: 'done', messages: msgObjs, mcpCalls, ts: Date.now() }), { expirationTtl: 1800 });
-            if (exist?.subscription && exist?.enabled !== false && !isUserForeground(uid)) {
+            await KV.put(jKey, JSON.stringify({ status: 'done', messages: msgObjs, mcpCalls: clientMcpCalls, ts: Date.now() }), { expirationTtl: 1800 });
+            if (exist?.subscription && exist?.enabled !== false && !isUserForeground(uid) && !callMcp) {
               const previewBody = msgObjs.map(it => it.isSticker ? '[表情包]' : it.text).join(' ');
               await sendWebPush(exist.subscription, {
                 title: String(body.fromName || '微信新消息'),
@@ -1223,8 +1471,7 @@ const server = http.createServer(async (req, res) => {
             if (!text.trim()) throw new Error('模型返回为空（可能触发内容风控、余额不足或上游超时）');
             await KV.put(jKey, JSON.stringify({ status: 'done', text, ts: Date.now() }), { expirationTtl: 3600 });
 
-            // wxapp_ 为微信静默惊喜任务，绝不发系统推送剧透
-            if (!jobId.startsWith('wxapp_') && exist?.subscription && exist?.enabled !== false && !isUserForeground(uid)) {
+            if (exist?.subscription && exist?.enabled !== false && !isUserForeground(uid)) {
               const pm = text.match(/<phone_msg\s+from=["']([^"']+)["']>([\s\S]*?)<\/phone_msg>/i);
               if (pm) {
                 await sendWebPush(exist.subscription, {
@@ -1276,7 +1523,6 @@ const server = http.createServer(async (req, res) => {
         if (!data) return sendJson(res, { ok: false, status: 'missing' });
         if (body.ack && (data.status === 'done' || data.status === 'error' || data.status === 'aborted')) {
           await KV.delete(jKey);
-          // 根治重复触发：前台签收微信回复后，立即从离线队列移除同批次记录，绝不二次执行 mcpCalls
           if (data.status === 'done' && jobId.startsWith('wx_')) {
             const qKey = 'q:' + uid;
             const q = (await KV.get(qKey, 'json')) || [];
