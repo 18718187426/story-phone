@@ -83,10 +83,10 @@ window.StoryBridge=(function(){
 【核心创作框架（不限制具体形式，请完全结合角色性格、对方情绪与下方创意构思自由发挥）】：
 1. 拒绝敷衍与静态纯文字：绝不要做成普通的静态文字卡片或单调表单，请构思最贴合当下心境与角色性格的独特主题与创意形态。
 2. 高可玩性与深度互动：必须设计真正有趣、可操作、可探索的互动玩法，鼓励加入多阶段反馈、触控交互、收集/解锁机制或隐藏彩蛋，让对方点开后有“好玩、想反复玩”的惊喜感。
-3. 视听氛围拉满（特效 + 音乐）：
-   - 视觉特效：用纯代码（Canvas / SVG / 细腻 CSS 动效等）打造契合主题与情绪的动态视觉特效，画面精致有氛围感；
-   - 音乐与音效：必须用原生 Web Audio API 纯代码合成契合氛围的背景旋律与交互音效（严禁外部音频链接；为兼容苹果手机，需在用户首次点击屏幕时创建并 resume() AudioContext 启动播放，并在屏幕角落附带极简静音开关）。
-4. 移动端体验与零外链：绝对不依赖任何外链图片、字体、音频或 CDN；完美适配苹果手机竖屏（viewport-fit=cover、禁止横向滚动、触屏友好、devicePixelRatio 上限 2），支持 window.StoryBridge 数据桥梁。`;
+3. 视听氛围拉满（特效 + 音乐，缺一不可）：
+   - 视觉特效：页面加载后立刻渲染全屏动态视觉特效（Canvas 粒子/光影/物理动效等），绝不能白屏或静止不动，且手指点击/滑动屏幕必须有即时炫酷的视觉反馈；
+   - 音乐与音效：必须用原生 Web Audio API 纯代码合成优美可循环的背景旋律与清脆交互音效（严禁外部音频链接）；为兼容苹果 iOS，必须在首次 pointerdown/click 时创建并 resume() AudioContext 启动播放，并在屏幕右上角放置醒目的半透明圆形音乐开关按钮。
+4. 移动端体验与零外链：绝对不依赖任何外链图片、字体、音频或 CDN；完美适配苹果手机竖屏（viewport-fit=cover、100vw×100vh、禁止横向滚动、devicePixelRatio 上限 2），支持 window.StoryBridge 数据桥梁。`;
 
       const userPrompt=`【软件名称】：${appName}
 【赠送/制作角色】：${author||'对方'}
@@ -94,7 +94,7 @@ window.StoryBridge=(function(){
 ${card?.description?`【角色设定】：\n${card.description.slice(0,400)}\n`:''}${card?.personality?`【角色性格与说话风格】：\n${card.personality.slice(0,400)}\n`:''}【角色的创意构思与心意】：
 ${idea}
 
-请立刻输出完整单文件 HTML 源码：`;
+请立刻输出完整单文件 HTML 源码（确保代码完整闭合至 </html>）：`;
 
       toast(`正在调用日历专属模型打造【${appName}】互动惊喜...`);
       try{
@@ -104,13 +104,17 @@ ${idea}
           ?{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'}
           :{'Content-Type':'application/json','Authorization':`Bearer ${key}`};
         const isReasoning=/^(?:o[134]|gpt-5)/i.test(model)||/reasoner/i.test(model);
-        const bodyObj=isClaude
+        let bodyObj=isClaude
           ?{model,max_tokens:8192,system:sysPrompt,messages:[{role:'user',content:userPrompt}],temperature:0.85,stream:false}
           :(isReasoning
             ?{model,messages:[{role:'system',content:sysPrompt},{role:'user',content:userPrompt}],stream:false}
-            :{model,messages:[{role:'system',content:sysPrompt},{role:'user',content:userPrompt}],temperature:0.85,stream:false});
+            :{model,max_tokens:8192,messages:[{role:'system',content:sysPrompt},{role:'user',content:userPrompt}],temperature:0.85,stream:false});
 
         let r=await C.smartFetch(url,{method:'POST',headers,body:JSON.stringify(bodyObj)},isClaude);
+        if(r.status===400&&!isClaude){
+          const fb={model,messages:bodyObj.messages,stream:false};
+          r=await C.smartFetch(url,{method:'POST',headers,body:JSON.stringify(fb)},false);
+        }
         if(isClaude&&(r.status===401||r.status===403)){
           r=await C.smartFetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`,'anthropic-version':'2023-06-01'},body:JSON.stringify(bodyObj)},true);
         }
@@ -123,9 +127,9 @@ ${idea}
 
         if(fromWechat){
           const curS=App.getState();
-          const ex=curS.customApps.find(a=>a.id===appId||a.name===appName);
-          if(ex){ex.name=appName;ex.icon=appIcon;ex.html=html;ex.updatedAt=Date.now();}
-          else curS.customApps.push({id:appId,name:appName,icon:appIcon,html,updatedAt:Date.now()});
+          // 每次微信惊喜都分配全新独立 ID，绝不覆盖之前生成的惊喜
+          const uniqueId='gift_'+Date.now()+'_'+Math.floor(Math.random()*999);
+          curS.customApps.push({id:uniqueId,name:appName,icon:appIcon,html,updatedAt:Date.now()});
           App.saveState(true);C.renderPhoneHome();
           toast(`桌面新惊喜【${appName}】已打造完成！`);
         }else{
@@ -135,7 +139,7 @@ ${idea}
             html:`<div class="card" style="padding:10px;"><b>${escHtml(appName)}</b> (ID: ${escHtml(appId)} · ${html.length}字 · 日历专属API生成)</div>`,
             onConfirm:()=>{
               const curS=App.getState();
-              const ex=curS.customApps.find(a=>a.id===appId||a.name===appName);
+              const ex=curS.customApps.find(a=>a.id===appId);
               if(ex){ex.name=appName;ex.icon=appIcon;ex.html=html;ex.updatedAt=Date.now();}
               else curS.customApps.push({id:appId,name:appName,icon:appIcon,html,updatedAt:Date.now()});
               App.saveState(true);C.renderPhoneHome();toast(`小手机软件【${appName}】已安装`);
@@ -316,33 +320,26 @@ ${lines.join('\n')}`;
           const idea=String(args.idea||args.concept||args.prompt||args.desc||args.text||'').trim();
           const appHtml=String(args.html||args.code||'').trim();
 
-          if(idea||(fromWechat&&!appHtml)){
+          // 来自微信的惊喜一律走日历专属代码模型重新打造，不采用聊天模型简陋手写HTML
+          if(fromWechat||idea){
             generatePhoneAppViaCalApi({
               appId,appName,appIcon,author,
               idea:idea||`为对方打造一份名为「${appName}」的专属互动惊喜软件`,
               sess,fromWechat
             });
           }else if(appHtml){
-            if(fromWechat){
-              const ex=S.customApps.find(a=>a.id===appId||a.name===appName);
-              if(ex){ex.name=appName;ex.icon=appIcon;ex.html=appHtml;ex.updatedAt=Date.now();}
-              else S.customApps.push({id:appId,name:appName,icon:appIcon,html:appHtml,updatedAt:Date.now()});
-              App.saveState(true);C.renderPhoneHome();
-              logs.push(`桌面新图标【${appName}】`);
-            }else{
-              queueMcpConfirm({
-                title:'安全锁 · 安装/更新小手机软件',
-                previewCode:appHtml,
-                html:`<div class="card" style="padding:10px;"><b>${escHtml(appName)}</b> (ID: ${escHtml(appId)} · ${appHtml.length}字)</div>`,
-                onConfirm:()=>{
-                  const curS=App.getState();
-                  const ex=curS.customApps.find(a=>a.id===appId||a.name===appName);
-                  if(ex){ex.name=appName;ex.icon=appIcon;ex.html=appHtml;ex.updatedAt=Date.now();}
-                  else curS.customApps.push({id:appId,name:appName,icon:appIcon,html:appHtml,updatedAt:Date.now()});
-                  App.saveState(true);C.renderPhoneHome();toast(`小手机软件【${appName}】已安装`);
-                }
-              });
-            }
+            queueMcpConfirm({
+              title:'安全锁 · 安装/更新小手机软件',
+              previewCode:appHtml,
+              html:`<div class="card" style="padding:10px;"><b>${escHtml(appName)}</b> (ID: ${escHtml(appId)} · ${appHtml.length}字)</div>`,
+              onConfirm:()=>{
+                const curS=App.getState();
+                const ex=curS.customApps.find(a=>a.id===appId);
+                if(ex){ex.name=appName;ex.icon=appIcon;ex.html=appHtml;ex.updatedAt=Date.now();}
+                else curS.customApps.push({id:appId,name:appName,icon:appIcon,html:appHtml,updatedAt:Date.now()});
+                App.saveState(true);C.renderPhoneHome();toast(`小手机软件【${appName}】已安装`);
+              }
+            });
           }
         }else if(isPh&&S.mcp.builtin?.[name]){
           if(name==='send_wechat_msg'){const ct=C.findOrCreateCt(args.from||args.name||'未知'),tx=C.cleanWxText(args.text||args.msg||'');if(ct&&tx){S.chats[ct.id]=S.chats[ct.id]||[];S.chats[ct.id].push({from:'them',text:tx,ts:Date.now()});ct.last=tx;S.story.unreadPhone++;C.updatePhoneUnread();C.showWxBanner(ct,tx,false);logs.push(`微信(${ct.name.split(' ')[0]})`);}}
