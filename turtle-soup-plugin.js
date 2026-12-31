@@ -4,9 +4,13 @@
     if(!App||!App.core)return;
     const C=App.core;
     const $=C.$;
-    const {escHtml,toast,alertBox,confirmBox}=App.ui;
+    const {ic,escHtml,toast,alertBox,confirmBox}=App.ui;
+
+    const svgBowl=(sz=24)=>`<span class="ic"><svg width="${sz}" height="${sz}" viewBox="0 0 24 24"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M8 19h8"/><path d="M9 7c0-1.2 1-1.5 1-2.8"/><path d="M15 7c0-1.2 1-1.5 1-2.8"/></svg></span>`;
+    const svgThought=(sz=12)=>`<span class="ic"><svg width="${sz}" height="${sz}" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>`;
 
     let busy=false;
+    let showSettings=false;
 
     function getTS(){
       const S=App.getState();
@@ -30,7 +34,7 @@
     async function callTsLLM(sysPrompt,userText,extra){
       const sess=C.getCurSess();
       const {prov,model}=getSelectedProviderAndModel();
-      if(!prov||!prov.key?.trim())throw new Error('请先在「后台全局设置 -> 剧情 API 线路」填写主剧情 API Key');
+      if(!prov||!prov.key?.trim())throw new Error('请先在「海龟汤设置」或「后台全局设置 -> 剧情 API 线路」配置主剧情 API Key');
       const isCl=prov.vendor==='claude'||/\/messages\/?$/i.test(prov.path||'');
       const url=C.apiUrl(prov.base,prov.path||(isCl?'/v1/messages':'/v1/chat/completions'));
       const headers=isCl
@@ -72,7 +76,7 @@
         .ts-msg.user{flex-direction:row-reverse;}
         .ts-msg-box{flex:1;min-width:0;max-width:86%;display:flex;flex-direction:column;gap:4px;}
         .ts-msg.user .ts-msg-box{align-items:flex-end;}
-        .ts-thought{font-size:11.5px;color:var(--sub);background:var(--glass-sub);border-left:2px solid var(--b-gold);padding:5px 8px;border-radius:0 8px 8px 0;line-height:1.5;font-style:italic;}
+        .ts-thought{font-size:11.5px;color:var(--sub);background:var(--glass-sub);border-left:2px solid var(--b-gold);padding:5px 8px;border-radius:0 8px 8px 0;line-height:1.5;font-style:italic;display:flex;align-items:flex-start;gap:5px;}
         .ts-speech{background:var(--bg-card);border:1px solid var(--b-light);border-radius:14px;padding:9px 12px;font-size:13px;line-height:1.58;word-break:break-word;user-select:text;}
         .ts-msg.user .ts-speech{background:rgba(212,175,55,.2);border-color:var(--b-gold);}
         .ts-bub-foot{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-top:6px;padding-top:5px;border-top:1px dashed var(--b-light);font-size:10.5px;color:var(--sub);}
@@ -130,25 +134,6 @@
       }).join('\n\n---\n\n');
     }
 
-    function openStyleModal(){
-      const ts=getTS();
-      App.ui.openFormModal('海龟汤 · 外观与 CSS 美化',[
-        {key:'css',label:'自定义 CSS（作用域建议写 .ts-root）',type:'textarea',value:ts.customCss||'',placeholder:'例如：\n.ts-speech{border-radius:18px;}\n.ts-surface{background:rgba(255,255,255,.75);}'}
-      ],d=>{
-        ts.customCss=String(d.css||'');
-        App.saveState(true);applyCustomStyle();renderApp();toast('已应用海龟汤美化 CSS');
-      },'保存 CSS');
-      const body=$('formBody');
-      if(body){
-        const row=document.createElement('div');
-        row.className='form-row';
-        row.innerHTML=`<label class="form-lbl">海龟汤专属背景图（跟随当前存档）</label><div style="display:flex;gap:8px;"><button type="button" class="bmini" id="tsUpBg" style="flex:1;padding:8px;">上传背景图</button><button type="button" class="bmini danger" id="tsClrBg" style="padding:8px 12px;">清除</button></div>`;
-        body.prepend(row);
-        row.querySelector('#tsUpBg').onclick=()=>C.pickImage(img=>{ts.bgImg=img;App.saveState(true);renderApp();toast('背景图已更新');},1280);
-        row.querySelector('#tsClrBg').onclick=()=>{ts.bgImg='';App.saveState(true);renderApp();toast('已清除背景图');};
-      }
-    }
-
     async function generateAiSoup(){
       if(busy)return;
       busy=true;renderApp();toast('正在调用主剧情 API 生成全新海龟汤...');
@@ -180,17 +165,17 @@
         const S=App.getState(),ownerName=S.owner?.name||'主持人';
         const profiles=buildCharsProfileBlock(g.charNames);
         const histLines=g.log.filter(x=>x.type!=='system').slice(-26).map(x=>{
-          if(x.type==='char')return `${x.name}（内心：${x.thought}）[${x.isQuestion?'提问':'讨论/互动'}]：${x.speech}`;
+          if(x.type==='char')return `${x.name}（内心：${x.thought}）[${x.isQuestion?'正式提问':'讨论/互动'}]：${x.speech}`;
           return `主持人(${ownerName})：【${x.badge||'说明'}】${x.text||''}`;
         }).join('\n');
 
         const isMulti=g.charNames.length>1;
         const rem=g.remainingRounds;
         let modeHint='';
-        if(mode==='urge')modeHint=`【当前触发】：主持人（${ownerName}）正在**催促**大家快点提问！角色们可以回应催促、加快讨论后抛出一个问题，也可以继续纠结/撒娇/回嘴先不提问。`;
-        else if(mode==='add_rounds')modeHint=`【当前触发】：主持人（${ownerName}）大发慈悲给大家**追加了轮次**（当前剩余 ${rem} 轮），请角色们对此做出符合人设的反应（感谢、松一口气或嘴硬）并继续游戏。`;
-        else if(rem<=0)modeHint=`【当前触发】：提问轮次已经用光（剩余 0 轮）！角色们**不能再提问**（is_question 必须为 false），必须根据性格选择：直接认输投降求揭晓汤底，或者向主持人（${ownerName}）撒娇/求饶/讨价还价多给几轮机会！`;
-        else if(rem<=3)modeHint=`【当前触发】：轮次告急（仅剩 ${rem} 轮）！角色们会感到紧张、焦急或开始纠结，可以孤注一掷提问，也可以抱怨太难、求主持人给点提示或求宽限轮次。`;
+        if(mode==='urge')modeHint=`【当前触发】：主持人（${ownerName}）正在催促大家快点提问！角色们可以加快讨论后商定 1 个问题正式发问，也可以继续纠结/撒娇/回嘴先不提问。`;
+        else if(mode==='add_rounds')modeHint=`【当前触发】：主持人（${ownerName}）给大家追加了轮次（当前剩余 ${rem} 轮），请角色们做出符合人设的反应并继续。`;
+        else if(rem<=0)modeHint=`【当前触发】：提问轮次已经用光（剩余 0 轮）！所有人的 is_question 必须为 false，角色们只能讨论、认输投降求揭晓汤底，或者向主持人（${ownerName}）撒娇/求饶多给几轮机会！`;
+        else if(rem<=3)modeHint=`【当前触发】：轮次告急（仅剩 ${rem} 轮）！角色们会感到紧张或焦急，可以商量后慎重提出 1 个问题，也可以抱怨太难、求提示或求宽限轮次。`;
 
         const sysPrompt=(mode==='reveal')
           ?`你现在正在主持一场【海龟汤】猜谜游戏的揭晓环节。
@@ -203,18 +188,18 @@ ${profiles}
 ${histLines||'（刚开局）'}
 
 现在主持人（${ownerName}）已经正式揭晓了完整汤底！
-请让以上每一位参与角色（${g.charNames.join('、')}）严格按照各自的人设、性格、语气和与用户的关系数值，依次发表得知真相后的真实反应（可以是被吓到、恍然大悟、不服气吐槽、吐槽自己刚才钻牛角尖太蠢，或夸主持人出题太阴间/太妙）。
+请让以上每一位参与角色（${g.charNames.join('、')}）严格按照各自的人设、性格、语气和与用户的关系数值，依次发表得知真相后的真实反应（可以互相吐槽、被吓到、恍然大悟、或夸主持人出题太阴间/太妙）。
 严格只输出 JSON 数组，不要多余解释：
-[{"name":"角色全名","thought":"内心真实想法或吐槽（1~2句）","speech":"对主持人或队友说的话（1~3句，口语化自然）","is_question":false}]`
+[{"name":"角色全名","thought":"内心真实想法或吐槽（1~2句）","speech":"对主持人或队友说的话（1~5句，口语化自然）","is_question":false}]`
           :`你现在正在运行一场高度拟真的【海龟汤】游戏。
-【最高铁律 · 反上帝视角与拟真人类思考】：
-1. **绝对禁止作弊与剧透记忆**：哪怕这道汤面是你训练数据里见过的热门经典海龟汤，参与角色也**完全没听说过这道题**！严禁开局就精准命中隐藏核心（如“是不是人肉”“是不是热气球”“是不是矮子”等）！
-2. **像真实人类一样犯错和钻牛角尖**：角色只能根据“汤面字面意思 + 主持人已给出的回答 + 自身性格与认知局限”去猜。必须自然地走弯路、先往常规生活方向猜、被表象迷惑、或者因为性格偏执钻进死胡同。
-3. **贴合人设的推理风格**：按每个角色的设定区分能力——比如理性派偏本格逻辑、脑洞大或迷信的偏变格/灵异方向、天然呆容易问偏、傲娇猜错了会嘴硬。**绝不要求必须在轮次内猜出来，猜不出来完全正常！**
-4. **不是每次都要提问**：
-   - ${isMulti?'多人参与时，大家会先互相讨论、吐槽队友的离谱脑洞、和主持人拌嘴或求提示，商量出方向后由 1 人（或各自）正式向主持人提问；也可以这一轮全员都在讨论/互动/求饶而不提问！':'单人参与时，角色也会先自言自语思考、和主持人互动聊天、抱怨太难或撒娇要提示，不一定每次开口都是提问！'}
-   - 只有当角色**真正向主持人提出了一个需要回答“是/不是/无关”的问题**时，才把 "is_question" 设为 true（每提问 1 次消耗 1 轮）；如果只是讨论、思考、吐槽、互动、求饶或投降，必须把 "is_question" 设为 false（不消耗轮次）。
-   - ${rem<=0?'当前剩余轮次为 0，所有人的 "is_question" 必须为 false！':`当前剩余轮次仅 ${rem} 轮，本轮所有角色加起来的提问次数（is_question=true 的数量）绝不能超过 ${rem} 次！`}
+【最高铁律 · 反上帝视角与单问题讨论机制】：
+1. **绝对禁止作弊与剧透记忆**：哪怕这道汤面是你训练数据里见过的热门经典海龟汤，参与角色也完全没听说过！严禁开局就精准命中隐藏核心！
+2. **像真实人类一样犯错和钻牛角尖**：角色只能根据“汤面字面意思 + 主持人已给出的回答 + 自身性格与认知局限”去猜。必须自然地走弯路、先往常规生活方向猜、被表象迷惑、或按人设区分推理风格（本格/变格/脑洞/胆小/嘴硬）。绝不要求必须在轮次内猜出来！
+3. **【核心规则：每次最多只提 1 个问题！】**：
+   - 主持人一次只能回答 **1 个问题**！
+   - ${isMulti?'多人一起玩时，请输出 6~30 条你一句我一句的真实讨论（同一角色可以接茬说多次）：大家互相提出猜想、反驳或吐槽队友、和主持人互动拌嘴；如果商量出了这轮最想问的 1 个问题，就在最后由负责提问的那 1 位角色正式向主持人发问（仅这一条把 "is_question" 设为 true，前面所有讨论的 "is_question" 必须都是 false）！如果这轮没商量出问题或都在互动求饶，则全部为 false（0 个提问）。':'单人玩时，角色可以先自言自语思考、和主持人聊天互动或撒娇要提示（is_question: false），想好后再正式向主持人提出 1 个问题（is_question: true）；也可以这一轮光思考/互动不提问。'}
+   - **整段 JSON 数组里，"is_question": true 的条目绝对不能超过 1 条（只能是 0 条或 1 条）！**
+   - ${rem<=0?'当前剩余轮次为 0，所有条目的 "is_question" 必须全部为 false！':`当前剩余 ${rem} 轮，只有正式提问的那 1 条会消耗 1 轮。`}
 
 【参与角色设定、记忆与数值】：
 ${profiles}
@@ -222,19 +207,24 @@ ${profiles}
 【当前汤面】：${g.surface}
 【当前剩余提问轮次】：${rem} / ${ts.maxRounds||15} 轮
 ${modeHint}
-${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家先看到汤面，按各自性格做出第一反应、讨论或试探性提问】'}
+${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家看到汤面后先按各自性格讨论一番，商量出第一个问题（或先纯讨论）】'}
 
-请严格只输出 JSON 数组（1~${g.charNames.length} 条，按自然对话顺序），不要任何多余解释：
+请严格只输出 JSON 数组，不要任何多余解释：
 [{"name":"角色全名","thought":"只有用户能偷看的内心思考/纠结/吐槽（1~2句）","speech":"正式说出口的话（1~3句，口语化自然）","is_question":true或false}]`;
 
-        const userTrigger=mode==='reveal'?'揭晓汤底，请各位角色发表反应。':(mode==='urge'?'主持人催促大家快点提问。':(mode==='add_rounds'?'主持人追加了轮次，请角色们继续。':'请角色们按真实人类思维继续讨论、互动或提问。'));
+        const userTrigger=mode==='reveal'?'揭晓汤底，请各位角色发表反应。':(mode==='urge'?'主持人催促大家快点提问。':(mode==='add_rounds'?'主持人追加了轮次，请角色们继续。':'请角色们你一句我一句真实讨论，最多只正式提出 1 个问题（或暂不提问）。'));
         const raw=await callTsLLM(sysPrompt,userTrigger,g.surface+'\n'+histLines);
         const arr=C.extractJson(raw);
         if(!Array.isArray(arr)||!arr.length)throw new Error('角色发言解析失败');
+
+        let askedOne=false;
         arr.forEach(it=>{
           if(!it||(!it.speech&&!it.thought))return;
-          const isQ=(mode!=='reveal')&&!!it.is_question&&g.remainingRounds>0;
-          if(isQ)g.remainingRounds=Math.max(0,g.remainingRounds-1);
+          let isQ=(mode!=='reveal')&&!!it.is_question&&g.remainingRounds>0&&!askedOne;
+          if(isQ){
+            askedOne=true;
+            g.remainingRounds=Math.max(0,g.remainingRounds-1);
+          }
           g.log.push({
             type:'char',
             name:String(it.name||g.charNames[0]).trim(),
@@ -280,43 +270,86 @@ ${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家�
       askCharactersTurn('reveal');
     }
 
+    function renderSettingsView(body,right){
+      const ts=getTS(),g=ts.game,S=App.getState();
+      const {prov:curProv,model:curModel}=getSelectedProviderAndModel();
+      const curMs=C.getProvActiveModels(curProv);
+      $('wTitle').textContent='海龟汤设置';
+      right.innerHTML=`<button class="bmini" id="tsSetDone" style="padding:4px 10px;">完成</button>`;
+      right.querySelector('#tsSetDone').onclick=()=>{showSettings=false;renderApp();};
+
+      body.innerHTML=`
+        <div class="ts-root">
+          <div class="ts-scroll">
+            <div class="ts-card" style="border-color:rgba(64,169,255,.45);">
+              <div class="ctitle"><b style="color:var(--blue);">主剧情 API 线路与模型</b></div>
+              <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:6px;">
+                <select class="sel" id="tsProvSel" style="padding:7px;font-size:12px;">
+                  ${S.storyProviders.map(p=>`<option value="${p.id}" ${p.id===curProv?.id?'selected':''}>${escHtml(p.name)}</option>`).join('')}
+                </select>
+                <select class="sel" id="tsModSel" style="padding:7px;font-size:12px;">
+                  ${curMs.map(m=>`<option value="${escHtml(m)}" ${m===curModel?'selected':''}>${escHtml(m)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            ${g?`
+              <div class="ts-card" style="border-color:var(--b-gold);">
+                <div class="ctitle"><b style="color:var(--gold);">本局汤底（随时查看 / 修改）</b></div>
+                <textarea class="txt" id="tsEditBot" style="min-height:92px;font-size:12.5px;">${escHtml(g.bottom||'')}</textarea>
+              </div>
+            `:''}
+
+            <div class="ts-card">
+              <div class="ctitle"><b style="color:var(--gold);">外观与 CSS 美化（跟随当前存档）</b></div>
+              <div style="display:flex;gap:8px;margin-bottom:10px;">
+                <button type="button" class="bmini" id="tsUpBg" style="flex:1;padding:8px;">上传专属背景图</button>
+                <button type="button" class="bmini danger" id="tsClrBg" style="padding:8px 12px;">清除背景</button>
+              </div>
+              <div style="font-size:11px;color:var(--sub);margin-bottom:4px;">自定义 CSS 代码（作用域建议写 .ts-root）</div>
+              <textarea class="txt" id="tsCssInp" style="min-height:96px;font-family:monospace;font-size:11.5px;" placeholder="例如：\n.ts-speech{border-radius:18px;}\n.ts-surface{background:rgba(255,255,255,.75);}">${escHtml(ts.customCss||'')}</textarea>
+            </div>
+
+            ${g?`<button class="bmini danger" id="tsResetInSet" style="width:100%;padding:10px;">结束本局并返回出题界面</button>`:''}
+          </div>
+        </div>`;
+
+      body.querySelector('#tsProvSel').onchange=e=>{
+        ts.providerId=e.target.value;
+        const p=S.storyProviders.find(x=>x.id===ts.providerId)||S.storyProviders[0];
+        const ms=C.getProvActiveModels(p);
+        ts.model=ms.includes(p.model)?p.model:ms[0];
+        App.saveState(true);renderApp();
+      };
+      body.querySelector('#tsModSel').onchange=e=>{ts.model=e.target.value;App.saveState(true);};
+      const botTa=body.querySelector('#tsEditBot');
+      if(botTa)botTa.oninput=e=>{g.bottom=e.target.value;App.saveState();};
+      body.querySelector('#tsUpBg').onclick=()=>C.pickImage(img=>{ts.bgImg=img;App.saveState(true);toast('背景图已更新');},1280);
+      body.querySelector('#tsClrBg').onclick=()=>{ts.bgImg='';App.saveState(true);toast('已清除背景图');};
+      body.querySelector('#tsCssInp').oninput=e=>{ts.customCss=e.target.value;applyCustomStyle();App.saveState();};
+      const rstBtn=body.querySelector('#tsResetInSet');
+      if(rstBtn)rstBtn.onclick=()=>confirmBox('结束本局','确定结束当前海龟汤并返回出题界面？',()=>{ts.game=null;showSettings=false;App.saveState(true);renderApp();});
+    }
+
     function renderApp(){
       ensureBaseStyle();applyCustomStyle();
       const body=$('wBody'),right=$('wRight');if(!body)return;
-      const ts=getTS(),g=ts.game,S=App.getState();
+      if(showSettings){renderSettingsView(body,right);return;}
 
-      right.innerHTML=`
-        ${g?`<button class="bmini" id="tsPeekBtn" style="padding:3px 7px;font-size:11px;">汤底</button>`:''}
-        <button class="bmini" id="tsCssBtn" style="padding:3px 7px;font-size:11px;">美化</button>
-        ${g?`<button class="bmini danger" id="tsResetBtn" style="padding:3px 7px;font-size:11px;">重开</button>`:''}
-      `;
-      if(right.querySelector('#tsPeekBtn'))right.querySelector('#tsPeekBtn').onclick=()=>alertBox(`汤底 · ${g.title||'海龟汤'}`,escHtml(g.bottom));
-      right.querySelector('#tsCssBtn').onclick=openStyleModal;
-      if(right.querySelector('#tsResetBtn'))right.querySelector('#tsResetBtn').onclick=()=>confirmBox('结束本局','确定结束当前海龟汤并返回出题界面？',()=>{ts.game=null;App.saveState(true);renderApp();});
+      const ts=getTS(),g=ts.game,S=App.getState();
+      $('wTitle').textContent='海龟汤';
+      right.innerHTML=`<button class="bmini" id="tsOpenSetBtn" style="padding:4px 8px;" title="海龟汤设置">${ic('settings',15)}</button>`;
+      right.querySelector('#tsOpenSetBtn').onclick=()=>{showSettings=true;renderApp();};
 
       const bgStyle=ts.bgImg?`background-image:url(${ts.bgImg});`:'';
       if(!g){
         const cands=getAllCandidateChars();
         if(!Array.isArray(ts.lastChars))ts.lastChars=cands.slice(0,2).map(x=>x.name);
         const selSet=new Set(ts.lastChars);
-        const {prov:curProv,model:curModel}=getSelectedProviderAndModel();
-        const curMs=C.getProvActiveModels(curProv);
 
         body.innerHTML=`
           <div class="ts-root ${ts.bgImg?'has-bg':''}" style="${bgStyle}">
             <div class="ts-scroll">
-              <div class="ts-card" style="border-color:rgba(64,169,255,.45);">
-                <div class="ctitle"><b style="color:var(--blue);">主剧情 API 线路与模型</b></div>
-                <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:6px;">
-                  <select class="sel" id="tsProvSel" style="padding:6px;font-size:12px;">
-                    ${S.storyProviders.map(p=>`<option value="${p.id}" ${p.id===curProv?.id?'selected':''}>${escHtml(p.name)}</option>`).join('')}
-                  </select>
-                  <select class="sel" id="tsModSel" style="padding:6px;font-size:12px;">
-                    ${curMs.map(m=>`<option value="${escHtml(m)}" ${m===curModel?'selected':''}>${escHtml(m)}</option>`).join('')}
-                  </select>
-                </div>
-              </div>
-
               <div class="ts-card" style="border-color:var(--b-gold);">
                 <div class="ctitle"><b style="color:var(--gold);">1. 选择参与猜题的角色（可多选）</b><span style="font-size:11px;color:var(--sub);">已选 <b id="tsSelCnt">${selSet.size}</b> 人</span></div>
                 ${cands.length?`<div class="ts-char-grid">${cands.map(c=>{
@@ -328,27 +361,19 @@ ${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家�
               <div class="ts-card">
                 <div class="ctitle"><b style="color:var(--gold);">2. 出题（你当主持人）</b><button class="bmini" id="tsAiGenBtn" ${busy?'disabled':''}>${busy?'出题中...':'AI 随机出一题'}</button></div>
                 <div style="font-size:11px;color:var(--sub);margin-bottom:4px;">汤面（会发给角色看）</div>
-                <textarea class="txt" id="tsSurfInp" style="min-height:74px;margin-bottom:8px;" placeholder="写下离奇的谜面，或点右上角让 AI 原创一题...">${escHtml(ts.draftSurf||'')}</textarea>
+                <textarea class="txt" id="tsSurfInp" style="min-height:76px;margin-bottom:8px;" placeholder="写下离奇的谜面，或点右上角让 AI 原创一题...">${escHtml(ts.draftSurf||'')}</textarea>
                 <div style="font-size:11px;color:var(--sub);margin-bottom:4px;">汤底（仅你可见，角色猜题时绝不剧透）</div>
-                <textarea class="txt" id="tsBotInp" style="min-height:74px;margin-bottom:8px;" placeholder="写下完整真相，方便你判断“是/不是”以及最后揭晓...">${escHtml(ts.draftBot||'')}</textarea>
+                <textarea class="txt" id="tsBotInp" style="min-height:76px;margin-bottom:8px;" placeholder="写下完整真相，方便你判断“是/不是”以及最后揭晓...">${escHtml(ts.draftBot||'')}</textarea>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                   <div><div style="font-size:10.5px;color:var(--sub);margin-bottom:3px;">初始提问轮数</div><input type="number" class="inp" id="tsMaxR" value="${ts.maxRounds||15}" min="3" max="50" style="padding:6px 8px;"></div>
                   <div><div style="font-size:10.5px;color:var(--sub);margin-bottom:3px;">赌注金额（0为无赌注）</div><input type="number" class="inp" id="tsBet" value="${ts.betAmount||0}" min="0" step="50" style="padding:6px 8px;"></div>
                 </div>
               </div>
 
-              <button class="btn" id="tsStartBtn" style="padding:12px;" ${busy?'disabled':''}>开始海龟汤！</button>
+              <button class="btn" id="tsStartBtn" style="padding:12px;" ${busy?'disabled':''}>开始海龟汤</button>
             </div>
           </div>`;
 
-        body.querySelector('#tsProvSel').onchange=e=>{
-          ts.providerId=e.target.value;
-          const p=S.storyProviders.find(x=>x.id===ts.providerId)||S.storyProviders[0];
-          const ms=C.getProvActiveModels(p);
-          ts.model=ms.includes(p.model)?p.model:ms[0];
-          App.saveState(true);renderApp();
-        };
-        body.querySelector('#tsModSel').onchange=e=>{ts.model=e.target.value;App.saveState(true);};
         body.querySelectorAll('.ts-char-chip').forEach(el=>el.onclick=()=>{
           const nm=el.dataset.nm;
           if(selSet.has(nm))selSet.delete(nm);else selSet.add(nm);
@@ -396,7 +421,7 @@ ${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家�
         const av=C.getNameAv(item.name);
         const remVal=item.remAfter!==undefined?item.remAfter:g.remainingRounds;
         const footHtml=`<div class="ts-bub-foot"><span class="ts-rem-pill ${remVal<=3?'low':''}">剩余 ${remVal} 轮</span>${item.isQuestion?'<span class="ts-tag-q">提问 -1</span>':'<span class="ts-tag-chat">讨论 / 互动</span>'}</div>`;
-        return `<div class="ts-msg"><div class="ts-char-av" style="width:34px;height:34px;font-size:13px;${C.avStyle(av.img)}">${av.img?'':escHtml(av.txt)}</div><div class="ts-msg-box"><div style="font-size:11px;color:var(--gold);font-weight:700;">${escHtml(item.name)}</div>${item.thought?`<div class="ts-thought">💭 ${escHtml(item.thought)}</div>`:''}<div class="ts-speech"><div>${escHtml(item.speech)}</div>${footHtml}</div></div></div>`;
+        return `<div class="ts-msg"><div class="ts-char-av" style="width:34px;height:34px;font-size:13px;${C.avStyle(av.img)}">${av.img?'':escHtml(av.txt)}</div><div class="ts-msg-box"><div style="font-size:11px;color:var(--gold);font-weight:700;">${escHtml(item.name)}</div>${item.thought?`<div class="ts-thought">${svgThought(12)}<span>${escHtml(item.thought)}</span></div>`:''}<div class="ts-speech"><div>${escHtml(item.speech)}</div>${footHtml}</div></div></div>`;
       }).join('');
 
       body.innerHTML=`
@@ -404,7 +429,7 @@ ${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家�
           <div class="ts-scroll" id="tsScroll">
             <div class="ts-surface">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                <b style="color:var(--gold);font-size:12.5px;">🥣 汤面 · 剩余 ${g.remainingRounds} 轮</b>
+                <b style="color:var(--gold);font-size:12.5px;display:inline-flex;align-items:center;gap:5px;">${svgBowl(14)} 汤面 · 剩余 ${g.remainingRounds} 轮</b>
                 <span style="font-size:11px;color:var(--sub);">${g.status==='ended'?'已揭晓':(g.remainingRounds<=0?'轮次已尽':'进行中')}</span>
               </div>
               <div>${escHtml(g.surface)}</div>
@@ -495,6 +520,7 @@ ${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家�
     }
 
     function openTurtleSoupApp(){
+      showSettings=false;
       window.StoryWechat?.cleanup();
       $('device').classList.add('app-open');$('device').classList.remove('glass-full');
       $('win').classList.remove('hide-outer-head','is-glass');
@@ -508,7 +534,7 @@ ${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家�
       const g1=$('g1');if(!g1||g1.querySelector('#tsHomeIcon'))return;
       const el=document.createElement('div');
       el.className='app';el.id='tsHomeIcon';
-      el.innerHTML=`<div class="aicon" style="border-color:rgba(212,175,55,.65);"><span style="font-size:22px;">🥣</span></div><span class="atitle">海龟汤</span>`;
+      el.innerHTML=`<div class="aicon">${svgBowl(24)}</div><span class="atitle">海龟汤</span>`;
       el.onclick=e=>{e.stopPropagation();openTurtleSoupApp();};
       g1.appendChild(el);
     }
