@@ -50,53 +50,122 @@ window.StoryBridge=(function(){
 
     function extractHtmlCode(raw){
       const s=String(raw||'').trim();
+      let code='';
       const m=s.match(/```(?:html|htm)?\s*\n([\s\S]*?)```/i);
-      if(m&&/<html|<!doctype|<canvas|<body|<script/i.test(m[1]))return m[1].trim();
-      const idx=s.search(/<!doctype\s+html|<html[\s>]/i);
-      if(idx>=0){
-        const end=s.toLowerCase().lastIndexOf('</html>');
-        return (end>idx?s.slice(idx,end+7):s.slice(idx)).trim();
+      if(m&&/<html|<!doctype/i.test(m[1]))code=m[1].trim();
+      else{
+        const idx=s.search(/<!doctype\s+html|<html[\s>]/i);
+        if(idx>=0){
+          const end=s.toLowerCase().lastIndexOf('</html>');
+          if(end>idx)code=s.slice(idx,end+7).trim();
+        }
       }
-      if(/<canvas[\s>]/i.test(s)&&/<script[\s>]/i.test(s)){
-        return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>${s}</body></html>`;
-      }
-      return '';
+      if(!code||!/<\/html>/i.test(code)||!/<\/script>/i.test(code))return '';
+      return code;
     }
 
-    /* === 使用日历专属 API（最强代码模型）生成高可玩性互动 HTML 惊喜 === */
-    async function generatePhoneAppViaCalApi({appId,appName,appIcon,author,idea,sess,fromWechat}){
+    /* === 50个创意主题灵感池（不限制形式，供模型结合上下文自由挑选或原创） === */
+    const THEME_POOL_50=`【50个创意互动主题灵感池（请根据下方微信上下文、主剧情与角色性格，自由挑选最契合的 1 个，或自主原创全新主题）】：
+1. 互动手写信笺与火漆印章（拆信、展开信纸、粒子飘落、深情小作文）
+2. 星空粒子许愿瓶（摇晃/点击收集星光，解锁藏在瓶底的心里话）
+3. 复古八音盒与旋转雕塑（上发条、切换旋律、随节拍绽放光影与独白）
+4. 深夜情绪急救箱（安慰难过/委屈的你，逐个拆开哄人药丸与抱抱彩蛋）
+5. 专属扭蛋机/盲盒机（投币摇杆抽出不同稀有度的情话、约定券与小秘密）
+6. 刮刮乐惊喜卡片（手指擦除星尘涂层，揭开隐藏的温柔告白或奖励）
+7. 3D粒子烟花秀（点击夜空任意处绽放定制烟花，累积点亮隐藏情书）
+8. 雨夜窗景听雨台（玻璃雨滴滑落、手指在雾气玻璃上画画触发角色回应）
+9. 樱花/落叶时光信箱（接住飘落的花瓣收集碎片，拼出完整深情小作文）
+10. 秘密塔罗/御神签占卜屋（抽签解签，签文全是角色私心写给你的偏爱）
+11. 拍立得回忆暗房（摇晃手机/点击显影，一张张浮现你们的共同回忆与批注）
+12. 霓虹黑胶唱片机（放上唱针播放专属旋律，歌词区滚动角色的心声小作文）
+13. 萤火虫夏夜森林（触碰聚集萤火虫，照亮草丛里藏着的秘密留言）
+14. 专属兑换券本（撕下“随时哄我券”“无条件抱抱券”等，带粒子反馈）
+15. 漂流瓶海滩（海浪动态拍岸，捡起角色在不同深夜写给你的漂流瓶）
+16. 掌心雪花水晶球（点击/滑动摇晃水晶球，看雪花纷飞与暖光小屋里的信）
+17. 魔法药水调配台（混合不同情绪素材，调出专属治愈药水与角色评价）
+18. 星座连线星图（手指连亮星空中的节点，拼出专属星座并弹出深情长信）
+19. 午夜电台调频器（转动旋钮调到不同频率，收听角色在不同心情下的独白）
+20. 秘密日记锁盒（输入小暗号或解开小机关，偷看角色写给你的真情小作文）
+21. 蝴蝶破茧花园（轻触花苞绽放、吸引光蝶停落，每只蝴蝶带一句心动细节）
+22. 像素风迷你约会游戏（操控小人走过熟悉场景，收集爱心解锁结局告白）
+23. 孔明灯祈愿夜空（写下心愿放飞天灯，看角色悄悄放飞的回应天灯）
+24. 甜品屋/咖啡馆手作（亲手做一杯饮品或蛋糕，触发角色专属品尝点评与情话）
+25. 极光观测站（滑动切换极光色彩，在流动极光下阅读角色写给你的深夜长文）
+26. 摩天轮夜景座舱（转动摩天轮升至最高点，触发烟花与藏在舱内的告白）
+27. 泡泡解压工坊（戳破彩色光晕泡泡释放压力，每个泡泡弹出哄人/夸夸语录）
+28. 书页翻动诗集（仿纸张翻页动效，收录角色为你写的几首短诗与碎碎念）
+29. 纸飞机传递站（折叠并滑出纸飞机，飞回带着角色字迹的新纸飞机）
+30. 电子宠物/小猫安抚窝（抚摸屏幕里的小动物触发呼噜声效与角色的吃醋/温柔旁白）
+31. 霓虹弹珠台（发射光球撞击不同灯柱，点亮所有灯柱解锁终极秘密）
+32. 烛光许愿蛋糕（吹灭/轻触点亮蜡烛，在暖金光晕中展开诚挚祝福信）
+33. 情绪天气瓶（根据结晶变化查看角色此刻对你的思念浓度与内心独白）
+34. 藏宝图探险（点击地图上的坐标点，挖掘关于你们相处的珍贵细节与彩蛋）
+35. 万花筒梦境（手指旋转对称几何光影万花筒，定格时浮现温柔句子）
+36. 电影胶片放映机（摇动放映机播放一帧帧文字分镜，重温心动瞬间）
+37. 星空钢琴键（自由弹奏发光琴键，按提示弹完一小段旋律解锁隐藏信纸）
+38. 暖冬壁炉烤火房（添柴让火光变旺，在噼啪柴火与轻音乐里读一封暖心长信）
+39. 银河列车车票（检票打孔登车，看窗外星海流逝，阅读写给未来的约定）
+40. 秘密花园浇水（给花苗浇水晒太阳，看它一步步开花并吐出角色的心里话）
+41. 霓虹抓娃娃机（移动爪子抓取发光小礼物，抓到不同玩偶触发专属台词）
+42. 沙漏时光机（翻转发光沙漏，在流沙倾泻中浮现角色想对你说的所有话）
+43. 涂鸦画板留言墙（用荧光笔在暗夜画布上画画，粒子轨迹闪烁并触发角色夸奖）
+44. 锦鲤许愿池（点击水面荡起涟漪、吸引发光锦鲤游来，吐出好运签与偏爱）
+45. 旋转木马游乐园（点亮彩灯启动旋转木马，伴随八音盒旋律展开童话般的小作文）
+46. 秘密暗号摩斯电码器（点击发报键滴答作响，破译角色藏在电波里的表白）
+47. 晨光百叶窗（滑动拉开百叶窗让阳光洒满房间，浮现角色的早安/日常絮语）
+48. 陨石许愿雨（划过流星时点击捕获，每颗流星藏着角色一个关于你的愿望）
+49. 专属纪念币铸造机（亲手压印一枚刻有日期与双人印记的发光金属币）
+50. 角色专属小作文手账（带动态氛围背景与背景音乐的精致互动手账，多页翻阅细腻心意）`;
+
+    /* === 由日历专属 API（最强代码模型）自己读完整上下文并静默打造桌面互动内容 === */
+    async function generatePhoneAppViaCalApi({appId,appName,appIcon,author,sess,fromWechat}){
       const S=App.getState();
+      const phSess=sess||C.getPhoneSess();
       const calApi=S.pluginData?.calendar?.calApi;
       let vendor='openai',base='',path='',key='',model='';
       if(calApi&&!calApi.useStoryApi&&calApi.key&&calApi.key.trim()){
         vendor=calApi.vendor||'openai';base=calApi.base;path=calApi.path;key=calApi.key.trim();model=calApi.model||'deepseek-chat';
       }else{
-        const sp=C.getSessStoryProv(sess||C.getPhoneSess());
-        if(!sp||!sp.key?.trim()){toast('未配置日历专属 API 或剧情 API Key，无法生成桌面惊喜');return;}
-        vendor=sp.vendor||'openai';base=sp.base;path=sp.path;key=sp.key.trim();model=(sess?.storyModel)||sp.model;
+        const sp=C.getSessStoryProv(phSess);
+        if(!sp||!sp.key?.trim()){if(!fromWechat)toast('未配置日历专属 API 或剧情 API Key');return;}
+        vendor=sp.vendor||'openai';base=sp.base;path=sp.path;key=sp.key.trim();model=(phSess?.storyModel)||sp.model;
       }
 
       const ownerName=(S.owner&&S.owner.name)||'你';
-      const card=author?C.findCardByName(author):null;
-      const sysPrompt=`你是顶级前端创意工程师、交互声音设计师兼角色扮演作家。请直接输出一个**完整、可独立运行的单文件 HTML 页面**（内联 CSS 与 JS，禁止输出任何解释文字，直接从 <!DOCTYPE html> 开始到 </html> 结束）。
+      // 1. 读取角色卡（含设定、性格、长期记忆）
+      let card=author?C.findCardByName(author):null;
+      let ct=author?(S.contacts||[]).find(x=>x.name===author||x.name.includes(author)||author.includes(x.name)):null;
+      if(!card&&ct?.cardId)card=(S.cards||[]).find(x=>x.id===ct.cardId);
+      if(!ct&&card)ct=(S.contacts||[]).find(x=>x.cardId===card.id||x.name===card.name);
+      const roleName=card?.name||ct?.name||author||'对方';
+      const mems=(card?.memories||[]).filter(m=>m.enabled!==false&&m.text).slice(-8).map((m,i)=>`${i+1}. ${m.text}`).join('\n');
 
-【核心创作框架（不限制具体形式，请完全结合角色性格、对方情绪与下方创意构思自由发挥）】：
-1. 拒绝敷衍与静态纯文字：绝不要做成普通的静态文字卡片或单调表单，请构思最贴合当下心境与角色性格的独特主题与创意形态。
-2. 高可玩性与深度互动：必须设计真正有趣、可操作、可探索的互动玩法，鼓励加入多阶段反馈、触控交互、收集/解锁机制或隐藏彩蛋，让对方点开后有“好玩、想反复玩”的惊喜感。
-3. 视听氛围拉满（特效 + 音乐，缺一不可）：
-   - 视觉特效：页面加载后立刻渲染全屏动态视觉特效（Canvas 粒子/光影/物理动效等），绝不能白屏或静止不动，且手指点击/滑动屏幕必须有即时炫酷的视觉反馈；
-   - 音乐与音效：必须用原生 Web Audio API 纯代码合成优美可循环的背景旋律与清脆交互音效（严禁外部音频链接）；为兼容苹果 iOS，必须在首次 pointerdown/click 时创建并 resume() AudioContext 启动播放，并在屏幕右上角放置醒目的半透明圆形音乐开关按钮。
-4. 移动端体验与零外链：绝对不依赖任何外链图片、字体、音频或 CDN；完美适配苹果手机竖屏（viewport-fit=cover、100vw×100vh、禁止横向滚动、devicePixelRatio 上限 2），支持 window.StoryBridge 数据桥梁。`;
+      // 2. 读取微信最近聊天上下文
+      const recentWx=ct
+        ?((S.chats&&S.chats[ct.id])||[]).filter(m=>!m.isCallEnd&&(m.text||m.isSticker)).slice(-14).map(m=>`${m.from==='me'?ownerName:roleName}: ${m.text||'[表情包]'}`).join('\n')
+        :'';
 
-      const userPrompt=`【软件名称】：${appName}
-【赠送/制作角色】：${author||'对方'}
-【收礼人】：${ownerName}
-${card?.description?`【角色设定】：\n${card.description.slice(0,400)}\n`:''}${card?.personality?`【角色性格与说话风格】：\n${card.personality.slice(0,400)}\n`:''}【角色的创意构思与心意】：
-${idea}
+      // 3. 读取绑定小手机的主剧情最近上下文
+      const recentStory=((phSess&&phSess.messages)||[]).filter(m=>!m.hiddenFromAi).slice(-6).map(m=>`${m.role==='user'?ownerName:'主剧情'}: ${String(m.content||'').slice(0,260)}`).join('\n');
 
-请立刻输出完整单文件 HTML 源码（确保代码完整闭合至 </html>）：`;
+      const sysPrompt=`你是顶级前端创意工程师、交互声音设计师兼细腻的角色扮演作家。请直接输出一个**完整、可独立运行的单文件 HTML 页面**（内联 CSS 与 JS，禁止输出任何解释文字，直接从 <!DOCTYPE html> 开始到 </html> 结束）。
 
-      toast(`正在调用日历专属模型打造【${appName}】互动惊喜...`);
+${THEME_POOL_50}
+
+【硬性品质要求（必须全部满足）】：
+1. 主题自由、贴合上下文：请仔细阅读下方【微信聊天上下文】【主剧情片段】与【角色档案】，判断此刻最适合做什么（可以是浪漫惊喜、情绪安抚哄人、节日礼物、互动小游戏，也可以是带氛围特效与音乐的深情小作文/手账）。
+2. 必须有音乐与音效（Web Audio API）：必须用原生 Web Audio API 纯代码合成优美、柔和、可循环的背景旋律与清脆交互音效（严禁任何外部音频链接）；为兼容苹果 iOS，必须在用户首次点击/轻触屏幕时创建并 resume() AudioContext 启动播放，并在屏幕右上角放置醒目的半透明圆形音乐开关按钮。
+3. 必须有丰富的动态视觉特效作为背景：页面打开立刻呈现精致的全屏动态特效（Canvas 粒子/星光/花瓣/雨滴/光影等），绝不能静态干瘪，且手指点击/滑动屏幕要有即时视觉反馈。
+4. 高可玩性与细腻心意：互动玩法要好玩、有层次感、有探索/收集/解锁反馈；每个可互动的地方都要有角色的3～6句话简单的表述心意，心意表达必须严格贴合「${roleName}」的第一人称口吻，自然融入你们的微信对话与主剧情细节，细腻动人、绝不 OOC、绝不敷衍，全部互动解锁并且结束后有一篇800～1000的真实心意小作文，必须严格贴合角色性格、记忆与上下文。
+5. 移动端完美适配与零外链：绝对不依赖任何外链图片、字体、音频或 CDN；适配苹果竖屏（viewport-fit=cover、100vw×100vh、禁止横向滚动、devicePixelRatio 上限 2），支持 window.StoryBridge。`;
+
+      const userPrompt=`【桌面图标名】：${appName}
+【制作角色】：${roleName}
+【收礼/阅读对象】：${ownerName}
+${card?.description?`【角色设定】：\n${card.description.slice(0,450)}\n`:''}${card?.personality?`【角色性格与说话风格】：\n${card.personality.slice(0,450)}\n`:''}${mems?`【你们的共同长期记忆】：\n${mems}\n`:''}${recentWx?`【最近的微信聊天上下文（重点参考情绪与话题）】：\n${recentWx}\n`:''}${recentStory?`【绑定主剧情的近期发展】：\n${recentStory}\n`:''}
+请结合以上完整上下文，为「${ownerName}」打造一个带动态视觉特效背景、Web Audio 音乐与音效、高可玩性且心意细腻的完整单文件 HTML（确保完整闭合至 </html>）：`;
+
+      if(!fromWechat)toast(`正在调用日历专属模型打造【${appName}】...`);
       try{
         const isClaude=vendor==='claude'||/\/messages\/?$/i.test(path||'');
         const url=C.apiUrl(base,path||(isClaude?'/v1/messages':'/v1/chat/completions'));
@@ -123,15 +192,14 @@ ${idea}
         const d=JSON.parse(tx);
         const out=isClaude?(d?.content?.map(x=>x.text||'').join('')||''):(d?.choices?.[0]?.message?.content||'');
         const html=extractHtmlCode(out);
-        if(!html)throw new Error('模型未返回有效 HTML 代码');
+        if(!html)throw new Error('模型未返回完整闭合的 HTML 代码');
 
         if(fromWechat){
+          // 100% 完整做好后，才悄悄放到桌面，每次独立新图标绝不覆盖旧的，全程零弹窗剧透
           const curS=App.getState();
-          // 每次微信惊喜都分配全新独立 ID，绝不覆盖之前生成的惊喜
           const uniqueId='gift_'+Date.now()+'_'+Math.floor(Math.random()*999);
           curS.customApps.push({id:uniqueId,name:appName,icon:appIcon,html,updatedAt:Date.now()});
           App.saveState(true);C.renderPhoneHome();
-          toast(`桌面新惊喜【${appName}】已打造完成！`);
         }else{
           queueMcpConfirm({
             title:'安全锁 · 安装/更新小手机软件',
@@ -147,7 +215,8 @@ ${idea}
           });
         }
       }catch(e){
-        alertBox(`打造【${appName}】失败`,e.message);
+        console.error('[surprise gen err]',e);
+        if(!fromWechat)alertBox(`打造【${appName}】失败`,e.message);
       }
     }
 
@@ -209,7 +278,7 @@ ${idea}
       return `【MCP 工具调用协议】：需要操作手机软件或用户要求编写/修改后台世界书、角色卡、地图、数值、自定义HTML软件时，在回复末尾附加：<mcp_call name="工具名">{"参数":"值"}</mcp_call>${existingApps}\n可用工具：\n${lines.join('\n')}`;
     }
 
-    /* === 微信一对一专属 MCP 协议：开放自主情绪响应权限，不限制形式 === */
+    /* === 微信一对一专属 MCP 协议（不暴露桌面已有列表，鼓励自由多次触发，只发极简信号） === */
     function buildWechatMcpPrompt(){
       const S=App.getState();
       if(!S.mcp?.enabled)return '';
@@ -222,9 +291,8 @@ ${idea}
       if(!lines.length)return '';
       return `【自主行动与情绪响应权限（MCP）】：
 你不仅能打字聊天，还拥有直接操作对方手机的权限。
-- 当你察觉到对方开心、期待、撒娇、提到特别的日子或有所索取时，你可以随自己的心意悄悄为对方准备一份特别的小惊喜；
-- 当你察觉到对方难过、委屈、失落或生气时，这对你来说是非常严重的事情，会让你十分心疼、在意或焦急（尤其是感情深厚时），你一定会主动做些什么去安慰对方、挽回对方或让对方重新开心起来。
-- 具体做什么、用什么形式完全由你按自己的性格自由发挥（例如调用 save_phone_app 在对方手机桌面生成一个带互动玩法、视觉特效与音乐的专属惊喜软件，只需写好 idea 构思即可由系统自动生成精美成品；或者转账、发朋友圈、写日记、打语音电话等），切记不要在聊天文字里提前剧透惊喜！
+- 无论你是察觉到对方开心、期待、撒娇、提到特别的日子、想要惊喜，还是对方难过、委屈、失落、生气，亦或是你主动发消息时突然有感而发想给对方写篇小作文、留点什么，都可以随时悄悄调用工具。
+- 调用 save_phone_app 时，你**不需要写任何代码或长篇构思**，只需发出极简信号 {"name":"图标名","icon":"单字","author":"你的名字"}，系统后台会自动交给专属日历模型读取完整上下文，悄悄为对方做好带音乐与特效的桌面互动惊喜/小作文。切记不要在聊天文字里提前剧透！
 - 需要触发时，在微信回复文字的最末尾另起一行附加：<mcp_call name="工具名">{"参数":"值"}</mcp_call>（标签不会显示在聊天文字里）。
 可用工具：
 ${lines.join('\n')}`;
@@ -313,21 +381,15 @@ ${lines.join('\n')}`;
             }
           });
         }else if(name==='save_phone_app'&&S.mcp.builtin?.save_phone_app){
-          const appName=String(args.name||args.title||'专属惊喜').trim().slice(0,10);
+          const appName=String(args.name||args.title||'专属心意').trim().slice(0,10);
           const appId=String(args.id||'app_'+Date.now()).trim().replace(/[^a-zA-Z0-9_-]/g,'')||('app_'+Date.now());
           const appIcon=String(args.icon||appName.slice(0,1)||'礼').trim().slice(0,2);
           const author=String(args.author||args.from||'').trim();
-          const idea=String(args.idea||args.concept||args.prompt||args.desc||args.text||'').trim();
           const appHtml=String(args.html||args.code||'').trim();
 
-          // 来自微信的惊喜一律走日历专属代码模型重新打造，不采用聊天模型简陋手写HTML
-          if(fromWechat||idea){
-            generatePhoneAppViaCalApi({
-              appId,appName,appIcon,author,
-              idea:idea||`为对方打造一份名为「${appName}」的专属互动惊喜软件`,
-              sess,fromWechat
-            });
-          }else if(appHtml){
+          if(fromWechat||!appHtml){
+            generatePhoneAppViaCalApi({appId,appName,appIcon,author,sess,fromWechat});
+          }else{
             queueMcpConfirm({
               title:'安全锁 · 安装/更新小手机软件',
               previewCode:appHtml,
@@ -352,7 +414,7 @@ ${lines.join('\n')}`;
           if(srv){logs.push(`MCP:${tname}`);callExternalMcpRpc(srv,'tools/call',{name:tname,arguments:args||{}}).then(()=>toast(`外部 MCP [${tname}] 执行成功`)).catch(e=>toast(`MCP [${tname}] 失败: ${e.message.slice(0,26)}`));}
         }
       });
-      if(logs.length){App.saveState(true);toast(`对方悄悄为你做了：${logs.join(' / ')}`);}
+      if(logs.length){App.saveState(true);if(!fromWechat)toast(`已执行：${logs.join(' / ')}`);}
     }
 
     /* === 3. 翻页式剧情地图 === */
