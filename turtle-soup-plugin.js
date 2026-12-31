@@ -8,9 +8,13 @@
 
     const svgBowl=(sz=24)=>`<span class="ic"><svg width="${sz}" height="${sz}" viewBox="0 0 24 24"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M8 19h8"/><path d="M9 7c0-1.2 1-1.5 1-2.8"/><path d="M15 7c0-1.2 1-1.5 1-2.8"/></svg></span>`;
     const svgThought=(sz=12)=>`<span class="ic"><svg width="${sz}" height="${sz}" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>`;
+    const svgList=(sz=15)=>`<span class="ic"><svg width="${sz}" height="${sz}" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>`;
 
     let busy=false;
     let showSettings=false;
+    let showQaList=false;
+    let savedScrollTop=0;
+    let pendingJumpIdx=null;
 
     function getTS(){
       const S=App.getState();
@@ -77,8 +81,9 @@
         .ts-msg-box{flex:1;min-width:0;max-width:86%;display:flex;flex-direction:column;gap:4px;}
         .ts-msg.user .ts-msg-box{align-items:flex-end;}
         .ts-thought{font-size:11.5px;color:var(--sub);background:var(--glass-sub);border-left:2px solid var(--b-gold);padding:5px 8px;border-radius:0 8px 8px 0;line-height:1.5;font-style:italic;display:flex;align-items:flex-start;gap:5px;}
-        .ts-speech{background:var(--bg-card);border:1px solid var(--b-light);border-radius:14px;padding:9px 12px;font-size:13px;line-height:1.58;word-break:break-word;user-select:text;}
+        .ts-speech{background:var(--bg-card);border:1px solid var(--b-light);border-radius:14px;padding:9px 12px;font-size:13px;line-height:1.58;word-break:break-word;user-select:text;transition:box-shadow .25s,border-color .25s;}
         .ts-msg.user .ts-speech{background:rgba(212,175,55,.2);border-color:var(--b-gold);}
+        .ts-msg.ts-jump-hit .ts-speech{box-shadow:0 0 0 2px var(--gold),0 0 18px rgba(212,175,55,.55)!important;border-color:var(--gold)!important;}
         .ts-bub-foot{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-top:6px;padding-top:5px;border-top:1px dashed var(--b-light);font-size:10.5px;color:var(--sub);}
         .ts-rem-pill{padding:1px 6px;border-radius:6px;background:var(--glass-sub);border:1px solid var(--b-light);color:var(--gold);font-weight:600;}
         .ts-rem-pill.low{color:#ff4d4f;border-color:rgba(255,77,79,.45);background:rgba(255,77,79,.12);}
@@ -101,6 +106,8 @@
         .ts-qbtn.urge{border-color:rgba(250,173,20,.55);color:#faad14;background:rgba(250,173,20,.12);}
         .ts-inp-row{display:flex;gap:6px;align-items:center;}
         .ts-sys{align-self:center;font-size:11.5px;color:var(--sub);background:var(--glass-sub);padding:4px 11px;border-radius:12px;text-align:center;}
+        .ts-qa-item{background:var(--bg-card);border:1px solid var(--b-light);border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:border-color .15s;}
+        .ts-qa-item:active{border-color:var(--gold);transform:scale(.99);}
       `;
       document.head.appendChild(st);
     }
@@ -134,6 +141,24 @@
       }).join('\n\n---\n\n');
     }
 
+    function extractQaRecords(g){
+      const list=[];
+      if(!g||!Array.isArray(g.log))return list;
+      for(let i=0;i<g.log.length;i++){
+        const it=g.log[i];
+        if(it.type==='char'&&it.isQuestion){
+          const ans=[];
+          for(let j=i+1;j<g.log.length;j++){
+            const nx=g.log[j];
+            if(nx.type==='char')break;
+            if(nx.type==='user')ans.push({badge:nx.badge||'回答',text:nx.text||''});
+          }
+          list.push({num:list.length+1,logIdx:i,name:it.name,question:it.speech,answers:ans});
+        }
+      }
+      return list;
+    }
+
     async function generateAiSoup(){
       if(busy)return;
       busy=true;renderApp();toast('正在调用主剧情 API 生成全新海龟汤...');
@@ -164,7 +189,7 @@
       try{
         const S=App.getState(),ownerName=S.owner?.name||'主持人';
         const profiles=buildCharsProfileBlock(g.charNames);
-        const histLines=g.log.filter(x=>x.type!=='system').slice(-26).map(x=>{
+        const histLines=g.log.filter(x=>x.type!=='system').map(x=>{
           if(x.type==='char')return `${x.name}（内心：${x.thought}）[${x.isQuestion?'正式提问':'讨论/互动'}]：${x.speech}`;
           return `主持人(${ownerName})：【${x.badge||'说明'}】${x.text||''}`;
         }).join('\n');
@@ -184,7 +209,7 @@ ${profiles}
 
 【本局汤面】：${g.surface}
 【本局完整汤底（真相）】：${g.bottom}
-【过往记录】：
+【本局完整历史记录】：
 ${histLines||'（刚开局）'}
 
 现在主持人（${ownerName}）已经正式揭晓了完整汤底！
@@ -194,8 +219,9 @@ ${histLines||'（刚开局）'}
           :`你现在正在运行一场高度拟真的【海龟汤】游戏。
 【最高铁律 · 反上帝视角与单问题讨论机制】：
 1. **绝对禁止作弊与剧透记忆**：哪怕这道汤面是你训练数据里见过的热门经典海龟汤，参与角色也完全没听说过！严禁开局就精准命中隐藏核心！
-2. **像真实人类一样犯错和钻牛角尖**：角色只能根据“汤面字面意思 + 主持人已给出的回答 + 自身性格与认知局限”去猜。必须自然地走弯路、先往常规生活方向猜、被表象迷惑、或按人设区分推理风格（本格/变格/脑洞/胆小/嘴硬）。不得判定角色必须在轮次内猜出来！不得判定每次提问都问到关键点上，越是绕、越是难的汤面，角色们更容易会绕进去，必需循序渐进的思考，同时也允许角色们在想歪、跑题的道路上一去不复返，等主持人扶车（提醒）。
-3. **【核心规则：每次最多只提 1 个问题】**：
+2. **牢记全部已问问题，严禁重复提问**：仔细阅读下方【本局完整历史记录】，所有已经问过、主持人已经回答过“是/不是/无关”的线索必须牢记在心，严禁再问重复的问题或搞混已经确认的结论！
+3. **像真实人类一样犯错和钻牛角尖**：角色只能根据“汤面字面意思 + 主持人已给出的回答 + 自身性格与认知局限”去猜。必须自然地走弯路、先往常规生活方向猜、被表象迷惑、或按人设区分推理风格（本格/变格/脑洞/胆小/嘴硬）。不得判定角色必须在轮次内猜出来！不得判定每次提问都问到关键点上，越是绕、越是难的汤面，角色们更容易会绕进去，必需循序渐进的思考，同时也允许角色们在想歪、跑题的道路上一去不复返，等主持人扶车（提醒）。
+4. **【核心规则：每次最多只提 1 个问题】**：
    - 主持人一次只能回答 **1 个问题**！
    - ${isMulti?'多人一起玩时，请输出 6~30 条你一句我一句的真实讨论（同一角色可以接茬说多次）：大家互相提出猜想、反驳或吐槽队友、和主持人互动拌嘴；如果商量出了这轮最想问的 1 个问题，就在最后由负责提问的那 1 位角色正式向主持人发问（仅这一条把 "is_question" 设为 true，前面所有讨论的 "is_question" 必须都是 false）！如果这轮没商量出问题或都在互动求饶，则全部为 false（0 个提问）。':'单人玩时，角色可以先自言自语思考、和主持人聊天互动或撒娇要提示（is_question: false），想好后再正式向主持人提出 1 个问题（is_question: true）；不得判定每个轮次必需提问，也完全可以这一轮光思考/互动不提问！'}
    - **整段 JSON 数组里，"is_question": true 的条目绝对不能超过 1 条（只能是 0 条或 1 条）！**
@@ -207,12 +233,12 @@ ${profiles}
 【当前汤面】：${g.surface}
 【当前剩余提问轮次】：${rem} / ${ts.maxRounds||15} 轮
 ${modeHint}
-${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家看到汤面后先按各自性格讨论一番，商量出第一个问题（或先纯讨论）】'}
+${histLines?`【本局完整历史记录（从开局至今）】：\n${histLines}`:'【刚刚开局，请大家看到汤面后先按各自性格讨论一番，商量出第一个问题（或先纯讨论）】'}
 
 请严格只输出 JSON 数组，不要任何多余解释：
 [{"name":"角色全名","thought":"只有用户能偷看的内心思考/纠结/吐槽（1~2句）","speech":"正式说出口的话（1~5句，口语化自然）","is_question":true或false}]`;
 
-        const userTrigger=mode==='reveal'?'揭晓汤底，请各位角色发表反应。':(mode==='urge'?'主持人催促大家快点提问。':(mode==='add_rounds'?'主持人追加了轮次，请角色们继续。':'请角色们你一句我一句真实讨论，最多只正式提出 1 个问题（或暂不提问）。'));
+        const userTrigger=mode==='reveal'?'揭晓汤底，请各位角色发表反应。':(mode==='urge'?'主持人催促大家快点提问。':(mode==='add_rounds'?'主持人追加了轮次，请角色们继续。':'请角色们结合完整历史记录继续讨论，最多只正式提出 1 个新问题（或暂不提问）。'));
         const raw=await callTsLLM(sysPrompt,userTrigger,g.surface+'\n'+histLines);
         const arr=C.extractJson(raw);
         if(!Array.isArray(arr)||!arr.length)throw new Error('角色发言解析失败');
@@ -268,6 +294,42 @@ ${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家�
       g.log.push({type:'user',badge:didWin?'猜对了':'揭晓汤底',text:`【汤底真相】${g.bottom}`,ts:Date.now()});
       App.saveState(true);
       askCharactersTurn('reveal');
+    }
+
+    function renderQaListView(body,right){
+      const ts=getTS(),g=ts.game;
+      const qas=extractQaRecords(g);
+      $('wTitle').textContent=`提问记录 (${qas.length})`;
+      right.innerHTML=`<button class="bmini" id="tsQaBack" style="padding:4px 10px;">返回</button>`;
+      right.querySelector('#tsQaBack').onclick=()=>{showQaList=false;renderApp();};
+
+      const bgStyle=ts.bgImg?`background-image:url(${ts.bgImg});`:'';
+      body.innerHTML=`
+        <div class="ts-root ${ts.bgImg?'has-bg':''}" style="${bgStyle}">
+          <div class="ts-scroll">
+            ${qas.length?qas.map(q=>`
+              <div class="ts-qa-item" data-lidx="${q.logIdx}">
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--gold);">
+                  <b>问题 #${q.num} · ${escHtml(q.name)}</b>
+                  <span style="color:var(--sub);">点击定位 ›</span>
+                </div>
+                <div style="font-size:13px;line-height:1.55;">${escHtml(q.question)}</div>
+                <div style="padding-top:5px;border-top:1px dashed var(--b-light);font-size:12px;color:var(--sub);">
+                  ${q.answers.length?q.answers.map(a=>{
+                    const cls=a.badge==='是'?'yes':(a.badge==='不是'?'no':(a.badge==='接近了'?'close':(a.badge==='猜对了'?'win':'irr')));
+                    return `<div style="margin-top:2px;"><span class="ts-badge ${cls}">${escHtml(a.badge)}</span>${escHtml(a.text)}</div>`;
+                  }).join(''):'<span>（主持人尚未回答）</span>'}
+                </div>
+              </div>
+            `).join(''):'<div class="ts-card" style="text-align:center;color:var(--sub);padding:26px 14px;">本局还没有正式提问记录</div>'}
+          </div>
+        </div>`;
+
+      body.querySelectorAll('.ts-qa-item').forEach(el=>el.onclick=()=>{
+        pendingJumpIdx=Number(el.dataset.lidx);
+        showQaList=false;
+        renderApp();
+      });
     }
 
     function renderSettingsView(body,right){
@@ -328,17 +390,25 @@ ${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家�
       body.querySelector('#tsClrBg').onclick=()=>{ts.bgImg='';App.saveState(true);toast('已清除背景图');};
       body.querySelector('#tsCssInp').oninput=e=>{ts.customCss=e.target.value;applyCustomStyle();App.saveState();};
       const rstBtn=body.querySelector('#tsResetInSet');
-      if(rstBtn)rstBtn.onclick=()=>confirmBox('结束本局','确定结束当前海龟汤并返回出题界面？',()=>{ts.game=null;showSettings=false;App.saveState(true);renderApp();});
+      if(rstBtn)rstBtn.onclick=()=>confirmBox('结束本局','确定结束当前海龟汤并返回出题界面？',()=>{ts.game=null;showSettings=false;showQaList=false;savedScrollTop=0;App.saveState(true);renderApp();});
     }
 
     function renderApp(){
       ensureBaseStyle();applyCustomStyle();
       const body=$('wBody'),right=$('wRight');if(!body)return;
+      const oldSc=body.querySelector('#tsScroll');
+      if(oldSc)savedScrollTop=oldSc.scrollTop;
+
       if(showSettings){renderSettingsView(body,right);return;}
+      if(showQaList){renderQaListView(body,right);return;}
 
       const ts=getTS(),g=ts.game,S=App.getState();
       $('wTitle').textContent='海龟汤';
-      right.innerHTML=`<button class="bmini" id="tsOpenSetBtn" style="padding:4px 8px;" title="海龟汤设置">${ic('settings',15)}</button>`;
+      right.innerHTML=`
+        ${g?`<button class="bmini" id="tsOpenQaBtn" style="padding:4px 8px;" title="查看历史提问与回答">${svgList(15)}</button>`:''}
+        <button class="bmini" id="tsOpenSetBtn" style="padding:4px 8px;" title="海龟汤设置">${ic('settings',15)}</button>
+      `;
+      if(right.querySelector('#tsOpenQaBtn'))right.querySelector('#tsOpenQaBtn').onclick=()=>{showQaList=true;renderApp();};
       right.querySelector('#tsOpenSetBtn').onclick=()=>{showSettings=true;renderApp();};
 
       const bgStyle=ts.bgImg?`background-image:url(${ts.bgImg});`:'';
@@ -394,6 +464,7 @@ ${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家�
           ts.maxRounds=Math.max(3,parseInt(body.querySelector('#tsMaxR').value)||15);
           ts.betAmount=Math.max(0,Number(body.querySelector('#tsBet').value)||0);
           ts.draftSurf=surf;ts.draftBot=bot;
+          savedScrollTop=0;
           ts.game={
             id:'ts_'+Date.now(),
             title:ts.draftTitle||'自定义海龟汤',
@@ -412,16 +483,16 @@ ${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家�
         return;
       }
 
-      const logHtml=g.log.map(item=>{
-        if(item.type==='system')return `<div class="ts-sys">${escHtml(item.text)}</div>`;
+      const logHtml=g.log.map((item,idx)=>{
+        if(item.type==='system')return `<div class="ts-sys" data-lidx="${idx}">${escHtml(item.text)}</div>`;
         if(item.type==='user'){
           const cls=item.badge==='是'?'yes':(item.badge==='不是'?'no':(item.badge==='接近了'?'close':(item.badge==='猜对了'?'win':'irr')));
-          return `<div class="ts-msg user"><div class="ts-msg-box"><div class="ts-speech"><span class="ts-badge ${cls}">${escHtml(item.badge||'说明')}</span>${escHtml(item.text||'')}</div></div></div>`;
+          return `<div class="ts-msg user" data-lidx="${idx}"><div class="ts-msg-box"><div class="ts-speech"><span class="ts-badge ${cls}">${escHtml(item.badge||'说明')}</span>${escHtml(item.text||'')}</div></div></div>`;
         }
         const av=C.getNameAv(item.name);
         const remVal=item.remAfter!==undefined?item.remAfter:g.remainingRounds;
         const footHtml=`<div class="ts-bub-foot"><span class="ts-rem-pill ${remVal<=3?'low':''}">剩余 ${remVal} 轮</span>${item.isQuestion?'<span class="ts-tag-q">提问 -1</span>':'<span class="ts-tag-chat">讨论 / 互动</span>'}</div>`;
-        return `<div class="ts-msg"><div class="ts-char-av" style="width:34px;height:34px;font-size:13px;${C.avStyle(av.img)}">${av.img?'':escHtml(av.txt)}</div><div class="ts-msg-box"><div style="font-size:11px;color:var(--gold);font-weight:700;">${escHtml(item.name)}</div>${item.thought?`<div class="ts-thought">${svgThought(12)}<span>${escHtml(item.thought)}</span></div>`:''}<div class="ts-speech"><div>${escHtml(item.speech)}</div>${footHtml}</div></div></div>`;
+        return `<div class="ts-msg" data-lidx="${idx}"><div class="ts-char-av" style="width:34px;height:34px;font-size:13px;${C.avStyle(av.img)}">${av.img?'':escHtml(av.txt)}</div><div class="ts-msg-box"><div style="font-size:11px;color:var(--gold);font-weight:700;">${escHtml(item.name)}</div>${item.thought?`<div class="ts-thought">${svgThought(12)}<span>${escHtml(item.thought)}</span></div>`:''}<div class="ts-speech"><div>${escHtml(item.speech)}</div>${footHtml}</div></div></div>`;
       }).join('');
 
       body.innerHTML=`
@@ -470,7 +541,19 @@ ${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家�
         </div>`;
 
       const sc=body.querySelector('#tsScroll');
-      if(sc)sc.scrollTop=sc.scrollHeight;
+      if(sc){
+        if(pendingJumpIdx!==null){
+          const target=sc.querySelector(`.ts-msg[data-lidx="${pendingJumpIdx}"]`);
+          pendingJumpIdx=null;
+          if(target){
+            target.scrollIntoView({behavior:'smooth',block:'center'});
+            target.classList.add('ts-jump-hit');
+            setTimeout(()=>target.classList.remove('ts-jump-hit'),2200);
+          }else sc.scrollTop=savedScrollTop;
+        }else{
+          sc.scrollTop=savedScrollTop;
+        }
+      }
 
       if(g.status==='playing'){
         const inp=body.querySelector('#tsExtraInp');
@@ -515,12 +598,12 @@ ${histLines?`【已有记录】：\n${histLines}`:'【刚刚开局，请大家�
           g.settled=true;App.saveState(true);renderApp();
           toast(`财富支付：${title} (${amt>0?'+':''}${amt})`);
         };
-        body.querySelector('#tsPlayAgain').onclick=()=>{ts.game=null;App.saveState(true);renderApp();};
+        body.querySelector('#tsPlayAgain').onclick=()=>{ts.game=null;savedScrollTop=0;App.saveState(true);renderApp();};
       }
     }
 
     function openTurtleSoupApp(){
-      showSettings=false;
+      showSettings=false;showQaList=false;
       window.StoryWechat?.cleanup();
       $('device').classList.add('app-open');$('device').classList.remove('glass-full');
       $('win').classList.remove('hide-outer-head','is-glass');
