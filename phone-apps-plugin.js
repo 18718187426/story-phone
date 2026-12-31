@@ -114,16 +114,12 @@
           <div class="card" style="border-color:var(--b-gold);">
             <div class="ctitle">Fish Audio API Key</div>
             <input class="inp" type="password" id="fKey" value="${escHtml(S.mm.fishKey||'')}" placeholder="粘贴 Fish Audio API Key...">
-            <div style="font-size:10.5px;color:var(--sub);margin-top:5px;">已自动内置官方接口：https://api.fish.audio/v1/tts（无需手填地址）</div>
+            <div style="font-size:10.5px;color:var(--sub);margin-top:5px;">已内置官方接口：https://api.fish.audio/v1/tts</div>
           </div>
           <div class="card">
-            <div class="ctitle">模型 / 默认 Reference ID (音色ID)</div>
+            <div class="ctitle"><span>模型（可自由手填）</span><span style="display:flex;gap:4px;"><span class="bmini fpre" data-m="s1">s1</span><span class="bmini fpre" data-m="s2.1-pro-free">s2.1免费</span><span class="bmini fpre" data-m="speech-1.6">1.6</span></span></div>
             <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:6px;">
-              <select class="sel" id="fMod">
-                <option value="s1" ${(S.mm.fishModel||'s1')==='s1'?'selected':''}>s1 (最新推荐)</option>
-                <option value="speech-1.6" ${S.mm.fishModel==='speech-1.6'?'selected':''}>speech-1.6</option>
-                <option value="speech-1.5" ${S.mm.fishModel==='speech-1.5'?'selected':''}>speech-1.5</option>
-              </select>
+              <input class="inp" id="fMod" value="${escHtml(S.mm.fishModel||'s1')}" placeholder="输入任意模型名...">
               <input class="inp" id="fVid" value="${escHtml(S.mm.fishVoice||'')}" placeholder="默认 Reference ID">
             </div>
           </div>`
@@ -165,7 +161,7 @@
         S.mm.fallback=c.querySelector('#mFb').checked;
         if(isFish){
           S.mm.fishKey=c.querySelector('#fKey').value.trim();
-          S.mm.fishModel=c.querySelector('#fMod').value;
+          S.mm.fishModel=c.querySelector('#fMod').value.trim()||'s1';
           S.mm.fishVoice=c.querySelector('#fVid').value.trim();
           c.querySelectorAll('.ctv').forEach(el=>{const ct=S.contacts.find(x=>x.id===el.dataset.cid);if(ct)ct.fishVoice=el.value.trim();});
         }else{
@@ -182,7 +178,9 @@
       c.querySelector('#swMM').onclick=()=>{sv();S.mm.provider='minimax';App.saveState(true);rApi(c);toast('已切换为 MiniMax 语音');};
       c.querySelector('#swFish').onclick=()=>{sv();S.mm.provider='fish';App.saveState(true);rApi(c);toast('已切换为 Fish Audio 语音');};
       c.querySelector('#aVd').onchange=e=>{c.querySelector('#aPath').value=e.target.value==='claude'?'/v1/messages':'/v1/chat/completions';};
-      if(!isFish){
+      if(isFish){
+        c.querySelectorAll('.fpre').forEach(btn=>btn.onclick=()=>{c.querySelector('#fMod').value=btn.dataset.m;toast('已填入：'+btn.dataset.m);});
+      }else{
         c.querySelector('#mCn').onclick=()=>c.querySelector('#mUrl').value='https://api.minimaxi.com/v1/t2a_v2';
         c.querySelector('#mIo').onclick=()=>c.querySelector('#mUrl').value='https://api.minimax.io/v1/t2a_v2';
         c.querySelector('#m28').onclick=()=>{c.querySelector('#mMod').value='speech-2.8-hd';toast('已切换为 speech-2.8-hd');};
