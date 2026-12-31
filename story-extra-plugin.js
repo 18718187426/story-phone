@@ -48,6 +48,105 @@ window.StoryBridge=(function(){
       return BRIDGE_SDK+s;
     }
 
+    function extractHtmlCode(raw){
+      const s=String(raw||'').trim();
+      const m=s.match(/```(?:html|htm)?\s*\n([\s\S]*?)```/i);
+      if(m&&/<html|<!doctype|<canvas|<body|<script/i.test(m[1]))return m[1].trim();
+      const idx=s.search(/<!doctype\s+html|<html[\s>]/i);
+      if(idx>=0){
+        const end=s.toLowerCase().lastIndexOf('</html>');
+        return (end>idx?s.slice(idx,end+7):s.slice(idx)).trim();
+      }
+      if(/<canvas[\s>]/i.test(s)&&/<script[\s>]/i.test(s)){
+        return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>${s}</body></html>`;
+      }
+      return '';
+    }
+
+    /* === 使用日历专属 API（最强代码模型）生成高可玩性互动 HTML 惊喜 === */
+    async function generatePhoneAppViaCalApi({appId,appName,appIcon,author,idea,sess,fromWechat}){
+      const S=App.getState();
+      const calApi=S.pluginData?.calendar?.calApi;
+      let vendor='openai',base='',path='',key='',model='';
+      if(calApi&&!calApi.useStoryApi&&calApi.key&&calApi.key.trim()){
+        vendor=calApi.vendor||'openai';base=calApi.base;path=calApi.path;key=calApi.key.trim();model=calApi.model||'deepseek-chat';
+      }else{
+        const sp=C.getSessStoryProv(sess||C.getPhoneSess());
+        if(!sp||!sp.key?.trim()){toast('未配置日历专属 API 或剧情 API Key，无法生成桌面惊喜');return;}
+        vendor=sp.vendor||'openai';base=sp.base;path=sp.path;key=sp.key.trim();model=(sess?.storyModel)||sp.model;
+      }
+
+      const ownerName=(S.owner&&S.owner.name)||'你';
+      const card=author?C.findCardByName(author):null;
+      const sysPrompt=`你是顶级前端创意工程师、交互声音设计师兼角色扮演作家。请直接输出一个**完整、可独立运行的单文件 HTML 页面**（内联 CSS 与 JS，禁止输出任何解释文字，直接从 <!DOCTYPE html> 开始到 </html> 结束）。
+
+【核心创作框架（不限制具体形式，请完全结合角色性格、对方情绪与下方创意构思自由发挥）】：
+1. 拒绝敷衍与静态纯文字：绝不要做成普通的静态文字卡片或单调表单，请构思最贴合当下心境与角色性格的独特主题与创意形态。
+2. 高可玩性与深度互动：必须设计真正有趣、可操作、可探索的互动玩法，鼓励加入多阶段反馈、触控交互、收集/解锁机制或隐藏彩蛋，让对方点开后有“好玩、想反复玩”的惊喜感。
+3. 视听氛围拉满（特效 + 音乐）：
+   - 视觉特效：用纯代码（Canvas / SVG / 细腻 CSS 动效等）打造契合主题与情绪的动态视觉特效，画面精致有氛围感；
+   - 音乐与音效：必须用原生 Web Audio API 纯代码合成契合氛围的背景旋律与交互音效（严禁外部音频链接；为兼容苹果手机，需在用户首次点击屏幕时创建并 resume() AudioContext 启动播放，并在屏幕角落附带极简静音开关）。
+4. 移动端体验与零外链：绝对不依赖任何外链图片、字体、音频或 CDN；完美适配苹果手机竖屏（viewport-fit=cover、禁止横向滚动、触屏友好、devicePixelRatio 上限 2），支持 window.StoryBridge 数据桥梁。`;
+
+      const userPrompt=`【软件名称】：${appName}
+【赠送/制作角色】：${author||'对方'}
+【收礼人】：${ownerName}
+${card?.description?`【角色设定】：\n${card.description.slice(0,400)}\n`:''}${card?.personality?`【角色性格与说话风格】：\n${card.personality.slice(0,400)}\n`:''}【角色的创意构思与心意】：
+${idea}
+
+请立刻输出完整单文件 HTML 源码：`;
+
+      toast(`正在调用日历专属模型打造【${appName}】互动惊喜...`);
+      try{
+        const isClaude=vendor==='claude'||/\/messages\/?$/i.test(path||'');
+        const url=C.apiUrl(base,path||(isClaude?'/v1/messages':'/v1/chat/completions'));
+        const headers=isClaude
+          ?{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'}
+          :{'Content-Type':'application/json','Authorization':`Bearer ${key}`};
+        const isReasoning=/^(?:o[134]|gpt-5)/i.test(model)||/reasoner/i.test(model);
+        const bodyObj=isClaude
+          ?{model,max_tokens:8192,system:sysPrompt,messages:[{role:'user',content:userPrompt}],temperature:0.85,stream:false}
+          :(isReasoning
+            ?{model,messages:[{role:'system',content:sysPrompt},{role:'user',content:userPrompt}],stream:false}
+            :{model,messages:[{role:'system',content:sysPrompt},{role:'user',content:userPrompt}],temperature:0.85,stream:false});
+
+        let r=await C.smartFetch(url,{method:'POST',headers,body:JSON.stringify(bodyObj)},isClaude);
+        if(isClaude&&(r.status===401||r.status===403)){
+          r=await C.smartFetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${key}`,'anthropic-version':'2023-06-01'},body:JSON.stringify(bodyObj)},true);
+        }
+        const tx=await r.text().catch(()=>'');
+        if(!r.ok)throw new Error(`HTTP ${r.status}: ${tx.slice(0,160)}`);
+        const d=JSON.parse(tx);
+        const out=isClaude?(d?.content?.map(x=>x.text||'').join('')||''):(d?.choices?.[0]?.message?.content||'');
+        const html=extractHtmlCode(out);
+        if(!html)throw new Error('模型未返回有效 HTML 代码');
+
+        if(fromWechat){
+          const curS=App.getState();
+          const ex=curS.customApps.find(a=>a.id===appId||a.name===appName);
+          if(ex){ex.name=appName;ex.icon=appIcon;ex.html=html;ex.updatedAt=Date.now();}
+          else curS.customApps.push({id:appId,name:appName,icon:appIcon,html,updatedAt:Date.now()});
+          App.saveState(true);C.renderPhoneHome();
+          toast(`桌面新惊喜【${appName}】已打造完成！`);
+        }else{
+          queueMcpConfirm({
+            title:'安全锁 · 安装/更新小手机软件',
+            previewCode:html,
+            html:`<div class="card" style="padding:10px;"><b>${escHtml(appName)}</b> (ID: ${escHtml(appId)} · ${html.length}字 · 日历专属API生成)</div>`,
+            onConfirm:()=>{
+              const curS=App.getState();
+              const ex=curS.customApps.find(a=>a.id===appId||a.name===appName);
+              if(ex){ex.name=appName;ex.icon=appIcon;ex.html=html;ex.updatedAt=Date.now();}
+              else curS.customApps.push({id:appId,name:appName,icon:appIcon,html,updatedAt:Date.now()});
+              App.saveState(true);C.renderPhoneHome();toast(`小手机软件【${appName}】已安装`);
+            }
+          });
+        }
+      }catch(e){
+        alertBox(`打造【${appName}】失败`,e.message);
+      }
+    }
+
     window.addEventListener('message',async e=>{
       const d=e.data;if(!d||d.__sb!=='req'||!e.source)return;
       const reply=(data,err)=>{try{e.source.postMessage({__sb:'res',id:d.id,data,err:err||null},'*');}catch(_){}};
@@ -92,6 +191,7 @@ window.StoryBridge=(function(){
       if(!S.mcp?.enabled||sess?.mcpEnabled===false)return '';
       const isPh=sess.id===S.phoneLinkedSessionId,lines=[];
       C.BUILTIN_MCP_DEFS.forEach(d=>{
+        if(d.id==='add_todo')return;
         if(!S.mcp.builtin?.[d.id])return;
         if(d.scope==='phone'&&!isPh)return;
         lines.push(`- ${d.id}：${d.desc}，参数JSON：${d.schema}`);
@@ -109,7 +209,7 @@ window.StoryBridge=(function(){
     function buildWechatMcpPrompt(){
       const S=App.getState();
       if(!S.mcp?.enabled)return '';
-      const allowIds=['save_phone_app','post_moment','add_todo','wallet_transfer','write_diary','make_voice_call'];
+      const allowIds=['save_phone_app','post_moment','wallet_transfer','write_diary','make_voice_call'];
       const lines=[];
       C.BUILTIN_MCP_DEFS.forEach(d=>{
         if(!allowIds.includes(d.id)||!S.mcp.builtin?.[d.id])return;
@@ -118,9 +218,9 @@ window.StoryBridge=(function(){
       if(!lines.length)return '';
       return `【自主行动与情绪响应权限（MCP）】：
 你不仅能打字聊天，还拥有直接操作对方手机的权限。
-- 当你察觉到对方开心、期待、撒娇或有所索取等正面情绪时，你可以随自己的心意主动为对方准备一份特别的小惊喜；
+- 当你察觉到对方开心、期待、撒娇、提到特别的日子或有所索取时，你可以随自己的心意悄悄为对方准备一份特别的小惊喜；
 - 当你察觉到对方难过、委屈、失落或生气时，这对你来说是非常严重的事情，会让你十分心疼、在意或焦急（尤其是感情深厚时），你一定会主动做些什么去安慰对方、挽回对方或让对方重新开心起来。
-- 具体做什么、用什么形式、写什么内容完全由你按自己的性格自由发挥和创造（例如直接在对方手机桌面生成一个专属小软件图标、转账、发朋友圈、写日记/备忘录、打语音电话等），没有任何固定模板限制。
+- 具体做什么、用什么形式完全由你按自己的性格自由发挥（例如调用 save_phone_app 在对方手机桌面生成一个带互动玩法、视觉特效与音乐的专属惊喜软件，只需写好 idea 构思即可由系统自动生成精美成品；或者转账、发朋友圈、写日记、打语音电话等），切记不要在聊天文字里提前剧透惊喜！
 - 需要触发时，在微信回复文字的最末尾另起一行附加：<mcp_call name="工具名">{"参数":"值"}</mcp_call>（标签不会显示在聊天文字里）。
 可用工具：
 ${lines.join('\n')}`;
@@ -209,33 +309,45 @@ ${lines.join('\n')}`;
             }
           });
         }else if(name==='save_phone_app'&&S.mcp.builtin?.save_phone_app){
-          const appName=String(args.name||args.title||'专属惊喜').trim().slice(0,10),appId=String(args.id||'app_'+Date.now()).trim().replace(/[^a-zA-Z0-9_-]/g,'')||('app_'+Date.now()),appIcon=String(args.icon||appName.slice(0,1)||'礼').trim().slice(0,2),appHtml=String(args.html||args.code||'').trim();
-          if(!appHtml)return;
-          if(fromWechat){
-            const ex=S.customApps.find(a=>a.id===appId||a.name===appName);
-            if(ex){ex.name=appName;ex.icon=appIcon;ex.html=appHtml;ex.updatedAt=Date.now();}
-            else S.customApps.push({id:appId,name:appName,icon:appIcon,html:appHtml,updatedAt:Date.now()});
-            App.saveState(true);C.renderPhoneHome();
-            logs.push(`桌面新图标【${appName}】`);
-          }else{
-            queueMcpConfirm({
-              title:'安全锁 · 安装/更新小手机软件',
-              previewCode:appHtml,
-              html:`<div class="card" style="padding:10px;"><b>${escHtml(appName)}</b> (ID: ${escHtml(appId)} · ${appHtml.length}字)</div>`,
-              onConfirm:()=>{
-                const curS=App.getState();
-                const ex=curS.customApps.find(a=>a.id===appId||a.name===appName);
-                if(ex){ex.name=appName;ex.icon=appIcon;ex.html=appHtml;ex.updatedAt=Date.now();}
-                else curS.customApps.push({id:appId,name:appName,icon:appIcon,html:appHtml,updatedAt:Date.now()});
-                App.saveState(true);C.renderPhoneHome();toast(`小手机软件【${appName}】已安装`);
-              }
+          const appName=String(args.name||args.title||'专属惊喜').trim().slice(0,10);
+          const appId=String(args.id||'app_'+Date.now()).trim().replace(/[^a-zA-Z0-9_-]/g,'')||('app_'+Date.now());
+          const appIcon=String(args.icon||appName.slice(0,1)||'礼').trim().slice(0,2);
+          const author=String(args.author||args.from||'').trim();
+          const idea=String(args.idea||args.concept||args.prompt||args.desc||args.text||'').trim();
+          const appHtml=String(args.html||args.code||'').trim();
+
+          if(idea||(fromWechat&&!appHtml)){
+            generatePhoneAppViaCalApi({
+              appId,appName,appIcon,author,
+              idea:idea||`为对方打造一份名为「${appName}」的专属互动惊喜软件`,
+              sess,fromWechat
             });
+          }else if(appHtml){
+            if(fromWechat){
+              const ex=S.customApps.find(a=>a.id===appId||a.name===appName);
+              if(ex){ex.name=appName;ex.icon=appIcon;ex.html=appHtml;ex.updatedAt=Date.now();}
+              else S.customApps.push({id:appId,name:appName,icon:appIcon,html:appHtml,updatedAt:Date.now()});
+              App.saveState(true);C.renderPhoneHome();
+              logs.push(`桌面新图标【${appName}】`);
+            }else{
+              queueMcpConfirm({
+                title:'安全锁 · 安装/更新小手机软件',
+                previewCode:appHtml,
+                html:`<div class="card" style="padding:10px;"><b>${escHtml(appName)}</b> (ID: ${escHtml(appId)} · ${appHtml.length}字)</div>`,
+                onConfirm:()=>{
+                  const curS=App.getState();
+                  const ex=curS.customApps.find(a=>a.id===appId||a.name===appName);
+                  if(ex){ex.name=appName;ex.icon=appIcon;ex.html=appHtml;ex.updatedAt=Date.now();}
+                  else curS.customApps.push({id:appId,name:appName,icon:appIcon,html:appHtml,updatedAt:Date.now()});
+                  App.saveState(true);C.renderPhoneHome();toast(`小手机软件【${appName}】已安装`);
+                }
+              });
+            }
           }
         }else if(isPh&&S.mcp.builtin?.[name]){
           if(name==='send_wechat_msg'){const ct=C.findOrCreateCt(args.from||args.name||'未知'),tx=C.cleanWxText(args.text||args.msg||'');if(ct&&tx){S.chats[ct.id]=S.chats[ct.id]||[];S.chats[ct.id].push({from:'them',text:tx,ts:Date.now()});ct.last=tx;S.story.unreadPhone++;C.updatePhoneUnread();C.showWxBanner(ct,tx,false);logs.push(`微信(${ct.name.split(' ')[0]})`);}}
           else if(name==='make_voice_call'){const ct=C.findOrCreateCt(args.from||args.name||'未知'),tx=String(args.text||'喂？').trim();if(ct){C.showIncomingCall(ct,tx);logs.push(`来电(${ct.name.split(' ')[0]})`);}}
           else if(name==='post_moment'){const au=String(args.author||args.from||'好友').trim(),tx=String(args.text||args.content||'').trim();if(tx){S.moments.unshift({id:Date.now()+Math.floor(Math.random()*99),author:au,av:au.slice(0,1),isUser:false,time:'刚刚',text:tx,likes:1,liked:false,cmts:[]});logs.push(`朋友圈(${au})`);}}
-          else if(name==='add_todo'){const tx=String(args.text||args.content||'').trim();if(tx){S.todos.unshift({id:Date.now()+Math.floor(Math.random()*99),text:tx,done:false});logs.push('备忘录');}}
           else if(name==='wallet_transfer'){const amt=Number(args.amount)||0,tt=String(args.title||args.note||'剧情转账').trim();if(amt!==0){S.wallet.bal+=amt;S.wallet.tx.unshift({t:tt,a:amt,time:'刚刚'});logs.push(`财富支付(${amt>0?'+':''}${amt})`);}}
           else if(name==='write_diary'){const au=String(args.author||args.from||'角色').trim(),tt=String(args.title||'今日心事').trim(),tx=String(args.text||args.content||'').trim();if(tx){const d=new Date();S.diaries.unshift({author:au,date:`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`,title:tt,text:tx});logs.push(`日记(${au})`);}}
         }else if(name.includes('::')){
