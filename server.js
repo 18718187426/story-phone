@@ -457,7 +457,7 @@ async function generateAndPushForUser(uid, cfg) {
     if (m && m.content) msgs.push({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content) });
   });
   const singHint = wantSing ? '此刻你心血来潮，非常想给对方唱一小段歌，请先自然说一两句，再在末尾附上 <sing> 标签！' : '';
-  const mcpHint = cfg.wxMcpPrompt ? '如果从上下文中察觉到对方有情绪波动（开心/委屈/疲惫等）或提到了特别的日子，你可以顺手在回复末尾偷偷调用小手机 MCP（如悄悄准备日历惊喜、转账、写日记等），切记不要在聊天文字里提前剧透惊喜！' : '';
+  const mcpHint = cfg.wxMcpPrompt ? '如果从上下文中察觉到对方有情绪波动（开心/委屈/疲惫等）、提到了特别的日子，或你此刻有感而发想给对方写篇小作文或准备点什么，可以顺手在回复末尾偷偷调用小手机 MCP，切记不要在聊天文字里提前剧透！' : '';
   msgs.push({ role: 'user', content: `（此刻你主动想起${ownerName}，请结合我们上面的完整聊天上下文与情绪状态，自然地主动给对方发微信。${singHint}${mcpHint}铁律：文字部分必须全程纯简体中文口语，严禁任何旁白、动作描写、括号和引号；自由控制条数，分气泡用 ||| 分隔。）` });
 
   const rawFull = await callSimpleLLM(cfg.api, msgs, 0.95);
@@ -1135,6 +1135,7 @@ const server = http.createServer(async (req, res) => {
             });
             if (r.status === 400) {
               payloadObj = stripAllCacheControl(payloadObj);
+              if (!isClaude && 'temperature' in payloadObj) delete payloadObj.temperature;
               r = await fetch(String(body.url || ''), {
                 method: 'POST',
                 headers: hdrs,
@@ -1222,7 +1223,8 @@ const server = http.createServer(async (req, res) => {
             if (!text.trim()) throw new Error('模型返回为空（可能触发内容风控、余额不足或上游超时）');
             await KV.put(jKey, JSON.stringify({ status: 'done', text, ts: Date.now() }), { expirationTtl: 3600 });
 
-            if (exist?.subscription && exist?.enabled !== false && !isUserForeground(uid)) {
+            // wxapp_ 为微信静默惊喜任务，绝不发系统推送剧透
+            if (!jobId.startsWith('wxapp_') && exist?.subscription && exist?.enabled !== false && !isUserForeground(uid)) {
               const pm = text.match(/<phone_msg\s+from=["']([^"']+)["']>([\s\S]*?)<\/phone_msg>/i);
               if (pm) {
                 await sendWebPush(exist.subscription, {
@@ -1274,6 +1276,13 @@ const server = http.createServer(async (req, res) => {
         if (!data) return sendJson(res, { ok: false, status: 'missing' });
         if (body.ack && (data.status === 'done' || data.status === 'error' || data.status === 'aborted')) {
           await KV.delete(jKey);
+          // 根治重复触发：前台签收微信回复后，立即从离线队列移除同批次记录，绝不二次执行 mcpCalls
+          if (data.status === 'done' && jobId.startsWith('wx_')) {
+            const qKey = 'q:' + uid;
+            const q = (await KV.get(qKey, 'json')) || [];
+            const filtered = q.filter(m => !String(m?.id || '').startsWith(jobId + '_'));
+            if (filtered.length !== q.length) await KV.put(qKey, JSON.stringify(filtered));
+          }
         }
         return sendJson(res, { ok: true, ...data });
       }
