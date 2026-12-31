@@ -325,10 +325,20 @@
       if(!cards.length)cards=parseFallbackPanelCards(d,activeStats);
       const metaOut=stripMetaAndChoices(d);d=metaOut.text;
 
+      const dLow=d.toLowerCase();
+      const isNameInBody=(nm)=>{
+        const k=C.findCardByName(nm);
+        const ks=new Set([nm,...C.autoKeys(nm)]);
+        if(k){ks.add(k.name);(k.keys||[]).forEach(x=>ks.add(x));}
+        return [...ks].some(kw=>kw&&kw.trim().length>=2&&dLow.includes(kw.trim().toLowerCase()));
+      };
+
       const finalCards=[];
       cards.forEach(it=>{
         if(!it||!it.name)return;
-        const nm=String(it.name).trim(),st={},prev=sess.charStats[nm]?.stats||{},rawStats=it.stats||{};
+        const nm=String(it.name).trim();
+        if(!isNameInBody(nm))return;
+        const st={},prev=sess.charStats[nm]?.stats||{},rawStats=it.stats||{};
         activeStats.forEach(sd=>{
           const cur=rawStats[sd.name]??it[sd.name];
           if(cur&&typeof cur==='object')st[sd.name]={val:cur.val===undefined?null:cur.val,delta:String(cur.delta||''),label:String(cur.label||'')};
@@ -341,12 +351,6 @@
         finalCards.push(entry);sess.charStats[nm]={role:entry.role,stats:st,thought:entry.thought,ts:Date.now()};
         const newMem=String(it.new_memory||it.memory||'').trim();
         if(newMem&&newMem.length>=4&&!/^(无|暂无|没有|null|none)$/i.test(newMem)){const card=C.getOrCreateCardForMemory(nm);if(card&&!card.memories.some(m=>m.text===newMem)){card.memories.push({id:'m_'+Date.now()+'_'+Math.floor(Math.random()*999),text:newMem,enabled:true,auto:true});memAdded++;}}
-      });
-      (triggeredCards||[]).forEach(k=>{
-        if(!finalCards.some(x=>x.name===k.name||k.name.includes(x.name)||x.name.includes(k.name))){
-          const ks=(k.keys&&k.keys.length)?k.keys:[k.name];
-          if(ks.some(kw=>kw&&d.includes(kw))){const sv=sess.charStats[k.name];finalCards.push({name:k.name,role:sv?.role||'',stats:sv?.stats||{},thought:sv?.thought||'（本轮未单独输出心声）'});}
-        }
       });
       if(mcpCalls.length)window.StoryExtra?.executeMcpCalls(mcpCalls,sess);
       if(memAdded>0)toast(`已自动收录 ${memAdded} 条角色记忆`);
@@ -479,9 +483,10 @@
       const statFieldsDesc=activeStats.map(sd=>`"${sd.name}":{"val":数字或null,"delta":"+2或空","label":"等级/阶段"}（上限${sd.max}，${sd.desc||'按世界书计算'}）`).join('，');
       const stCardOn=sess.statusCardEnabled!==false,chOn=sess.choicesEnabled!==false;
       const chJsonPart=chOn?',"choices":["选项1具体行动（纯文本不要星号）","选项2具体行动","选项3具体行动"]':'';
+      const cardRule='（重要：<char_cards> 仅输出本轮正文中实际出场并与用户有互动的角色，严禁输出未出场或仅被提及的角色卡！）';
       const metaProto=stCardOn
-        ?`【前端卡片与选项渲染协议（最高优先级）】：\n1. 正文部分只写纯净细腻的剧情正文，严禁在正文末尾输出任何 \`\`\`text 代码框、分隔符 ***、状态面板文字或 1. 2. 3. 选项列表！${chOn?'':'\n本窗口已关闭行动选项，无需提供任何行动选项！'}\n2. 回复最末尾必须另起一行附加以下隐藏标签：\n<story_meta>{"时空节点":"当前时间","当前地点":"具体地点","角色档案":"档案","当前状态":"衣着或状态","随身物品":"携带物品"${chJsonPart}}</story_meta>\n（若世界书有额外状态栏目，请直接作为键写进 <story_meta> JSON 里。）\n<char_cards>[{"name":"角色全名","role":"学校或身份","stats":{${statFieldsDesc}},"thought":"角色第一人称1~3句真实心声","new_memory":"若本轮有值得铭记的新互动用一句简练话总结；若无留空"}]</char_cards>`
-        :`【前端卡片与选项协议】：\n1. 本窗口已关闭状态卡，严禁输出任何状态面板或 \`\`\`text 代码框，也不要在正文末尾输出 1. 2. 3. 选项列表！${chOn?'':'本窗口已关闭行动选项，无需提供任何行动选项！'}\n2. 回复最末尾请另起一行附加隐藏标签：\n${chOn?'<story_meta>{"choices":["选项1具体行动","选项2具体行动","选项3具体行动"]}</story_meta>\n':''}<char_cards>[{"name":"角色全名","role":"学校或身份","stats":{${statFieldsDesc}},"thought":"角色第一人称1~3句真实心声","new_memory":"若本轮有值得铭记的新互动用一句简练话总结；若无留空"}]</char_cards>`;
+        ?`【前端卡片与选项渲染协议（最高优先级）】：\n1. 正文部分只写纯净细腻的剧情正文，严禁在正文末尾输出任何 \`\`\`text 代码框、分隔符 ***、状态面板文字或 1. 2. 3. 选项列表！${chOn?'':'\n本窗口已关闭行动选项，无需提供任何行动选项！'}\n2. 回复最末尾必须另起一行附加以下隐藏标签：\n<story_meta>{"时空节点":"当前时间","当前地点":"具体地点","角色档案":"档案","当前状态":"衣着或状态","随身物品":"携带物品"${chJsonPart}}</story_meta>\n（若世界书有额外状态栏目，请直接作为键写进 <story_meta> JSON 里。）\n<char_cards>[{"name":"角色全名","role":"学校或身份","stats":{${statFieldsDesc}},"thought":"角色第一人称1~3句真实心声","new_memory":"若本轮有值得铭记的新互动用一句简练话总结；若无留空"}]</char_cards>${cardRule}`
+        :`【前端卡片与选项协议】：\n1. 本窗口已关闭状态卡，严禁输出任何状态面板或 \`\`\`text 代码框，也不要在正文末尾输出 1. 2. 3. 选项列表！${chOn?'':'本窗口已关闭行动选项，无需提供任何行动选项！'}\n2. 回复最末尾请另起一行附加隐藏标签：\n${chOn?'<story_meta>{"choices":["选项1具体行动","选项2具体行动","选项3具体行动"]}</story_meta>\n':''}<char_cards>[{"name":"角色全名","role":"学校或身份","stats":{${statFieldsDesc}},"thought":"角色第一人称1~3句真实心声","new_memory":"若本轮有值得铭记的新互动用一句简练话总结；若无留空"}]</char_cards>${cardRule}`;
       const phoneProto=isPh?`【手机联动协议】：若剧情中角色给用户发微信或打电话，在末尾附加：\n发微信：<phone_msg from="角色名">消息</phone_msg>\n打电话：<phone_call from="角色名">开场台词</phone_call>`:'';
       const mcpProto=window.StoryExtra?window.StoryExtra.buildMcpPrompt(sess):'';
 
@@ -530,7 +535,7 @@
           rafPending=false;
           if(S.activeSessionId===sid){
             const bub=$('sb_'+aiIdx);
-            if(bub)bub.textContent=cleanStreamView(ns.text);
+            if(bub){bub.style.whiteSpace='pre-wrap';bub.textContent=cleanStreamView(ns.text);}
             if(!isMiddle&&window.StoryFeed?.isUserAtBottom())window.StoryFeed.scrollToBottom();
           }
         });
