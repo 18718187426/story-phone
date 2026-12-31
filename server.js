@@ -457,7 +457,8 @@ async function generateAndPushForUser(uid, cfg) {
     if (m && m.content) msgs.push({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.content) });
   });
   const singHint = wantSing ? '此刻你心血来潮，非常想给对方唱一小段歌，请先自然说一两句，再在末尾附上 <sing> 标签！' : '';
-  msgs.push({ role: 'user', content: `（此刻你主动想起${ownerName}，请结合我们上面的完整聊天上下文与情绪状态，自然地主动给对方发微信。${singHint}铁律：文字部分必须全程纯简体中文口语，严禁任何旁白、动作描写、括号和引号；自由控制条数，分气泡用 ||| 分隔。）` });
+  const mcpHint = cfg.wxMcpPrompt ? '如果从上下文中察觉到对方有情绪波动（开心/委屈/疲惫等）或提到了特别的日子，你可以顺手在回复末尾偷偷调用小手机 MCP（如悄悄准备日历惊喜、转账、写日记等），切记不要在聊天文字里提前剧透惊喜！' : '';
+  msgs.push({ role: 'user', content: `（此刻你主动想起${ownerName}，请结合我们上面的完整聊天上下文与情绪状态，自然地主动给对方发微信。${singHint}${mcpHint}铁律：文字部分必须全程纯简体中文口语，严禁任何旁白、动作描写、括号和引号；自由控制条数，分气泡用 ||| 分隔。）` });
 
   const rawFull = await callSimpleLLM(cfg.api, msgs, 0.95);
   const { text: rawNoMcp, mcpCalls } = extractMcpFromRaw(rawFull);

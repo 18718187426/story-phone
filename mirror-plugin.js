@@ -285,14 +285,16 @@
       return d;
     }
 
+    // 启动时自动清理本地残留和超过5分钟的僵尸任务
     (function mergeLsJobsOnBoot(){
-      const md=getData(),ls=loadLsJobs();
-      if(!ls.length)return;
+      const md=getData(),ls=loadLsJobs(),now=Date.now();
+      md.pendingJobs=md.pendingJobs.filter(j=>j&&!j.local&&(now-(j.ts||0)<300000));
       ls.forEach(j=>{
-        if(j&&j.jobId&&!j.local&&!md.pendingJobs.some(x=>x.jobId===j.jobId)){
+        if(j&&j.jobId&&!j.local&&(now-(j.ts||0)<300000)&&!md.pendingJobs.some(x=>x.jobId===j.jobId)){
           md.pendingJobs.push(j);
         }
       });
+      saveLsJobs(md.pendingJobs);
     })();
 
     function getCharBox(cardId){
@@ -638,6 +640,13 @@ ${tBrief}`;
       return getData().pendingJobs.some(matchFn);
     }
 
+    function cancelPendingJobs(matchFn){
+      const md=getData();
+      const targets=md.pendingJobs.filter(matchFn);
+      targets.forEach(j=>removePendingJob(j.jobId));
+      toast('已取消卡住的后台任务');
+    }
+
     function detectAiUnlocked(text){
       return /(?:AI|ai|人工智能|大模型|API|提示词|Prompt|世界书|角色卡|酒馆|SillyTavern|聊天软件|对话软件|语音包|破甲词|越狱|重roll|前端|模拟器)/i.test(String(text||''));
     }
@@ -775,6 +784,7 @@ ${tBrief}`;
 
     function pollCloudJob(job,forceNow=false){
       if(!job||!job.jobId||job.local)return;
+      if(Date.now()-(job.ts||0)>300000){removePendingJob(job.jobId);return;}
       if(forceNow&&activePollTimers[job.jobId]){
         clearTimeout(activePollTimers[job.jobId]);
         delete activePollTimers[job.jobId];
@@ -785,6 +795,7 @@ ${tBrief}`;
         delete activePollTimers[job.jobId];
         const stillThere=getData().pendingJobs.find(x=>x.jobId===job.jobId);
         if(!stillThere)return;
+        if(Date.now()-(job.ts||0)>300000){removePendingJob(job.jobId);return;}
         inFlightPolls.add(job.jobId);
         try{
           const r=await fetch('/api/push/story_poll',{
@@ -795,7 +806,7 @@ ${tBrief}`;
           const d=await r.json().catch(()=>null);
           inFlightPolls.delete(job.jobId);
           if(!d||d.status==='missing'){
-            if(Date.now()-(job.ts||0)>120000)removePendingJob(job.jobId);
+            if(Date.now()-(job.ts||0)>90000)removePendingJob(job.jobId);
             else activePollTimers[job.jobId]=setTimeout(runCheck,3000);
             return;
           }
@@ -822,13 +833,15 @@ ${tBrief}`;
     }
 
     function resumeAllPendingJobs(forceNow=false){
-      const md=getData();
+      const md=getData(),now=Date.now();
+      md.pendingJobs=md.pendingJobs.filter(j=>j&&!j.local&&(now-(j.ts||0)<300000));
       const ls=loadLsJobs();
       ls.forEach(j=>{
-        if(j&&j.jobId&&!j.local&&!md.pendingJobs.some(x=>x.jobId===j.jobId)){
+        if(j&&j.jobId&&!j.local&&(now-(j.ts||0)<300000)&&!md.pendingJobs.some(x=>x.jobId===j.jobId)){
           md.pendingJobs.push(j);
         }
       });
+      saveLsJobs(md.pendingJobs);
       (md.pendingJobs||[]).forEach(j=>pollCloudJob(j,forceNow));
     }
 
@@ -1117,7 +1130,7 @@ ${tBrief}`;
       const charBusy=hasPendingJob(j=>j.cardId===card.id&&(j.kind==='observe'||j.kind==='anomaly'));
       if(!list.length)inputMode='observe';
 
-      const runBanner=charBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span>${escHtml(card.name)} 正在阿里云后台生成中，可随时切去别的角色或锁屏...</span></div>`:'';
+      const runBanner=charBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span style="flex:1;">${escHtml(card.name)} 正在阿里云后台生成中...</span><button class="bmini danger" id="mrCancelObsJob" style="padding:2px 7px;font-size:10.5px;flex-shrink:0;">取消</button></div>`:'';
       body.innerHTML=runBanner+(list.length?list.map((ob,idx)=>`
         <div class="mr-card ${idx===list.length-1?'gold':''}">
           <div class="mr-obs-meta">
@@ -1136,6 +1149,9 @@ ${tBrief}`;
             </div>`).join('')}
         </div>`).join('')
         :`<div class="mr-empty">在 <b style="color:var(--gold);">${escHtml(card.name)}</b> 生活的现实世界里，他私下喜欢着一个触摸不到的虚拟角色。<br><br>点下方「看看ta」，以上帝视角看他如何初遇、入坑并一步步越陷越深。</div>`);
+
+      const cancelObsBtn=body.querySelector('#mrCancelObsJob');
+      if(cancelObsBtn)cancelObsBtn.onclick=()=>cancelPendingJobs(j=>j.cardId===card.id&&(j.kind==='observe'||j.kind==='anomaly'));
 
       body.querySelectorAll('.mr-cp-obs').forEach(b=>b.onclick=()=>{
         const ob=list[Number(b.dataset.i)];if(!ob)return;
@@ -1247,7 +1263,7 @@ ${tBrief}`;
       const box=getCharBox(card.id),pd=box.phoneData,ai=box.aiApp;
       const phoneBusy=hasPendingJob(j=>j.cardId===card.id&&j.kind==='phone');
       const aiBusy=hasPendingJob(j=>j.cardId===card.id&&j.kind==='ai_chat');
-      const runBanner=(phoneBusy||aiBusy)?`<div class="mr-run-banner"><span class="mr-dot"></span><span>正在阿里云后台同步 ${escHtml(card.name)} 的手机数据，可切屏或锁屏...</span></div>`:'';
+      const runBanner=(phoneBusy||aiBusy)?`<div class="mr-run-banner"><span class="mr-dot"></span><span style="flex:1;">正在阿里云后台同步 ${escHtml(card.name)} 的手机数据...</span><button class="bmini danger" id="mrCancelPhoneJob" style="padding:2px 7px;font-size:10.5px;flex-shrink:0;">取消</button></div>`:'';
 
       const autoTxt=ai.autoIntervalMin>0?`服务器每${ai.autoIntervalMin>=60?(ai.autoIntervalMin/60)+'小时':ai.autoIntervalMin+'分钟'}自动更`:'手动更新';
       const unlockTip=(box.aiUnlocked||ai.chats.length>0)
@@ -1270,6 +1286,8 @@ ${tBrief}`;
             看看他私下偷偷搜索了什么、买了什么谷子/约了什么稿、又藏了哪些备忘与占卜记录。<br><br>
             <button class="btn" id="mrPeekGo" style="width:auto;padding:10px 22px;" ${phoneBusy?'disabled':''}>${phoneBusy?'后台读取中...':'偷看他的手机记录'}</button>
           </div>`;
+        const cpBtn=body.querySelector('#mrCancelPhoneJob');
+        if(cpBtn)cpBtn.onclick=()=>cancelPendingJobs(j=>j.cardId===card.id&&(j.kind==='phone'||j.kind==='ai_chat'));
         body.querySelector('#mrOpenAiChat').onclick=()=>openAiChatLayer();
         body.querySelector('#mrPeekGo').onclick=()=>runPeekPhone(card);
         return;
@@ -1317,6 +1335,8 @@ ${tBrief}`;
               ${it.note?`<div style="font-size:11.5px;color:var(--sub);margin-top:3px;">${escHtml(it.note)}</div>`:''}
             </div>`).join(''):'<div style="font-size:12px;color:var(--sub);">暂无清单</div>'}
         </div>`;
+      const cpBtn=body.querySelector('#mrCancelPhoneJob');
+      if(cpBtn)cpBtn.onclick=()=>cancelPendingJobs(j=>j.cardId===card.id&&(j.kind==='phone'||j.kind==='ai_chat'));
       body.querySelector('#mrOpenAiChat').onclick=()=>openAiChatLayer();
       body.querySelector('#mrPeekRef').onclick=()=>runPeekPhone(card);
     }
@@ -1337,10 +1357,13 @@ ${tBrief}`;
       w.querySelector('#mrAiChatTitle').textContent=`${card.name} 的 AI 伴侣 · ${ai.cardTitle||tName}`;
       const body=w.querySelector('#mrAiChatBody');
       const bar=w.querySelector('#mrAiChatBar');
-      const runBanner=aiBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span>正在阿里云后台更新 ${escHtml(card.name)} 的 AI 聊天记录...</span></div>`:'';
+      const runBanner=aiBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span style="flex:1;">正在阿里云后台更新 ${escHtml(card.name)} 的 AI 聊天...</span><button class="bmini danger" id="mrCancelAiJob" style="padding:2px 7px;font-size:10.5px;flex-shrink:0;">取消</button></div>`:'';
 
       body.innerHTML=runBanner+(ai.chats.length?ai.chats.map((m,idx)=>`<div class="mr-bubble-wrap ${m.role==='char'?'right':'left'}"><div class="mr-bubble-nm">${m.role==='char'?escHtml(card.name):escHtml(ai.cardTitle||tName)} · ${C.fmtMsgTime(m.ts)}${m.role==='ai'?' · 点气泡可改':''}</div><div class="mr-bubble" ${m.role==='ai'?`data-edit-ai="${idx}" title="点击修改AI说的话"`:''}>${m.msgType==='voice'?`<div class="mr-voice-bar">🔊 语音消息 ${escHtml(m.duration||'12"')}</div>`:''}<div class="mr-bubble-txt">${escHtml(String(m.text||'').trim())}</div></div>${m.thought?`<div class="mr-bubble-os">内心OS：${escHtml(String(m.thought).trim())}</div>`:''}</div>`).join('')
         :`<div class="mr-empty">这里是他自己偷偷玩的 AI 伴侣聊天软件。<br>${box.aiUnlocked?'他已在日常中接触了 AI！':'他目前在日常中尚未接触 AI，你可以等日常剧情自然解锁，或直接点击下方按钮提前开启。'}<br>点右上角 ⚙️ 可查看他写的角色卡、世界书与偏心提示词。</div>`);
+
+      const cancelAiBtn=body.querySelector('#mrCancelAiJob');
+      if(cancelAiBtn)cancelAiBtn.onclick=()=>cancelPendingJobs(j=>j.cardId===card.id&&j.kind==='ai_chat');
 
       body.querySelectorAll('[data-edit-ai]').forEach(el=>el.onclick=()=>{
         const idx=Number(el.dataset.editAi);
@@ -1499,7 +1522,7 @@ ${tBrief}`;
         return;
       }
       const forumBusy=hasPendingJob(j=>j.kind==='forum_new'||j.kind==='forum_follow');
-      const runBanner=forumBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span>匿名树洞正在阿里云后台刷新中，可随时切屏或锁屏...</span></div>`:'';
+      const runBanner=forumBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span style="flex:1;">匿名树洞正在阿里云后台刷新中...</span><button class="bmini danger" id="mrCancelForumJob" style="padding:2px 7px;font-size:10.5px;flex-shrink:0;">取消</button></div>`:'';
 
       body.innerHTML=runBanner+`
         <div class="mr-card gold" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;">
@@ -1537,6 +1560,8 @@ ${tBrief}`;
           </div>`).join('')
           :'<div class="mr-empty">他们彼此都不知道对方的真实身份，却都在匿名树洞里聊起同一个触摸不到的人。<br><br>点右上角「刷新一条匿名帖」看看谁先忍不住发了帖。</div>'}`;
 
+      const cfBtn=body.querySelector('#mrCancelForumJob');
+      if(cfBtn)cfBtn.onclick=()=>cancelPendingJobs(j=>j.kind==='forum_new'||j.kind==='forum_follow');
       body.querySelector('#mrRevealChk').onchange=e=>{md.revealRealNames=e.target.checked;App.saveState();renderForumTab();};
       body.querySelector('#mrNewPost').onclick=runNewForumPost;
       body.querySelectorAll('.mr-f-del').forEach(b=>b.onclick=()=>{posts.splice(Number(b.dataset.i),1);App.saveState(true);renderForumTab();});
@@ -1654,7 +1679,7 @@ ${tBrief}`;
         return;
       }
       const encBusy=hasPendingJob(j=>j.kind==='encounter');
-      const runBanner=encBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span>正在阿里云后台生成同担偶遇剧情，可切屏或锁屏...</span></div>`:'';
+      const runBanner=encBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span style="flex:1;">正在阿里云后台生成同担偶遇剧情...</span><button class="bmini danger" id="mrCancelEncJob" style="padding:2px 7px;font-size:10.5px;flex-shrink:0;">取消</button></div>`:'';
 
       body.innerHTML=runBanner+`
         <div class="mr-card gold">
@@ -1687,6 +1712,8 @@ ${tBrief}`;
           </div>`).join('')
           :'<div class="mr-empty">当两个在现实里认识（或擦肩而过）的角色，突然发现对方的手机壁纸、包上挂件、或者正在调试的AI界面里，竟然是同一个触摸不到的人……</div>'}`;
 
+      const ceBtn=body.querySelector('#mrCancelEncJob');
+      if(ceBtn)ceBtn.onclick=()=>cancelPendingJobs(j=>j.kind==='encounter');
       body.querySelector('#mrEncRand').onclick=()=>{
         const shuffled=[...cards].sort(()=>Math.random()-0.5);
         body.querySelector('#mrEncA').value=shuffled[0].id;
