@@ -104,7 +104,7 @@
       const dep=m.filter(e=>e.position===4||String(e.position).startsWith('at_depth'));
       const out=toApiMsgs((msgs||[]).filter(x=>x.role==='user'||x.role==='assistant'));
       dep.forEach(e=>{const r=e.position==='at_depth_user'?'user':(e.position==='at_depth_assistant'?'assistant':'system');if(r==='system')aft.push(`[${e.comment}]\n${e.content}`);else out.splice(Math.max(0,out.length-(parseInt(e.depth)||0)),0,{role:r,content:`[${e.comment}]\n${e.content}`});});
-      const sysTxt=[...bef,sysPrompt,...aft].filter(Boolean).join('\n\n').trim();
+      const sysTxt=[sysPrompt,...bef,...aft].filter(Boolean).join('\n\n').trim();
       if(!out.length)out.push({role:'user',content:'继续'});
       return sysTxt?[{role:'system',content:sysTxt},...out]:out;
     }
@@ -476,6 +476,10 @@
       const isPh=sess.id===S.phoneLinkedSessionId,pMem=isPh?collectPhoneMem(sess):'';
       const lmList=(sess.longMemories||[]).filter(m=>m.enabled!==false&&m.text&&m.text.trim());
       const lmBlock=lmList.length?`【当前窗口长期剧情记忆】：\n`+lmList.map((m,i)=>`${i+1}. ${m.range?`[${m.range}] `:''}${m.text.trim()}`).join('\n'):'';
+      const activeRegions=C.getActiveRegionsForSess(sess);
+      const mapRegionsBlock=activeRegions.length
+        ?`【当前窗口已勾选地图地区库】：\n`+activeRegions.map(r=>`- ${r.name}：`+((r.places&&r.places.length)?r.places.map(p=>`${p.name}${p.desc?`(${p.desc})`:''}`).join('、'):'暂无小地点')).join('\n')
+        :'';
       const locBlock=sess.curLoc?`【用户当前所在地图位置】：${sess.curLoc.regionName} - ${sess.curLoc.placeName}${sess.curLoc.desc?`（${sess.curLoc.desc}）`:''}。请严格以该地点为当前场景展开剧情。`:'';
       const savedEntries=Object.entries(sess.charStats||{});
       const savedMem=savedEntries.length?`【后台永久存档·各角色当前数值】：\n`+savedEntries.map(([nm,v])=>`- ${nm}: `+Object.entries(v.stats||{}).map(([k,o])=>`${k}=${o.val===null?'未解锁':o.val}${o.label?`(${o.label})`:''}`).join('，')).join('\n'):'';
@@ -485,7 +489,7 @@
       const chJsonPart=chOn?',"choices":["选项1具体行动（纯文本不要星号）","选项2具体行动","选项3具体行动"]':'';
       const cardRule='（重要：<char_cards> 仅输出本轮正文中实际出场并与用户有互动的角色，严禁输出未出场或仅被提及的角色卡！）';
       const metaProto=stCardOn
-        ?`【前端卡片与选项渲染协议（最高优先级）】：\n1. 正文部分只写纯净细腻的剧情正文，严禁在正文末尾输出任何 \`\`\`text 代码框、分隔符 ***、状态面板文字或 1. 2. 3. 选项列表！${chOn?'':'\n本窗口已关闭行动选项，无需提供任何行动选项！'}\n2. 回复最末尾必须另起一行附加以下隐藏标签：\n<story_meta>{"时空节点":"当前时间","当前地点":"具体地点","角色档案":"档案","当前状态":"衣着或状态","随身物品":"携带物品"${chJsonPart}}</story_meta>\n（若世界书有额外状态栏目，请直接作为键写进 <story_meta> JSON 里。）\n<char_cards>[{"name":"角色全名","role":"学校或身份","stats":{${statFieldsDesc}},"thought":"角色第一人称1~3句真实心声","new_memory":"若本轮有值得铭记的新互动用一句简练话总结；若无留空"}]</char_cards>${cardRule}`
+        ?`【前端卡片与选项渲染协议】：\n1. 正文部分只写纯净细腻的剧情正文，严禁在正文末尾输出任何 \`\`\`text 代码框、分隔符 ***、状态面板文字或 1. 2. 3. 选项列表！${chOn?'':'\n本窗口已关闭行动选项，无需提供任何行动选项！'}\n2. 回复最末尾必须另起一行附加以下隐藏标签：\n<story_meta>{"时空节点":"当前时间","当前地点":"具体地点","角色档案":"档案","当前状态":"衣着或状态","随身物品":"携带物品"${chJsonPart}}</story_meta>\n（若世界书有额外状态栏目，请直接作为键写进 <story_meta> JSON 里。）\n<char_cards>[{"name":"角色全名","role":"学校或身份","stats":{${statFieldsDesc}},"thought":"角色第一人称1~3句真实心声","new_memory":"若本轮有值得铭记的新互动用一句简练话总结；若无留空"}]</char_cards>${cardRule}`
         :`【前端卡片与选项协议】：\n1. 本窗口已关闭状态卡，严禁输出任何状态面板或 \`\`\`text 代码框，也不要在正文末尾输出 1. 2. 3. 选项列表！${chOn?'':'本窗口已关闭行动选项，无需提供任何行动选项！'}\n2. 回复最末尾请另起一行附加隐藏标签：\n${chOn?'<story_meta>{"choices":["选项1具体行动","选项2具体行动","选项3具体行动"]}</story_meta>\n':''}<char_cards>[{"name":"角色全名","role":"学校或身份","stats":{${statFieldsDesc}},"thought":"角色第一人称1~3句真实心声","new_memory":"若本轮有值得铭记的新互动用一句简练话总结；若无留空"}]</char_cards>${cardRule}`;
       const phoneProto=isPh?`【手机联动协议】：若剧情中角色给用户发微信或打电话，在末尾附加：\n发微信：<phone_msg from="角色名">消息</phone_msg>\n打电话：<phone_call from="角色名">开场台词</phone_call>`:'';
       const mcpProto=window.StoryExtra?window.StoryExtra.buildMcpPrompt(sess):'';
@@ -504,7 +508,17 @@
       const constWbAft=matchedWb.filter(e=>e.constant&&!isDepthWb(e)&&!(e.position===0||e.position===2||e.position==='before_char')).map(e=>`[${e.comment}]\n${e.content}`);
       const dynWbBlk=matchedWb.filter(e=>!e.constant||isDepthWb(e)).map(e=>`[${e.comment}]\n${e.content}`).join('\n\n');
 
-      const frozenSys=[...constWbBef,sess.sysPrompt,metaProto,phoneProto,mcpProto,constCardBaseBlk,...constWbAft,lmBlock].filter(Boolean).join('\n\n').trim();
+      const frozenSys=[
+        sess.sysPrompt,
+        ...constWbBef,
+        constCardBaseBlk,
+        ...constWbAft,
+        lmBlock,
+        mapRegionsBlock,
+        metaProto,
+        phoneProto,
+        mcpProto
+      ].filter(Boolean).join('\n\n').trim();
       const dynamicTail=[dynWbBlk,dynCardBlk,locBlock,savedMem,pMem].filter(Boolean).join('\n\n').trim();
 
       const apiHist=toApiMsgs(hist.filter(x=>x.role==='user'||x.role==='assistant'));

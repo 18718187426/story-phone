@@ -186,7 +186,15 @@ window.StoryBridge=(function(){
       });
       if(!lines.length)return '';
       const existingApps=(S.customApps||[]).length?`\n已有自定义软件：${S.customApps.map(a=>`${a.name}(id:${a.id})`).join('、')}。`:'';
-      return `【MCP 工具调用协议】：需要操作手机软件或用户要求编写/修改后台世界书、角色卡、地图、数值、自定义HTML软件时，在回复末尾附加：<mcp_call name="工具名">{"参数":"值"}</mcp_call>${existingApps}\n可用工具：\n${lines.join('\n')}`;
+      let cssInfo='';
+      if(S.mcp.builtin?.save_custom_css&&typeof App.getCssTargets==='function'){
+        const targets=App.getCssTargets();
+        if(targets.length){
+          cssInfo='\n【支持美化 CSS 的页面及真实类名（调用 save_custom_css 时必须严格使用对应页面的真实类名，禁止臆造类名）】：\n'
+            +targets.map(t=>`  * target="${t.id}"（${t.name}）：${t.selectors}`).join('\n');
+        }
+      }
+      return `【MCP 工具调用协议】：需要操作手机软件或用户要求编写/修改后台世界书、角色卡、地图、数值、页面美化CSS、自定义HTML软件时，在回复末尾附加：<mcp_call name="工具名">{"参数":"值"}</mcp_call>${existingApps}${cssInfo}\n可用工具：\n${lines.join('\n')}`;
     }
 
     /* === 微信一对一专属 MCP 协议（所有工具完全平等，由角色按真实心情自由决定） === */
@@ -289,6 +297,22 @@ ${lines.join('\n')}`;
               if(mode==='replace'){const nextDefs=list.map((st,i)=>({id:'st_'+Date.now()+'_'+i,name:st.name,max:st.max,desc:st.desc}));curS.statDefs=nextDefs;if(sess)sess.boundStatIds=nextDefs.map(x=>x.id);}
               else list.forEach((st,i)=>{let ex=curS.statDefs.find(x=>x.name===st.name);if(ex){ex.max=st.max;if(st.desc)ex.desc=st.desc;}else{ex={id:'st_'+Date.now()+'_'+i,name:st.name,max:st.max,desc:st.desc};curS.statDefs.push(ex);}if(sess&&!sess.boundStatIds.includes(ex.id))sess.boundStatIds.push(ex.id);});
               App.saveState(true);toast('角色数值维度库已更新');
+            }
+          });
+        }else if(name==='save_custom_css'&&S.mcp.builtin?.save_custom_css){
+          const targetId=String(args.target||args.page||'story').trim();
+          const mode=String(args.mode||'replace').toLowerCase();
+          const rawCss=String(args.css||args.code||'').replace(/^```(?:css)?\s*/i,'').replace(/```\s*$/,'').trim();
+          const target=typeof App.getCssTarget==='function'?App.getCssTarget(targetId):null;
+          if(!target||!rawCss)return;
+          queueMcpConfirm({
+            title:`安全锁 · 写入【${target.name}】美化 CSS`,
+            html:`<div class="card" style="padding:10px;"><div><b>目标页面：</b>${escHtml(target.name)} (${escHtml(target.id)})</div><div style="margin-top:4px;"><b>写入方式：</b>${mode==='append'?'追加到现有 CSS 后':'覆盖当前 CSS'} · 共 ${rawCss.length} 字</div></div><pre style="max-height:220px;overflow:auto;padding:8px;border-radius:8px;background:var(--glass-sub);border:1px solid var(--b-gold);font-family:monospace;font-size:11px;white-space:pre-wrap;word-break:break-all;">${escHtml(rawCss)}</pre>`,
+            onConfirm:()=>{
+              const prev=String(target.getCss()||'').trim();
+              const next=mode==='append'?(prev?`${prev}\n\n${rawCss}`:rawCss):rawCss;
+              target.setCss(next);
+              toast(`已写入【${target.name}】自定义 CSS 并实时生效`);
             }
           });
         }else if(name==='save_phone_app'&&S.mcp.builtin?.save_phone_app){

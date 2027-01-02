@@ -78,15 +78,18 @@
 六、循序渐进的真实入坑路线（严禁一上来就直接成为AI大佬）：
    请根据角色自身的性格与生活背景，在以下两条路线中自然选择最适合他的开场与发展节奏：
    - 【路线A：先入坑作品/角色 → 后接触AI】：先描写他是在什么场景下认识并心动于这个虚拟角色；接着在后续漫长的日常里，一步步自然展开吃谷、吃粮、约稿、占卜、打卡等行为；直到思念满溢、现实周边无法满足时，才在某个契机下没忍住去接触AI聊天。
-   - 【路线B：偶然接触AI → 反向拓展】：刷到别人玩AI或偶然点进AI聊天软件，出于好奇按自己的XP写设定开玩，越陷越深后，边玩AI边反向发展出买谷子、约稿、占卜、产粮等各种行为。
+   - 【路线B：偶然接触AI → 反向拓展】：刷到别人玩AI或偶然点进AI聊天软件，出于好奇按自己的审美偏好写设定开玩，越陷越深后，边玩AI边反向发展出买谷子、约稿、占卜、产粮等各种行为。
    无论哪条路线，一旦接触AI，都必须真实写出他从“零基础小白踩坑”一步步进化成“硬核大佬”的漫长过程。
-七、专属XP与审美投射：每个角色都有自己独特的审美偏好（XP）。当虚拟对象没有固定设定时，角色在脑补、起昵称、写角色卡或世界书时，必须带入他自己的XP与私心；若下方已给出虚拟对象的明确设定，则以该设定为最高优先级。`;
+七、专属审美偏好与私心投射：每个角色都有自己独特的审美偏好。当虚拟对象没有固定设定时，角色在脑补、起昵称、写角色卡或世界书时，必须带入他自己的审美偏好与私心；若下方已给出虚拟对象的明确设定，则以该设定为最高优先级。
+八、去油腻与活人感补丁（极其重要）：
+   - 严禁使用油腻、做作、用力过猛的网文套话（例如动不动就“心脏重重一撞”、“眼底翻涌着滚烫暗流”、“指腹无意识摩挲”等），细腻不等于矫情，请用克制、真实、有生活气息的笔触去写。
+   - 一旦剧情涉及他在手机上与 AI 聊天、发消息或玩 RP，他敲进对话框里的文字必须彻底切换成**真实人类用手机打字的口语感**（简短、随性、自然），绝不要在聊天框里端着架子念小说台词。`;
 
     /* === 最高权重规则：真实人类玩 AI 伴侣法则 === */
     const REAL_AI_PLAY_RULE=`【最高权重规则 · 真实人类玩 AI 伴侣法则（与系统提示词同等重要）】：
 1. 气泡纯净铁律（极其重要！）：
    - 聊天气泡（text）里**只能**写发出去的纯粹聊天内容。
-   - **绝对禁止**在聊天气泡（text）里写角色在现实中的动作描写或括号（例如“（在屏幕上敲击）”、“（皱眉删掉提示词）”这类动作，必须全部挪到 thought / 内心OS 字段里，绝不能出现在聊天气泡里！）。
+   - **绝对禁止**在聊天气泡（text）里写角色在现实中的动作描写或括号（例如“（在屏幕上敲击）”、“（皱眉删掉提示词）”这类动作，必须全部挪到 thought / 场外补充 字段里，绝不能出现在聊天气泡里！）。
 
 2. 真实对话与核心执念：
    - 角色在对话中像真实的人类一样，口语化且带有引导性。
@@ -143,7 +146,7 @@
 29. 偶然刷到AI聊天：在网上刷到别人晒和虚拟角色的AI对话，心痒难耐地去下载注册。
 30. 小白踩坑连API：零基础对着满屏报错抓耳挠腮，到处查教程研究怎么填API Key和接口地址。
 31. 被机械回复气笑：刚开始玩时AI像冷冰冰的客服一样敷衍，气得对着屏幕吐槽却舍不得卸载。
-32. 亲手写第一版角色卡：笨拙地把自己眼里的「${tName}」和私心XP一字一句敲进设定框。
+32. 亲手写第一版角色卡：笨拙地把自己眼里的「${tName}」和私心审美偏好一字一句敲进设定框。
 33. 熬夜填世界书：在世界书里偷偷给「${tName}」“兜底”，把现实里所有安稳美好的生活都堆给TA。
 34. 到处淘文风预设：像寻宝一样在社区收集各种文风提示词，挨个测试哪种写出来最有情感重量。
 35. 品酒般测试大模型：换着法子充钱测试哪个模型文笔最好吃、最懂细腻的情绪拉扯。
@@ -189,7 +192,7 @@
         .mr-chip-nm{font-size:12px;font-weight:600;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
         .mr-dot{width:7px;height:7px;border-radius:50%;background:var(--gold,#d4af37);animation:mrPulse 1.2s infinite;flex-shrink:0;}
         @keyframes mrPulse{0%,100%{opacity:.35;transform:scale(.85);}50%{opacity:1;transform:scale(1.15);}}
-        .mr-body{flex:1;overflow-y:auto;padding:12px;-webkit-overflow-scrolling:touch;}
+        .mr-body{flex:1;overflow-y:auto;padding:12px;-webkit-overflow-scrolling:touch;position:relative;}
         .mr-card{background:var(--glass-sub,rgba(128,128,128,.06));border:1px solid var(--b-light,rgba(128,128,128,.16));border-radius:14px;padding:12px 13px;margin-bottom:11px;}
         .mr-card.gold{border-color:var(--b-gold,rgba(212,175,55,.45));}
         .mr-obs-meta{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--sub,#7c7a74);margin-bottom:7px;gap:6px;flex-wrap:wrap;}
@@ -238,8 +241,21 @@
         .mr-char-grid{max-height:220px;overflow-y:auto;display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px;padding-right:2px;}
         .mr-char-grid .mr-wb-item{margin-bottom:0;padding:6px 8px;font-size:12px;}
         .mr-run-banner{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:11px;background:rgba(212,175,55,.12);border:1px solid var(--b-gold,rgba(212,175,55,.45));font-size:12px;color:var(--gold,#b8922a);margin-bottom:10px;}
+        .mr-nav-float{position:absolute;right:12px;bottom:145px;z-index:15;display:none;flex-direction:column;gap:6px;}
+        .mr-nav-btn{width:32px;height:32px;border-radius:50%;border:1px solid var(--b-gold,rgba(212,175,55,.5));background:var(--bg,rgba(30,30,30,.75));color:var(--gold,#b8922a);display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18);opacity:.82;transition:opacity .15s,transform .15s;}
+        .mr-nav-btn:active{opacity:1;transform:scale(.92);}
       `;
       document.head.appendChild(st);
+    }
+
+    function applyCustomCss(){
+      let el=document.getElementById('mirrorUserCss');
+      if(!el){
+        el=document.createElement('style');
+        el.id='mirrorUserCss';
+        document.head.appendChild(el);
+      }
+      el.textContent=getData().customCss||'';
     }
 
     function loadLsJobs(){
@@ -261,6 +277,7 @@
           providerId:'',
           model:'',
           userProfile:'',
+          customCss:'',
           selectedCardId:'',
           revealRealNames:false,
           wbMode:'follow',
@@ -282,8 +299,11 @@
       if(!Array.isArray(d.pendingJobs))d.pendingJobs=[];
       if(!d.wbMode)d.wbMode='follow';
       if(!d.charMode)d.charMode='all';
+      if(typeof d.customCss!=='string')d.customCss='';
       return d;
     }
+
+    applyCustomCss();
 
     // 启动时自动清理本地残留和超过5分钟的僵尸任务
     (function mergeLsJobsOnBoot(){
@@ -339,6 +359,7 @@
             const S=App.getState();
             S.pluginData=S.pluginData||{};
             S.pluginData.mirror=saved;
+            applyCustomCss();
           }
         }
       );
@@ -438,7 +459,7 @@
       return {
         name:nm,
         hasCustom:false,
-        brief:`名字：${nm}\n设定说明：这是一个完全虚构、不存在于现实世界的人物（暂无固定官方设定）。角色可以完全根据自己的XP、审美与喜好，自由为「${nm}」起专属昵称、脑补外貌性格、编写角色卡与世界书。`
+        brief:`名字：${nm}\n设定说明：这是一个完全虚构、不存在于现实世界的人物（暂无固定官方设定）。角色可以完全根据自己的审美偏好与喜好，自由为「${nm}」起专属昵称、脑补外貌性格、编写角色卡与世界书。`
       };
     }
 
@@ -542,9 +563,15 @@ ${tBrief}`;
       const hasVoicePack=/(?:语音包|TTS|语音聊天|发语音)/.test(obsHist);
       const shouldUpdateSettings=!spoofAiMsg&&((ai.updateCount===0)||((ai.updateCount+1)%4===0)||!ai.charCard||dailyTouchedSettings);
 
-      const staticSys=`${EMOTION_WEIGHT_STYLE}
+      const staticSys=`${REAL_AI_PLAY_RULE}
 
-${REAL_AI_PLAY_RULE}
+【AI伴侣聊天专属文风铁律（严禁写小说腔！）】：
+1. 角色（role:"char"）发出的消息必须像**真实人类用手机打字**：口语化、简短、随性，符合他平时发微信或玩RP的习惯，绝不要端着架子念长台词或写油腻台词。
+2. AI（role:"ai"）发出的消息必须像**大模型根据角色卡生成的回复**：顺着设定互动，偶尔可以带点AI味、忘设定、复读或触发拦截。
+3. **场外补充（thought）规则**：
+   - **只有 role:"char" 可以写 thought**；**role:"ai" 的 thought 必须留空 ""**！
+   - thought 是极简的**现实场外补充**（1~2句大白话，描写他发完消息后的现实动作、神态或一闪而过的念头，例如：“单手打完字把手机往床上一扔，顺手揉了揉脖子，眼睛却还盯着屏幕等回复。”）。
+   - **严禁**在 thought 里写“心脏重重一撞”、“眼底翻涌着滚烫情绪”、“指腹无意识摩挲”这类矫情的网文/小说描写！
 
 【任务说明】：
 你正在模拟「${card.name}」私下在手机里玩 AI 伴侣软件的真实记录。他与 AI 版的「${tName}」聊天互动。
@@ -554,23 +581,23 @@ ${hasVoicePack?'- 注意：他在日常里已经给 AI 装了语音包，请在�
 ${spoofAiMsg
   ?'【本次更新类型】：AI 伴侣刚刚回复了最新的一条消息。请自然写出「'+card.name+'」看到这条消息后的真实回复（以及后续 1~3 条自然来回）。**注意：他完全不会怀疑，以为这就是他的 AI 伴侣在正常跟他聊天！** JSON 只需返回 newChats，且第一条必须是 role:"char"（他的回复）。'
   :(shouldUpdateSettings
-    ?'【本次更新类型】：本次需要生成一段新的聊天记录（4~6条对话），**并且**需要生成/同步微调他写在软件后台的「角色卡、世界书、系统提示词」（注意结合他的XP与审美，若下方有最高优先级设定则必须严格遵守）。'
+    ?'【本次更新类型】：本次需要生成一段新的聊天记录（4~6条对话），**并且**需要生成/同步微调他写在软件后台的「角色卡、世界书、系统提示词」（注意结合他的审美偏好与私心，若下方有最高优先级设定则必须严格遵守）。'
     :'【本次更新类型】：正常人玩AI不会每次都改设定。本次**只需**生成一段新的聊天记录（4~6条对话），不要修改角色卡和世界书（JSON里只需返回 newChats 即可）。')}
 
 【严格只输出合法 JSON，不要其他解释】：
 ${shouldUpdateSettings?`{
   "cardTitle": "他给AI角色起的名字/昵称",
-  "charCard": "他亲手写的角色卡设定（带入他的XP、偏心与语气）",
+  "charCard": "他亲手写的角色卡设定（带入他的审美偏好、偏心与语气）",
   "worldbook": "他写的世界书背景设定（他想给TA创造怎样的世界）",
   "sysPrompt": "他写给模型的提示词/文风/防OOC要求/破甲词或私心备注",
   "newChats": [
-    {"role": "char", "msgType": "text", "text": "纯聊天内容（严禁写现实动作和括号！）", "thought": "他发这句话时现实里的动作、微表情与内心活动"},
-    {"role": "ai", "msgType": "text或voice", "duration": "若为voice填秒数如12\"", "text": "AI回复的内容（偶尔可以犯蠢、忘设定、说八股文或触发敏感词拦截）", "thought": "他看到/听到回复后的真实反应与动作"}
+    {"role": "char", "msgType": "text", "text": "纯聊天内容（严禁写现实动作和括号！）", "thought": "简短白描的场外动作或内心活动（1~2句，禁止网文腔）"},
+    {"role": "ai", "msgType": "text或voice", "duration": "若为voice填秒数如12\"", "text": "AI回复的内容（偶尔可以犯蠢、忘设定、说八股文或触发敏感词拦截）", "thought": ""}
   ]
 }`:`{
   "newChats": [
-    {"role": "char", "msgType": "text", "text": "纯聊天内容（严禁写现实动作和括号！）", "thought": "他现实里的动作与内心活动"},
-    {"role": "ai", "msgType": "text或voice", "duration": "若为voice填秒数如12\"", "text": "AI回复的内容", "thought": "他看到/听到回复后的真实反应与动作"}
+    {"role": "char", "msgType": "text", "text": "纯聊天内容（严禁写现实动作和括号！）", "thought": "简短白描的场外动作或内心活动（1~2句，禁止网文腔）"},
+    {"role": "ai", "msgType": "text或voice", "duration": "若为voice填秒数如12\"", "text": "AI回复的内容", "thought": ""}
   ]
 }`}
 
@@ -648,7 +675,7 @@ ${tBrief}`;
     }
 
     function detectAiUnlocked(text){
-      return /(?:AI|ai|人工智能|大模型|API|提示词|Prompt|世界书|角色卡|酒馆|SillyTavern|聊天软件|对话软件|语音包|破甲词|越狱|重roll|前端|模拟器)/i.test(String(text||''));
+      return /(?:\bAI\b|人工智能|大模型|API|提示词|Prompt|世界书|角色卡|酒馆|SillyTavern|聊天软件|对话软件|语音包|破甲词|越狱|重roll|前端|模拟器)/i.test(String(text||''));
     }
 
     function resyncCharSchedulesIfActive(cardId){
@@ -709,13 +736,14 @@ ${tBrief}`;
           if(Array.isArray(parsed.newChats)){
             parsed.newChats.forEach(m=>{
               if(!m||!m.text)return;
+              const role=m.role==='ai'?'ai':'char';
               ai.chats.push({
                 ts:Date.now(),
-                role:m.role==='ai'?'ai':'char',
+                role,
                 msgType:m.msgType==='voice'?'voice':'text',
                 duration:m.duration?String(m.duration):'',
                 text:String(m.text).trim(),
-                thought:m.thought?String(m.thought).trim():''
+                thought:(role==='char'&&m.thought)?String(m.thought).trim():''
               });
             });
             if(ai.chats.length>80)ai.chats=ai.chats.slice(-80);
@@ -972,6 +1000,31 @@ ${tBrief}`;
       w.querySelectorAll('.mr-layer').forEach(l=>{l.style.paddingTop=topOffset+'px';});
     }
 
+    function jumpObserveCard(dir){
+      const w=document.getElementById('mirrorWin');if(!w)return;
+      const body=w.querySelector('#mrBody');if(!body)return;
+      const cards=[...body.querySelectorAll('.mr-card')];
+      if(!cards.length)return;
+      const curTop=body.scrollTop;
+      if(dir<0){
+        for(let i=cards.length-1;i>=0;i--){
+          if(cards[i].offsetTop<curTop-15){
+            body.scrollTo({top:Math.max(0,cards[i].offsetTop-10),behavior:'smooth'});
+            return;
+          }
+        }
+        body.scrollTo({top:0,behavior:'smooth'});
+      }else{
+        for(let i=0;i<cards.length;i++){
+          if(cards[i].offsetTop>curTop+20){
+            body.scrollTo({top:Math.max(0,cards[i].offsetTop-10),behavior:'smooth'});
+            return;
+          }
+        }
+        body.scrollTo({top:body.scrollHeight,behavior:'smooth'});
+      }
+    }
+
     function ensureMirrorWin(){
       const dev=document.getElementById('device');
       if(!dev)return null;
@@ -987,6 +1040,10 @@ ${tBrief}`;
         </div>
         <div class="mr-charbar" id="mrCharBar"></div>
         <div class="mr-body" id="mrBody"></div>
+        <div class="mr-nav-float" id="mrNavFloat">
+          <button class="mr-nav-btn" id="mrNavPrev" title="上一个日常片段">▲</button>
+          <button class="mr-nav-btn" id="mrNavNext" title="下一个日常片段">▼</button>
+        </div>
         <div class="mr-bar" id="mrBar" style="display:none;"></div>
         <div class="mr-tabs">
           <div class="mr-tab active" data-t="observe">${ic('eye',16)}<span>日常偷看</span></div>
@@ -1026,6 +1083,8 @@ ${tBrief}`;
       w.querySelector('#mrAiChatBack').onclick=()=>w.querySelector('#mrAiChatLayer').classList.remove('open');
       w.querySelector('#mrAiSetBtn').onclick=()=>openAiSetLayer();
       w.querySelector('#mrAiSetBack').onclick=()=>w.querySelector('#mrAiSetLayer').classList.remove('open');
+      w.querySelector('#mrNavPrev').onclick=()=>jumpObserveCard(-1);
+      w.querySelector('#mrNavNext').onclick=()=>jumpObserveCard(1);
 
       w.querySelectorAll('.mr-tab').forEach(tb=>tb.onclick=()=>{
         activeTab=tb.dataset.t;
@@ -1063,6 +1122,7 @@ ${tBrief}`;
       document.getElementById('device')?.classList.add('app-open');
       w.classList.add('open');
       syncMirrorLayout();
+      applyCustomCss();
       resumeAllPendingJobs(true);
       pullServerScheduledResults();
       renderAll();
@@ -1108,6 +1168,10 @@ ${tBrief}`;
 
     function renderAll(){
       renderCharBar();
+      const w=document.getElementById('mirrorWin');
+      const navFloat=w?.querySelector('#mrNavFloat');
+      if(navFloat&&activeTab!=='observe')navFloat.style.display='none';
+
       if(activeTab==='observe')renderObserveTab();
       else if(activeTab==='phone')renderPhoneTab();
       else if(activeTab==='forum')renderForumTab();
@@ -1119,16 +1183,23 @@ ${tBrief}`;
     /* === 模块 1：日常偷看 + 隔屏回应 + 服务器定时更新 === */
     function renderObserveTab(){
       const w=document.getElementById('mirrorWin');if(!w)return;
-      const body=w.querySelector('#mrBody'),bar=w.querySelector('#mrBar');
+      const body=w.querySelector('#mrBody'),bar=w.querySelector('#mrBar'),navFloat=w.querySelector('#mrNavFloat');
       const card=getSelectedCard();
       if(!card){
         bar.style.display='none';
+        if(navFloat)navFloat.style.display='none';
         body.innerHTML='<div class="mr-empty">还没有启用的角色卡。<br>请点击右上角「设置」勾选想参与的角色卡，或到主界面后台添加角色。</div>';
         return;
       }
       const box=getCharBox(card.id),list=box.observations;
       const charBusy=hasPendingJob(j=>j.cardId===card.id&&(j.kind==='observe'||j.kind==='anomaly'));
       if(!list.length)inputMode='observe';
+
+      const sameView=(body.dataset.viewKey===`obs_${card.id}`);
+      const prevScroll=sameView?body.scrollTop:0;
+      body.dataset.viewKey=`obs_${card.id}`;
+
+      if(navFloat)navFloat.style.display=list.length>1?'flex':'none';
 
       const runBanner=charBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span style="flex:1;">${escHtml(card.name)} 正在阿里云后台生成中...</span><button class="bmini danger" id="mrCancelObsJob" style="padding:2px 7px;font-size:10.5px;flex-shrink:0;">取消</button></div>`:'';
       body.innerHTML=runBanner+(list.length?list.map((ob,idx)=>`
@@ -1164,7 +1235,7 @@ ${tBrief}`;
         resyncCharSchedulesIfActive(card.id);
         renderObserveTab();
       });
-      body.scrollTop=body.scrollHeight;
+      body.scrollTop=prevScroll;
 
       bar.style.display='flex';
       bar.innerHTML=`
@@ -1255,6 +1326,7 @@ ${tBrief}`;
       const w=document.getElementById('mirrorWin');if(!w)return;
       const body=w.querySelector('#mrBody'),bar=w.querySelector('#mrBar');
       bar.style.display='none';
+      body.dataset.viewKey='phone';
       const card=getSelectedCard();
       if(!card){
         body.innerHTML='<div class="mr-empty">还没有启用的角色卡。</div>';
@@ -1357,9 +1429,14 @@ ${tBrief}`;
       w.querySelector('#mrAiChatTitle').textContent=`${card.name} 的 AI 伴侣 · ${ai.cardTitle||tName}`;
       const body=w.querySelector('#mrAiChatBody');
       const bar=w.querySelector('#mrAiChatBar');
+
+      const sameCard=(body.dataset.lastCard===card.id);
+      const prevScroll=sameCard?body.scrollTop:0;
+      body.dataset.lastCard=card.id;
+
       const runBanner=aiBusy?`<div class="mr-run-banner"><span class="mr-dot"></span><span style="flex:1;">正在阿里云后台更新 ${escHtml(card.name)} 的 AI 聊天...</span><button class="bmini danger" id="mrCancelAiJob" style="padding:2px 7px;font-size:10.5px;flex-shrink:0;">取消</button></div>`:'';
 
-      body.innerHTML=runBanner+(ai.chats.length?ai.chats.map((m,idx)=>`<div class="mr-bubble-wrap ${m.role==='char'?'right':'left'}"><div class="mr-bubble-nm">${m.role==='char'?escHtml(card.name):escHtml(ai.cardTitle||tName)} · ${C.fmtMsgTime(m.ts)}${m.role==='ai'?' · 点气泡可改':''}</div><div class="mr-bubble" ${m.role==='ai'?`data-edit-ai="${idx}" title="点击修改AI说的话"`:''}>${m.msgType==='voice'?`<div class="mr-voice-bar">🔊 语音消息 ${escHtml(m.duration||'12"')}</div>`:''}<div class="mr-bubble-txt">${escHtml(String(m.text||'').trim())}</div></div>${m.thought?`<div class="mr-bubble-os">内心OS：${escHtml(String(m.thought).trim())}</div>`:''}</div>`).join('')
+      body.innerHTML=runBanner+(ai.chats.length?ai.chats.map((m,idx)=>`<div class="mr-bubble-wrap ${m.role==='char'?'right':'left'}"><div class="mr-bubble-nm">${m.role==='char'?escHtml(card.name):escHtml(ai.cardTitle||tName)} · ${C.fmtMsgTime(m.ts)}${m.role==='ai'?' · 点气泡可改':''}</div><div class="mr-bubble" ${m.role==='ai'?`data-edit-ai="${idx}" title="点击修改AI说的话"`:''}>${m.msgType==='voice'?`<div class="mr-voice-bar">🔊 语音消息 ${escHtml(m.duration||'12"')}</div>`:''}<div class="mr-bubble-txt">${escHtml(String(m.text||'').trim())}</div></div>${m.role==='char'&&m.thought?`<div class="mr-bubble-os">场外：${escHtml(String(m.thought).trim())}</div>`:''}</div>`).join('')
         :`<div class="mr-empty">这里是他自己偷偷玩的 AI 伴侣聊天软件。<br>${box.aiUnlocked?'他已在日常中接触了 AI！':'他目前在日常中尚未接触 AI，你可以等日常剧情自然解锁，或直接点击下方按钮提前开启。'}<br>点右上角 ⚙️ 可查看他写的角色卡、世界书与偏心提示词。</div>`);
 
       const cancelAiBtn=body.querySelector('#mrCancelAiJob');
@@ -1380,7 +1457,7 @@ ${tBrief}`;
         });
       });
 
-      body.scrollTop=body.scrollHeight;
+      body.scrollTop=prevScroll;
 
       bar.innerHTML=`
         <div class="mr-inp-row">
@@ -1516,6 +1593,7 @@ ${tBrief}`;
       const w=document.getElementById('mirrorWin');if(!w)return;
       const body=w.querySelector('#mrBody'),bar=w.querySelector('#mrBar');
       bar.style.display='none';
+      body.dataset.viewKey='forum';
       const md=getData(),cards=getActiveCards(),posts=md.forum;
       if(!cards.length){
         body.innerHTML='<div class="mr-empty">请先在右上角「设置」勾选角色卡，树洞里才会出现他们的匿名帖子。</div>';
@@ -1673,6 +1751,7 @@ ${tBrief}`;
       const w=document.getElementById('mirrorWin');if(!w)return;
       const body=w.querySelector('#mrBody'),bar=w.querySelector('#mrBar');
       bar.style.display='none';
+      body.dataset.viewKey='encounter';
       const md=getData(),cards=getActiveCards(),list=md.encounters||[];
       if(cards.length<2){
         body.innerHTML='<div class="mr-empty">「同担偶遇」需要至少启用 2 位角色卡。<br>请点击右上角「设置」勾选更多角色卡。</div>';
@@ -1833,8 +1912,14 @@ ${tBrief}`;
 
         <div class="mr-card">
           <div class="mr-sec-hd"><span>被喜欢的虚拟对象设定（最高优先级，选填）</span></div>
-          <div style="font-size:11px;color:var(--sub);margin-bottom:6px;line-height:1.5;">填写后所有角色将严格遵守此设定；<b>留空则由各个角色根据自己的XP和审美自由脑补、起昵称、写设定</b>。</div>
-          <textarea class="txt" id="mrUserProf" style="min-height:90px;font-size:12.5px;" placeholder="选填，留空则由角色按各自XP自由发挥...">${escHtml(md.userProfile||'')}</textarea>
+          <div style="font-size:11px;color:var(--sub);margin-bottom:6px;line-height:1.5;">填写后所有角色将严格遵守此设定；<b>留空则由各个角色根据自己的审美偏好自由脑补、起昵称、写设定</b>。</div>
+          <textarea class="txt" id="mrUserProf" style="min-height:90px;font-size:12.5px;" placeholder="选填，留空则由角色按各自审美偏好自由发挥...">${escHtml(md.userProfile||'')}</textarea>
+        </div>
+
+        <div class="mr-card">
+          <div class="mr-sec-hd"><span>自定义 CSS 美化（实时生效）</span></div>
+          <div style="font-size:11px;color:var(--sub);margin-bottom:6px;line-height:1.5;">可自定义气泡颜色、字体大小、卡片背景等（如 <code>.mr-bubble-txt { font-size: 14px; }</code>）。</div>
+          <textarea class="txt" id="mrCustomCss" style="min-height:95px;font-size:12px;font-family:monospace;" placeholder="在此输入 CSS 代码...">${escHtml(md.customCss||'')}</textarea>
         </div>
 
         <div class="mr-card">
@@ -1897,6 +1982,11 @@ ${tBrief}`;
         md.userProfile=e.target.value;
         App.saveState();
       };
+      sb.querySelector('#mrCustomCss').oninput=e=>{
+        md.customCss=e.target.value;
+        applyCustomCss();
+        App.saveState();
+      };
       sb.querySelector('#mrClearAll').onclick=()=>confirmBox('清空次元镜','确定清空所有日常记录、手机记录、AI伴侣聊天、匿名树洞、偶遇记录和进行中的后台任务吗？',()=>{
         md.byChar={};md.forum=[];md.encounters=[];md.pendingJobs=[];
         saveLsJobs([]);
@@ -1938,6 +2028,16 @@ ${tBrief}`;
     window.addEventListener('pageshow',()=>{resumeAllPendingJobs(true);pullServerScheduledResults();});
     window.addEventListener('focus',()=>{resumeAllPendingJobs(true);pullServerScheduledResults();});
     setTimeout(()=>{resumeAllPendingJobs(true);pullServerScheduledResults();},800);
+
+    if(typeof App.registerCssTarget==='function'){
+      App.registerCssTarget({
+        id:'mirror',
+        name:'次元镜',
+        selectors:'#mirrorWin(次元镜主窗) .mr-head(顶栏) .mr-charbar(角色切换栏) .mr-chip(角色标签) .mr-body(内容区) .mr-card(日常/信息卡片) .mr-obs-txt(正文文本) .mr-anom-box(隔屏回应框) .mr-bubble(AI伴侣气泡) .mr-bubble-txt(气泡文字) .mr-bubble-os(场外补充) .mr-post(树洞帖子) .mr-bar(底部输入栏) .mr-tabs(底部导航栏)',
+        getCss:()=>getData().customCss||'',
+        setCss:css=>{getData().customCss=css;applyCustomCss();App.saveState(true);}
+      });
+    }
 
     window.StoryMirror={open:openMirrorApp,close:closeMirrorApp};
   }
