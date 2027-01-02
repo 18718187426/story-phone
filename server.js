@@ -119,7 +119,7 @@ function buildSingPrompt(songbook, spontaneous) {
   const list = Array.isArray(songbook) ? songbook.filter(x => x && x.title) : [];
   const sbTxt = list.length
     ? '\n【用户喜欢的歌单（优先从中挑选最应景的一首翻唱，也可自由选其他歌）】：\n' +
-      list.slice(0, 20).map((x, i) => `${i + 1}. 《${x.title}》${x.style ? `（风格：${x.style}）` : ''}${x.lyrics ? `\n歌词参考：${String(x.lyrics).slice(0, 180)}` : ''}`).join('\n')
+      list.map((x, i) => `${i + 1}. 《${x.title}》${x.style ? `（风格：${x.style}）` : ''}${x.lyrics ? `\n歌词参考：${String(x.lyrics)}` : ''}`).join('\n')
     : '';
   const triggerRule = spontaneous
     ? '此刻你心血来潮，非常想给对方唱一小段歌！请先自然说一两句铺垫的话，然后在回复最末尾附上唱歌标签。'
@@ -534,11 +534,10 @@ async function runWxAppInServer(uid, cfg, roleInfo, appArgs) {
     const roleName = String(appArgs?.author || roleInfo?.name || '对方').trim();
     const appName = String(appArgs?.name || appArgs?.title || '专属心意').trim().slice(0, 10);
     const appIcon = String(appArgs?.icon || roleName.slice(0, 1) || '礼').trim().slice(0, 2);
-    const rolePrompt = String(roleInfo?.prompt || '').slice(0, 1600);
+    const rolePrompt = String(roleInfo?.prompt || '');
     const recentWx = Array.isArray(roleInfo?.recentMsgs)
-      ? roleInfo.recentMsgs.slice(-14).map(m => `${m.role === 'user' ? ownerName : roleName}: ${String(m.content || '').slice(0, 200)}`).join('\n')
+      ? roleInfo.recentMsgs.map(m => `${m.role === 'user' ? ownerName : roleName}: ${String(m.content || '')}`).join('\n')
       : '';
-    const recentStory = String(calCfg?.recentStory || '').slice(0, 1800);
 
     const { themeCandidates, visualStyle } = await pickFreshThemeAndStyle(uid);
 
@@ -560,8 +559,7 @@ ${visualStyle}
     const userPrompt = `【桌面图标名】：${appName}
 【制作角色】：${roleName}
 【收礼/阅读对象】：${ownerName}
-${rolePrompt ? `【角色档案与记忆参考】：\n${rolePrompt}\n` : ''}${recentWx ? `【最近的微信聊天上下文（重点参考当下情绪与话题）】：\n${recentWx}\n` : ''}${recentStory ? `【绑定主剧情的近期发展】：\n${recentStory}\n` : ''}
-请立刻输出完整单文件 HTML 源码（确保完整闭合至 </html>）：`;
+${rolePrompt ? `【角色档案与记忆参考】：\n${rolePrompt}\n` : ''}${recentWx ? `【最近的微信聊天上下文（重点参考当下情绪与话题）】：\n${recentWx}\n` : ''}请立刻输出完整单文件 HTML 源码（确保完整闭合至 </html>）：`;
 
     const isClaude = apiCfg.vendor === 'claude' || /\/messages\/?$/i.test(apiCfg.path || '');
     const url = buildApiUrl(apiCfg.base, apiCfg.path || (isClaude ? '/v1/messages' : '/v1/chat/completions'));
@@ -700,13 +698,12 @@ async function generateAndPushForUser(uid, cfg) {
   const qKey = 'q:' + uid;
   const queue = (await KV.get(qKey, 'json')) || [];
   queue.push(...msgObjs);
-  await KV.put(qKey, JSON.stringify(queue.slice(-80)));
+  await KV.put(qKey, JSON.stringify(queue));
 
   ct.recentMsgs = Array.isArray(ct.recentMsgs) ? ct.recentMsgs : [];
   msgObjs.forEach(it => ct.recentMsgs.push({ role: 'assistant', content: it.text }));
   const actSum = summarizeMcpActions(mcpCalls);
   if (actSum) ct.recentMsgs.push({ role: 'assistant', content: `[你刚才悄悄做了：${actSum}]` });
-  ct.recentMsgs = ct.recentMsgs.slice(-30);
 
   let pushRes = { ok: true, expired: false };
   if (!isUserForeground(uid) && !callMcp) {
@@ -1073,7 +1070,6 @@ const server = http.createServer(async (req, res) => {
         await KV.put('calapi:' + uid, JSON.stringify({
           api: body.api || null,
           ownerName: String(body.ownerName || '你').slice(0, 24),
-          recentStory: String(body.recentStory || '').slice(0, 2400),
           updatedAt: Date.now()
         }));
         return sendJson(res, { ok: true });
@@ -1292,7 +1288,7 @@ const server = http.createServer(async (req, res) => {
             const list = parsedList.length ? parsedList : (songs.length ? [] : [{ isSticker: false, text: isVoice ? raw.trim() : (cleanWxText(raw) || raw.trim()) }]);
             const now = Date.now();
 
-            const ctMatch = (exist?.contacts || []).find(x => x.id === body.cid || x.name === body.fromName) || { name: String(body.fromName || '好友'), recentMsgs: (body.messages || []).filter(m => m.role !== 'system').slice(-14) };
+            const ctMatch = (exist?.contacts || []).find(x => x.id === body.cid || x.name === body.fromName) || { name: String(body.fromName || '好友'), recentMsgs: (body.messages || []).filter(m => m.role !== 'system') };
             const appCall = mcpCalls.find(c => c.name === 'save_phone_app');
             if (appCall) {
               runWxAppInServer(uid, exist, ctMatch, { ...appCall.args, author: appCall.args?.author || ctMatch.name }).catch(() => {});
@@ -1338,7 +1334,7 @@ const server = http.createServer(async (req, res) => {
             const qKey = 'q:' + uid;
             const queue = (await KV.get(qKey, 'json')) || [];
             queue.push(...msgObjs);
-            await KV.put(qKey, JSON.stringify(queue.slice(-80)));
+            await KV.put(qKey, JSON.stringify(queue));
             await KV.put(jKey, JSON.stringify({ status: 'done', messages: msgObjs, mcpCalls: clientMcpCalls, ts: Date.now() }), { expirationTtl: 1800 });
             if (exist?.subscription && exist?.enabled !== false && !isUserForeground(uid) && !callMcp) {
               const previewBody = msgObjs.map(it => it.isSticker ? '[表情包]' : it.text).join(' ');
@@ -1647,18 +1643,39 @@ async function runMirrorServerTask(uid, task) {
     const rKey = 'mrres:' + uid;
     const resList = (await KV.get(rKey, 'json')) || [];
     resList.push({ id: 'mrr_' + now + '_' + Math.floor(Math.random() * 999), cardId: task.cardId, kind: task.kind, label: task.label, text: out, ts: now });
-    await KV.put(rKey, JSON.stringify(resList.slice(-60)));
+    await KV.put(rKey, JSON.stringify(resList));
 
     const sKey = 'mrsched:' + uid;
     const list = (await KV.get(sKey, 'json')) || [];
     const cur = list.find(x => x.id === task.id);
     if (cur) {
       cur.lastRunTs = now;
-      const snip = out.slice(0, 600);
-      cur.context = ((cur.context || '') + `\n\n[服务器定时生成 ${new Date(now).toLocaleString()}]\n${snip}`).slice(-8000);
-      if (task.kind === 'observe' && /(?:AI|ai|大模型|API|提示词|世界书|角色卡|聊天软件|语音包|破甲词|前端)/i.test(out)) {
-        const aiTask = list.find(x => x.cardId === task.cardId && x.kind === 'ai_chat');
-        if (aiTask) aiTask.aiUnlocked = true;
+      const timeStr = new Date(now).toLocaleString();
+
+      if (task.kind === 'ai_chat') {
+        let chatLines = '';
+        try {
+          const clean = out.replace(/```(?:json)?\s*([\s\S]*?)```/i, '$1').trim();
+          const sIdx = clean.indexOf('{'), eIdx = clean.lastIndexOf('}');
+          const parsed = JSON.parse(sIdx >= 0 && eIdx > sIdx ? clean.slice(sIdx, eIdx + 1) : clean);
+          if (Array.isArray(parsed.newChats) && parsed.newChats.length) {
+            chatLines = parsed.newChats
+              .filter(m => m && m.text)
+              .map(m => `- ${m.role === 'char' ? (task.cardName || '他') : 'AI'}${m.msgType === 'voice' ? '[语音]' : ''}：${String(m.text).trim()}`)
+              .join('\n');
+          }
+        } catch (_) {}
+        const appendTxt = chatLines || out;
+        cur.context = (cur.context || '') + `\n\n【刚刚新增的聊天记录 ${timeStr}（请严格承接以下对话继续往下聊，严禁重复）】：\n${appendTxt}`;
+      } else {
+        cur.context = (cur.context || '') + `\n\n---\n\n[日常记录 · 服务器定时生成 · ${timeStr}（请严格顺着此处继续往下写新事件，严禁重复写已发生过的事）]\n${out}`;
+        if (cur.staticSys && cur.staticSys.includes('这是第一幕开场')) {
+          cur.staticSys = cur.staticSys.replace(/【当前阶段】：这是第一幕开场！[\s\S]*?切忌跳跃赶进度！/, '【当前阶段】：请顺着下方最新时间线，从灵感池中只挑选【1个】尚未发生过的新小事件来缓慢、细腻地展开，绝不要重复之前写过的内容。');
+        }
+        if (/(?:\bAI\b|人工智能|大模型|API|提示词|世界书|角色卡|聊天软件|语音包|破甲词|前端)/i.test(out)) {
+          const aiTask = list.find(x => x.cardId === task.cardId && x.kind === 'ai_chat');
+          if (aiTask) aiTask.aiUnlocked = true;
+        }
       }
       await KV.put(sKey, JSON.stringify(list));
     }
